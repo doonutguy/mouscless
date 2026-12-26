@@ -1,136 +1,291 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { DiaryRow } from '@/components/diary-row';
-import { kcal, roundTarget } from '@/components/labels';
-import { useColors } from '@/components/theme';
-import { Button, Card, Meter, Row, Screen, T } from '@/components/ui';
+import { DayBars, Gauge, Sparkline } from '@/components/gauges';
+import { IconTile, type IconName } from '@/components/icon';
+import { describeSet, kcal, roundTarget } from '@/components/labels';
+import { colors, FONT } from '@/components/theme';
+import { Bar, Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
+import { minutesByDay } from '@/components/week';
 import type { Target } from '@/lib/calories';
-import { today } from '@/lib/dates';
+import { formatDay, formatLongDay, today, weekOf } from '@/lib/dates';
 import { loadDayTarget } from '@/lib/day-target';
-import { getOpenWorkout, listFoodEntries, type Db } from '@/lib/db';
+import { getOpenWorkout, listDiarySince, listFoodEntries, listSets, listWeighIns, type Db } from '@/lib/db';
+import { proteinTarget } from '@/lib/food';
+import { trim } from '@/lib/numbers';
+import { findRecords } from '@/lib/records';
 
 async function load(db: Db) {
   const day = today();
-  const [{ profile, weight, entries, target }, open, food] = await Promise.all([
+  const week = weekOf(day);
+  const [{ profile, weight, entries, target }, open, food, diary, weighIns, sets] = await Promise.all([
     loadDayTarget(db, day),
     getOpenWorkout(db),
     listFoodEntries(db, day),
+    listDiarySince(db, week[0]),
+    listWeighIns(db),
+    listSets(db),
   ]);
-  return { profile, weight, entries, open, target, eaten: food.reduce((sum, e) => sum + e.kcal, 0) };
+  const { recordSets } = findRecords(sets);
+  return {
+    day,
+    profile,
+    weight,
+    entries,
+    open,
+    target,
+    eaten: food.reduce((sum, e) => sum + e.kcal, 0),
+    protein: food.reduce((sum, e) => sum + e.protein_g, 0),
+    week: minutesByDay(week, diary),
+    weights: weighIns.slice(-8).map((w) => w.weight_kg),
+    record: sets.findLast((s) => recordSets.has(s.id)) ?? null,
+  };
 }
 
 export default function Today() {
   const router = useRouter();
   const { data } = useLoad(load);
   if (!data) return <Screen top>{null}</Screen>;
-  const { profile, weight, entries, open, target, eaten } = data;
+  const { day, profile, weight, entries, open, target, eaten, protein, week, weights, record } = data;
+  const minutes = week.reduce((sum, d) => sum + d.minutes, 0);
   return (
     <Screen top>
-      <Row style={styles.between}>
-        <T size="title" accessibilityRole="header">Today</T>
-        <Button label="About you" onPress={() => router.push('/settings')} />
+      <PageTitle title="Today" above={formatLongDay(day)}>
+        <Button label="About you" icon="person" onPress={() => router.push('/settings')} />
+      </PageTitle>
+
+      <Row style={styles.week}>
+        {week.map((d) => {
+          const now = d.day === day;
+          return (
+            <View key={d.day} accessible accessibilityLabel={`${formatDay(d.day)}: ${trim(d.minutes, 0)} minutes`} style={[styles.weekDay, now && styles.now]}>
+              <View style={[styles.dayMark, d.minutes > 0 && styles.trained]} />
+              <T size="small" tone={now ? 'text' : 'quiet'} maxFontSizeMultiplier={1}>{d.name}</T>
+              <T maxFontSizeMultiplier={1} style={styles.date}>{Number(d.day.slice(8))}</T>
+            </View>
+          );
+        })}
       </Row>
 
-      <Card>
-        {!profile ? (
-          <>
-            <T size="heading">How much should you eat today?</T>
-            <T tone="quiet">Add your age, height and goal, and the app works out a calorie target.</T>
-            <Button label="Add my details" kind="main" onPress={() => router.push('/settings')} />
-          </>
-        ) : !weight ? (
-          <>
-            <T size="heading">One thing missing: your weight</T>
-            <Button label="Add my weight" kind="main" onPress={() => router.navigate('/body')} />
-          </>
-        ) : !target ? (
-          <T>The calorie formula is made for adults, so there is no target until the year you turn 18. Training and PRs work as normal.</T>
-        ) : (
-          <TargetView target={target} eaten={eaten} />
-        )}
-      </Card>
+      {target ? (
+        <Fuel aim={roundTarget(target.target)} eaten={eaten} />
+      ) : (
+        <Card>
+          {!profile ? (
+            <>
+              <T size="title">How much should you eat today?</T>
+              <T tone="quiet">Add your age, height and goal, and the app works out a calorie target.</T>
+              <Button label="Add my details" kind="main" onPress={() => router.push('/settings')} />
+            </>
+          ) : !weight ? (
+            <>
+              <T size="title">One thing missing: your weight</T>
+              <Button label="Add my weight" kind="main" onPress={() => router.navigate('/body')} />
+            </>
+          ) : (
+            <T>The calorie formula is made for adults, so there is no target until the year you turn 18. Training and PRs work as normal.</T>
+          )}
+        </Card>
+      )}
 
-      <Card>
-        <T size="heading">Training today</T>
-        {entries.length === 0 ? (
-          <T tone="quiet">Nothing logged yet.</T>
-        ) : (
-          <View>{entries.map((e) => <DiaryRow key={`${e.source}${e.id}`} entry={e} />)}</View>
-        )}
-        {open ? (
-          <Button
-            label="Continue workout"
-            kind="main"
-            onPress={() => router.push({ pathname: '/workout/[id]', params: { id: open.id } })}
-          />
-        ) : (
-          <Button label="Log training" kind={target ? 'main' : 'plain'} onPress={() => router.navigate('/train')} />
-        )}
-      </Card>
+      <T size="heading" style={styles.section}>Training today</T>
+      {entries.map((e) => <DiaryRow key={`${e.source}${e.id}`} entry={e} />)}
+      {open ? (
+        <Button
+          label="Continue workout"
+          icon="play"
+          kind="main"
+          onPress={() => router.push({ pathname: '/workout/[id]', params: { id: open.id } })}
+        />
+      ) : (
+        <Button
+          label={entries.length === 0 ? 'Log training' : 'Log more training'}
+          icon="add"
+          kind={target ? 'main' : 'plain'}
+          onPress={() => router.navigate('/train')}
+        />
+      )}
+
+      <T size="heading" style={styles.section}>Your numbers</T>
+      <Row style={styles.tiles}>
+        <Tile
+          title="This week"
+          icon="train"
+          color={colors.accent}
+          value={trim(minutes, 0)}
+          unit="min"
+          picture={<View style={styles.picture}><DayBars days={week} height={36} width={7} /></View>}
+          onPress={() => router.navigate('/train')}
+        />
+        <Tile
+          title="Protein"
+          icon="protein"
+          color={colors.text}
+          value={kcal(protein)}
+          unit={weight && target ? `/ ${kcal(proteinTarget(weight))} g` : 'g'}
+          picture={weight && target ? <Bar share={protein / proteinTarget(weight)} color={colors.text} ticks={20} /> : null}
+          onPress={() => router.navigate('/food')}
+        />
+      </Row>
+      <Row style={styles.tiles}>
+        <Tile
+          title="Weight"
+          icon="weight"
+          color={colors.text}
+          value={weight ? trim(weight) : null}
+          unit="kg"
+          empty="No weigh-in yet"
+          picture={weights.length > 1 ? <Sparkline values={weights} color={colors.accent} /> : null}
+          onPress={() => router.navigate('/body')}
+        />
+        <Tile
+          title={record ? record.name : 'Latest PR'}
+          icon="records"
+          bright={record !== null}
+          value={record ? describeSet(record.weight_kg, record.reps, record.bodyweight) : null}
+          empty="No PR yet"
+          picture={record ? <T size="small" tone="onAccent">{`PR · ${formatDay(record.day)}`}</T> : null}
+          onPress={() => router.navigate('/records')}
+        />
+      </Row>
+
+      {target ? <TargetParts target={target} /> : null}
     </Screen>
   );
 }
 
-function TargetView({ target, eaten }: { target: Target; eaten: number }) {
+/** The day's calories as a gauge that fills up while eating. */
+function Fuel({ aim, eaten }: { aim: number; eaten: number }) {
   const router = useRouter();
-  const aim = roundTarget(target.target);
-  const colors = useColors();
+  const size = Math.min(useWindowDimensions().width - 72, 330);
+  return (
+    <View style={styles.fuel}>
+      <View accessible accessibilityLabel={`${kcal(eaten)} of ${kcal(aim)} calories eaten`}>
+        <Gauge share={eaten / aim} size={size}>
+          <T tone="quiet">{eaten <= aim ? 'Calories left' : 'Calories over'}</T>
+          <T size="hero" maxFontSizeMultiplier={1.15}>{kcal(Math.abs(aim - eaten))}</T>
+          <T size="small" tone="quiet">{`${kcal(eaten)} of ${kcal(aim)} eaten`}</T>
+        </Gauge>
+      </View>
+      <Button label="Open food log" icon="food" onPress={() => router.navigate('/food')} style={styles.fuelButton} />
+    </View>
+  );
+}
+
+function Tile({ title, icon, color = colors.accent, bright = false, value, unit, empty, picture, onPress }: {
+  title: string;
+  icon: IconName;
+  color?: string;
+  bright?: boolean;
+  value: string | null;
+  unit?: string;
+  empty?: string;
+  picture?: ReactNode;
+  onPress: () => void;
+}) {
+  const tone = bright ? 'onAccent' : 'text';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, bright && { backgroundColor: colors.accent }, pressed && { opacity: 0.8 }]}>
+      <Row style={styles.tileTop}>
+        <T bold tone={tone} numberOfLines={2} style={styles.fill}>{title}</T>
+        <IconTile name={icon} color={bright ? colors.onAccent : color} size={38} />
+      </Row>
+      {picture}
+      {value === null ? (
+        <T size="small" tone="quiet">{empty}</T>
+      ) : (
+        <T size="title" tone={tone} numberOfLines={1} adjustsFontSizeToFit style={styles.score}>
+          {value}
+          {unit ? <T size="small" tone="quiet" bold>{` ${unit}`}</T> : null}
+        </T>
+      )}
+    </Pressable>
+  );
+}
+
+function TargetParts({ target }: { target: Target }) {
   const parts = [
     { label: 'Your body at rest', value: target.resting },
     { label: 'Everyday moving', value: target.movement },
     { label: 'Training', value: target.training },
   ];
   return (
-    <>
+    <Card>
       <View>
         <T tone="quiet">Calorie target, a close guess</T>
-        <T size="hero">{kcal(aim)}</T>
+        <T size="title">{kcal(roundTarget(target.target))}</T>
       </View>
-      <Meter label="Eaten" value={eaten} goal={aim} text={`${kcal(eaten)} of ${kcal(aim)}`} />
-      <Button label="Open food log" onPress={() => router.navigate('/food')} />
       <View style={styles.bar}>
         {parts.map((p, i) => (
           <View key={p.label} style={{ flex: p.value, backgroundColor: colors.parts[i] }} />
         ))}
       </View>
       <View style={styles.lines}>
-        {parts.map((p, i) => (
-          <Row key={p.label}>
-            <View style={[styles.dot, { backgroundColor: colors.parts[i] }]} />
-            <T style={styles.fill}>{p.label}</T>
-            <T bold>{kcal(p.value)}</T>
-          </Row>
-        ))}
-        {target.correction !== 0 ? (
-          <Row>
-            <View style={styles.dot} />
-            <T style={styles.fill}>Learned from your weight trend</T>
-            <T bold>{signed(target.correction)}</T>
-          </Row>
-        ) : null}
+        {parts.map((p, i) => <Part key={p.label} label={p.label} value={kcal(p.value)} color={colors.parts[i]} />)}
+        {target.correction !== 0 ? <Part label="Learned from your weight trend" value={signed(target.correction)} /> : null}
         {target.goal !== 0 ? (
-          <Row>
-            <View style={styles.dot} />
-            <T style={styles.fill}>{target.goal > 0 ? 'Extra to gain muscle' : 'Less to lose fat'}</T>
-            <T bold>{signed(target.goal)}</T>
-          </Row>
+          <Part label={target.goal > 0 ? 'Extra to gain muscle' : 'Less to lose fat'} value={signed(target.goal)} />
         ) : null}
       </View>
       {target.raisedToResting ? (
         <T size="small" tone="quiet">Kept at what your body burns at rest. The app does not go lower.</T>
       ) : null}
-    </>
+    </Card>
+  );
+}
+
+function Part({ label, value, color }: { label: string; value: string; color?: string }) {
+  return (
+    <Row>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <T style={styles.fill}>{label}</T>
+      <T bold>{value}</T>
+    </Row>
   );
 }
 
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${kcal(Math.abs(n))}`;
 
 const styles = StyleSheet.create({
-  between: { justifyContent: 'space-between' },
   fill: { flex: 1 },
-  bar: { flexDirection: 'row', height: 20, gap: 2, borderRadius: 6, overflow: 'hidden' },
-  lines: { gap: 8 },
+  section: { marginTop: 10 },
+  week: { gap: 6 },
+  weekDay: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.card,
+    backgroundColor: colors.card,
+  },
+  dayMark: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#444940' },
+  trained: { backgroundColor: colors.accent },
+  date: { fontFamily: FONT.score, fontSize: 24, lineHeight: 28 },
+  now: { borderColor: colors.accent },
+  fuel: { alignItems: 'center', paddingTop: 14 },
+  fuelButton: { marginTop: 4 },
+  tiles: { alignItems: 'stretch' },
+  tile: {
+    flex: 1,
+    minHeight: 148,
+    justifyContent: 'space-between',
+    gap: 10,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: colors.card,
+  },
+  score: { fontSize: 34, lineHeight: 42 },
+  tileTop: { alignItems: 'flex-start' },
+  picture: { width: 76 },
+  bar: { flexDirection: 'row', height: 16, gap: 3, borderRadius: 4, overflow: 'hidden' },
+  lines: { gap: 10 },
   dot: { width: 12, height: 12, borderRadius: 3 },
 });

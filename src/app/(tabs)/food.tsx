@@ -2,9 +2,10 @@ import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Rings } from '@/components/gauges';
 import { describeAmount, kcal, roundTarget } from '@/components/labels';
-import { useColors } from '@/components/theme';
-import { Button, Card, DayPicker, Meter, Screen, T } from '@/components/ui';
+import { colors } from '@/components/theme';
+import { Button, Card, DayPicker, Meter, PageTitle, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import type { Correction } from '@/lib/correction';
 import { addDays, today } from '@/lib/dates';
@@ -14,7 +15,6 @@ import { proteinTarget } from '@/lib/food';
 
 export default function FoodScreen() {
   const router = useRouter();
-  const colors = useColors();
   // Null follows the calendar, so the tab doesn't stay on yesterday overnight.
   const [picked, setPicked] = useState<string | null>(null);
   const load = useCallback(
@@ -39,24 +39,38 @@ export default function FoodScreen() {
   const eaten = entries.reduce((sum, e) => sum + e.kcal, 0);
   const protein = entries.reduce((sum, e) => sum + e.protein_g, 0);
   const aim = target ? roundTarget(target.target) : null;
-  const left = aim === null ? null : aim - eaten;
 
   return (
     <Screen top>
-      <T size="title" accessibilityRole="header">Food</T>
+      <PageTitle title="Food" />
+      <DayPicker day={day} onChange={(d) => setPicked(d === today() ? null : d)} />
       <Card>
-        <DayPicker day={day} onChange={(d) => setPicked(d === today() ? null : d)} />
-        <View>
-          <T tone="quiet">{left === null ? 'Calories eaten' : left >= 0 ? 'Calories left' : 'Calories over'}</T>
-          <T size="hero">{kcal(left === null ? eaten : Math.abs(left))}</T>
-        </View>
-        {aim !== null ? <Meter label="Calories" value={eaten} goal={aim} text={`${kcal(eaten)} of ${kcal(aim)}`} /> : null}
-        {target && weight ? (
-          <Meter label="Protein" value={protein} goal={proteinTarget(weight)} text={`${kcal(protein)} of about ${kcal(proteinTarget(weight))} g`} />
+        {aim !== null && weight ? (
+          <>
+            <View style={styles.rings}>
+              <Rings
+                size={236}
+                rings={[
+                  { share: eaten / aim, color: colors.accent },
+                  { share: protein / proteinTarget(weight), color: colors.text },
+                ]}>
+                <T size="hero" maxFontSizeMultiplier={1} style={styles.left}>{kcal(Math.abs(aim - eaten))}</T>
+                <T size="small" tone="quiet">{eaten <= aim ? 'Calories left' : 'Calories over'}</T>
+              </Rings>
+            </View>
+            <Row>
+              <Key color={colors.accent} label="Calories" text={`${kcal(eaten)} of ${kcal(aim)}`} />
+              <Key color={colors.text} label="Protein" text={`${kcal(protein)} of about ${kcal(proteinTarget(weight))} g`} />
+            </Row>
+          </>
         ) : (
-          <T tone="quiet">{`${kcal(protein)} g protein`}</T>
+          <View>
+            <T tone="quiet">Calories eaten</T>
+            <T size="hero" maxFontSizeMultiplier={1.15}>{kcal(eaten)}</T>
+            <T tone="quiet">{`${kcal(protein)} g protein`}</T>
+          </View>
         )}
-        <Button label="Add food" kind="main" onPress={() => router.push({ pathname: '/add-food', params: { day } })} />
+        <Button label="Add food" icon="add" kind="main" onPress={() => router.push({ pathname: '/add-food', params: { day } })} />
       </Card>
 
       {entries.length > 0 ? (
@@ -72,7 +86,7 @@ export default function FoodScreen() {
                   <T>{e.name}</T>
                   <T size="small" tone="quiet">{`${describeAmount(e.amount, e.unit)} · ${kcal(e.protein_g)} g protein`}</T>
                 </View>
-                <T bold>{kcal(e.kcal)}</T>
+                <T size="title">{kcal(e.kcal)}</T>
               </Pressable>
               {selected === e.id ? (
                 <Button
@@ -128,6 +142,19 @@ export default function FoodScreen() {
   );
 }
 
+/** Says in words what one ring shows. */
+function Key({ color, label, text }: { color: string; label: string; text: string }) {
+  return (
+    <Row style={styles.fill}>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <View style={styles.fill}>
+        <T size="small" tone="quiet">{label}</T>
+        <T size="small" bold>{text}</T>
+      </View>
+    </Row>
+  );
+}
+
 function CorrectionCard({ correction: c }: { correction: Correction }) {
   return (
     <Card>
@@ -151,6 +178,9 @@ function CorrectionCard({ correction: c }: { correction: Correction }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  rings: { alignItems: 'center', paddingVertical: 6 },
+  left: { fontSize: 62, lineHeight: 72 },
+  dot: { width: 12, height: 12, borderRadius: 3 },
   list: { paddingVertical: 4, gap: 0 },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8 },
   remove: { marginBottom: 12 },

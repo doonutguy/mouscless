@@ -3,13 +3,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { DiaryEntry } from '@/lib/db';
 
+import { Icon, KindTile } from './icon';
 import { describeEntry, KIND_LABEL } from './labels';
-import { useColors } from './theme';
+import { colors } from './theme';
 import { T } from './ui';
 
 export function DiaryRow({ entry }: { entry: DiaryEntry }) {
   const router = useRouter();
-  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -20,17 +20,26 @@ export function DiaryRow({ entry }: { entry: DiaryEntry }) {
             : { pathname: '/activity', params: { id: entry.id } },
         )
       }
-      style={[styles.row, { borderColor: colors.line }]}>
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.field }]}>
+      <KindTile kind={entry.kind} />
       <View style={styles.words}>
         <T bold>{KIND_LABEL[entry.kind]}</T>
         <T size="small" tone={entry.minutes === null ? 'accent' : 'quiet'}>{describeEntry(entry)}</T>
       </View>
-      <T tone="quiet">›</T>
+      <Icon name="next" color={colors.quiet} size={22} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 72,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    backgroundColor: colors.card,
+  },
   words: { flex: 1 },
 });

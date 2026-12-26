@@ -1,11 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { BarcodeScanner } from '@/components/barcode-scanner';
 import { describeAmount, kcal, PERS, UNITS } from '@/components/labels';
-import { useColors } from '@/components/theme';
-import { Button, Card, Choice, Field, Row, Screen, Stepper, T } from '@/components/ui';
+import { colors } from '@/components/theme';
+import { Button, Card, Choice, Field, Row, Screen, Stat, Stepper, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { lookUpBarcode } from '@/lib/barcode';
 import { formatDay, today } from '@/lib/dates';
@@ -99,7 +99,6 @@ function Picker({ foods, onPick, onScan, onNew }: {
   onPick: (food: Food) => void;
   onNew: (name: string) => void;
 }) {
-  const colors = useColors();
   const [search, setSearch] = useState('');
   const words = search.trim().toLowerCase().split(/\s+/);
   const found = foods.filter((f) => words.every((w) => f.name.toLowerCase().includes(w)));
@@ -108,7 +107,7 @@ function Picker({ foods, onPick, onScan, onNew }: {
     <Screen>
       <Stack.Screen options={{ title: 'Add food' }} />
       <Field label="Search your foods" numeric={false} value={search} onChange={setSearch} />
-      <Button label="Scan a barcode" onPress={onScan} />
+      <Button label="Scan a barcode" icon="scan" onPress={onScan} />
       {isNew ? (
         <Button label={search.trim() ? `Add “${search.trim()}” as a new food` : 'New food or meal'} onPress={() => onNew(search.trim())} />
       ) : null}
@@ -185,8 +184,8 @@ function AmountForm({ food, last, day, onSave, onEdit, onCancel }: {
           <T size="small" tone="quiet">{`One portion is about ${describeAmount(food.portion_g, 'g')}.`}</T>
         ) : null}
         <Row>
-          <Total label="Calories" value={kcal(total.kcal)} />
-          <Total label="Protein" value={`${trim(total.protein_g)} g`} />
+          <Stat label="Calories" value={kcal(total.kcal)} style={styles.fill} />
+          <Stat label="Protein" value={trim(total.protein_g)} unit="g" style={styles.fill} />
         </Row>
         {problem && amount === null ? (
           <T tone="danger" accessibilityLiveRegion="polite">{`Type an amount up to ${kcal(max)}.`}</T>
@@ -197,15 +196,6 @@ function AmountForm({ food, last, day, onSave, onEdit, onCancel }: {
         <Button label="Fix its numbers" onPress={onEdit} style={styles.fill} />
       </Row>
     </Screen>
-  );
-}
-
-function Total({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.fill}>
-      <T size="small" tone="quiet">{label}</T>
-      <T size="title">{value}</T>
-    </View>
   );
 }
 

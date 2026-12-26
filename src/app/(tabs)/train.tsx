@@ -1,20 +1,35 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DiaryRow } from '@/components/diary-row';
-import { Button, Card, Row, Screen, T } from '@/components/ui';
+import { DayBars } from '@/components/gauges';
+import { Icon, KindTile } from '@/components/icon';
+import { colors, KIND_COLOR } from '@/components/theme';
+import { Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
-import { formatDay, today } from '@/lib/dates';
-import { getOpenWorkout, listDiary, startWorkout, type Db, type DiaryEntry } from '@/lib/db';
+import { minutesByDay } from '@/components/week';
+import { formatDay, today, weekOf } from '@/lib/dates';
+import { getOpenWorkout, listDiary, listDiarySince, startWorkout, type Db, type DiaryEntry } from '@/lib/db';
+import { trim } from '@/lib/numbers';
 
 const PAGE = 30;
+const SPORTS = [
+  { kind: 'swim', label: 'Swim' },
+  { kind: 'run', label: 'Run' },
+  { kind: 'soccer', label: 'Soccer' },
+  { kind: 'other', label: 'Other' },
+] as const;
 
 export default function Train() {
   const router = useRouter();
   const [limit, setLimit] = useState(PAGE);
   const load = useCallback(
-    async (d: Db) => ({ entries: await listDiary(d, limit), open: await getOpenWorkout(d) }),
+    async (d: Db) => {
+      const week = weekOf(today());
+      const [entries, open, recent] = await Promise.all([listDiary(d, limit), getOpenWorkout(d), listDiarySince(d, week[0])]);
+      return { entries, open, week: minutesByDay(week, recent) };
+    },
     [limit],
   );
   const { db, data } = useLoad(load);
@@ -32,42 +47,66 @@ export default function Train() {
 
   const days = new Map<string, DiaryEntry[]>();
   for (const e of data?.entries ?? []) days.set(e.day, [...(days.get(e.day) ?? []), e]);
+  const minutes = data?.week.reduce((sum, d) => sum + d.minutes, 0) ?? 0;
+  const open = data?.open;
 
   return (
     <Screen top>
-      <T size="title" accessibilityRole="header">Train</T>
-      <Card>
-        {data?.open ? (
-          <Button
-            label="Continue workout"
-            kind="main"
-            onPress={() => router.push({ pathname: '/workout/[id]', params: { id: data.open!.id } })}
-          />
-        ) : (
-          <Row>
-            <Button label="Start gym" kind="main" disabled={!data || starting} onPress={() => start('gym')} style={styles.fill} />
-            <Button label="Start home" disabled={!data || starting} onPress={() => start('home')} style={styles.fill} />
-          </Row>
-        )}
+      <PageTitle title="Train" />
+      {open ? (
+        <Start
+          bright
+          kind={open.kind}
+          label="Continue workout"
+          onPress={() => router.push({ pathname: '/workout/[id]', params: { id: open.id } })}
+        />
+      ) : (
         <Row>
-          {(['swim', 'run', 'soccer', 'other'] as const).map((kind) => (
-            <Button
-              key={kind}
-              label={{ swim: 'Swim', run: 'Run', soccer: 'Soccer', other: 'Other' }[kind]}
-              onPress={() => router.push({ pathname: '/activity', params: { kind } })}
-              style={styles.sport}
-            />
-          ))}
+          <Start bright kind="gym" label="Start gym" disabled={!data || starting} onPress={() => start('gym')} />
+          <Start kind="home" label="Start home" disabled={!data || starting} onPress={() => start('home')} />
         </Row>
-      </Card>
+      )}
+      <Row style={styles.sports}>
+        {SPORTS.map(({ kind, label }) => (
+          <Pressable
+            key={kind}
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/activity', params: { kind } })}
+            style={({ pressed }) => [styles.sport, pressed && { backgroundColor: colors.field }]}>
+            <KindTile kind={kind} />
+            <T size="small" bold maxFontSizeMultiplier={1.15}>{label}</T>
+          </Pressable>
+        ))}
+      </Row>
+
+      {data && minutes > 0 ? (
+        <Card>
+          <View>
+            <T tone="quiet">This week</T>
+            <T size="hero" maxFontSizeMultiplier={1.15}>
+              {trim(minutes, 0)}
+              <T size="title" tone="quiet"> min</T>
+            </T>
+          </View>
+          <View>
+            <DayBars days={data.week} height={110} width={32} />
+            <Row style={styles.names}>
+              {data.week.map((d) => (
+                <T key={d.day} size="small" tone="quiet" maxFontSizeMultiplier={1} style={styles.name}>{d.name}</T>
+              ))}
+            </Row>
+          </View>
+        </Card>
+      ) : null}
+
       {data && data.entries.length === 0 ? (
         <T tone="quiet">Your training history will show up here.</T>
       ) : null}
       {[...days].map(([day, entries]) => (
-        <Card key={day} style={styles.day}>
-          <T size="heading" style={styles.dayName}>{formatDay(day)}</T>
-          <View>{entries.map((e) => <DiaryRow key={`${e.source}${e.id}`} entry={e} />)}</View>
-        </Card>
+        <View key={day} style={styles.day}>
+          <T size="heading">{formatDay(day)}</T>
+          {entries.map((e) => <DiaryRow key={`${e.source}${e.id}`} entry={e} />)}
+        </View>
       ))}
       {data && data.entries.length === limit ? (
         <Button label="Show older" onPress={() => setLimit(limit + PAGE)} />
@@ -76,9 +115,53 @@ export default function Train() {
   );
 }
 
+/** A big card that starts or continues a workout. */
+function Start({ kind, label, bright = false, disabled, onPress }: {
+  kind: 'gym' | 'home';
+  label: string;
+  bright?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const ink = bright ? colors.onAccent : colors.text;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.start, bright && { backgroundColor: colors.accent }, { opacity: pressed ? 0.85 : 1 }]}>
+      <Icon name={kind} color={bright ? ink : KIND_COLOR[kind]} size={44} />
+      <Row style={styles.startLine}>
+        <T size="title" numberOfLines={1} adjustsFontSizeToFit style={[styles.startLabel, { color: ink }]}>{label}</T>
+        <Icon name="play" color={ink} />
+      </Row>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  sport: { flex: 1, paddingHorizontal: 4 },
-  day: { paddingBottom: 4, gap: 0 },
-  dayName: { paddingBottom: 8 },
+  start: {
+    flex: 1,
+    height: 136,
+    padding: 16,
+    justifyContent: 'space-between',
+    borderRadius: 20,
+    backgroundColor: colors.card,
+  },
+  startLabel: { flex: 1, fontSize: 27, textTransform: 'uppercase' },
+  startLine: { justifyContent: 'space-between', gap: 4 },
+  sports: { gap: 10 },
+  sport: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 20,
+    backgroundColor: colors.card,
+  },
+  names: { justifyContent: 'space-between', gap: 0, marginTop: 6 },
+  name: { width: 32, textAlign: 'center' },
+  day: { gap: 10, marginTop: 8 },
 });

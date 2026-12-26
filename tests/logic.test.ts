@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { dailyTarget, metFor, restingCalories, trainingCalories, type Profile } from '../src/lib/calories.ts';
-import { addDays, dayOf, daysBetween, formatDay } from '../src/lib/dates.ts';
+import { addDays, dayOf, daysBetween, formatDay, formatLongDay, weekOf } from '../src/lib/dates.ts';
 import { formatPace, parseInRange, parseNumber, trim } from '../src/lib/numbers.ts';
 import { distanceBests, estimatedMax, findRecords, type LoggedSet } from '../src/lib/records.ts';
 import { weeklyChange } from '../src/lib/trend.ts';
@@ -104,4 +104,15 @@ test('typed numbers', () => {
   assert.equal(trim(82.5), '82.5');
   assert.equal(trim(80), '80');
   assert.equal(formatPace(5.999), '6:00');
+});
+
+test('a week runs from Monday to Sunday', () => {
+  const week = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'];
+  assert.deepEqual(weekOf('2026-12-21'), week);
+  assert.deepEqual(weekOf('2026-12-27'), week);
+  assert.equal(weekOf('2027-01-01')[0], '2026-12-28');
+});
+
+test('the long date is written out', () => {
+  assert.equal(formatLongDay('2026-12-26'), 'Saturday 26 December');
 });

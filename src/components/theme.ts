@@ -1,33 +1,36 @@
-import { useColorScheme } from 'react-native';
+import type { TrainingKind } from '@/lib/calories';
 
-const light = {
-  background: '#F3F4F1',
-  card: '#FFFFFF',
-  field: '#ECEEE9',
-  text: '#14181A',
-  quiet: '#5A6266',
-  line: '#D5D9D3',
-  accent: '#BF3D12',
-  onAccent: '#FFFFFF',
-  record: '#8A5A00',
-  danger: '#B3261E',
-  parts: ['#14181A', '#7C8784', '#BF3D12'],
+/** The app is always dark, like a scoreboard: white and lime on green-black. */
+export const colors = {
+  background: '#101210',
+  card: '#1B1E1A',
+  field: '#2A2E28',
+  text: '#FFFFFF',
+  quiet: '#A1A79E',
+  line: '#2F342D',
+  accent: '#C6FF33',
+  onAccent: '#11140B',
+  danger: '#FF8F85',
+  parts: ['#FFFFFF', '#7D8479', '#C6FF33'],
 };
 
-const dark: typeof light = {
-  background: '#101314',
-  card: '#1A1F21',
-  field: '#262C2F',
-  text: '#F1F3F0',
-  quiet: '#A3ACAE',
-  line: '#343B3E',
-  accent: '#FF8257',
-  onAccent: '#1D0B04',
-  record: '#F2C14E',
-  danger: '#FF9A92',
-  parts: ['#F1F3F0', '#7F8A8C', '#FF8257'],
+/** Each kind of training keeps its own colour on every screen. */
+export const KIND_COLOR: Record<TrainingKind, string> = {
+  gym: '#C6FF33',
+  home: '#FFD23F',
+  swim: '#45BDFF',
+  run: '#FF8A3D',
+  soccer: '#FFFFFF',
+  other: '#C9A6FF',
 };
 
-export function useColors() {
-  return useColorScheme() === 'dark' ? dark : light;
-}
+/** A see-through wash of a colour, for the square behind an icon. */
+export const wash = (hex: string) => `${hex}29`;
+
+/** Android picks a weight by font name, not by fontWeight. */
+export const FONT = {
+  normal: 'Barlow_500Medium',
+  bold: 'Barlow_700Bold',
+  /** Narrow, for titles and big numbers. */
+  score: 'BarlowCondensed_700Bold',
+};

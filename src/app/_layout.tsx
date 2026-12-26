@@ -1,9 +1,11 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
+import { Barlow_500Medium, Barlow_700Bold } from '@expo-google-fonts/barlow';
+import { BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed';
+import { useFonts } from 'expo-font';
+import { DarkTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
 
-import { useColors } from '@/components/theme';
+import { colors, FONT } from '@/components/theme';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { migrate } from '@/lib/db';
 
@@ -20,18 +22,19 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+const THEME = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.background, card: colors.background, text: colors.text, border: colors.line },
+};
+
 export default function RootLayout() {
-  const dark = useColorScheme() === 'dark';
-  const colors = useColors();
-  const base = dark ? DarkTheme : DefaultTheme;
+  const [ready, failed] = useFonts({ Barlow_500Medium, Barlow_700Bold, BarlowCondensed_700Bold });
+  // If the font can't load, the phone's own font takes over.
+  if (!ready && !failed) return null;
   return (
-    <ThemeProvider
-      value={{
-        ...base,
-        colors: { ...base.colors, primary: colors.accent, background: colors.background, card: colors.background, text: colors.text, border: colors.line },
-      }}>
+    <ThemeProvider value={THEME}>
       <SQLiteProvider databaseName="mouscless.db" onInit={migrate}>
-        <Stack screenOptions={{ headerShadowVisible: false }}>
+        <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: FONT.score, fontSize: 28 } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="activity" options={{ title: 'Activity' }} />
@@ -39,7 +42,7 @@ export default function RootLayout() {
           <Stack.Screen name="settings" options={{ title: 'About you' }} />
         </Stack>
       </SQLiteProvider>
-      <StatusBar style="auto" />
+      <StatusBar style="light" />
     </ThemeProvider>
   );
 }
