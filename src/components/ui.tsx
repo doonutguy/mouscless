@@ -17,21 +17,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { addDays, formatDay, today, type Day } from '@/lib/dates';
 
-import { useColors } from './theme';
+import { EdgeFade } from './glow';
+import { Icon, type IconName } from './icon';
+import { colors, FONT } from './theme';
 
-/** 48 is Android's smallest comfortable size for a finger. */
-const TOUCH = 48;
+/** Android's smallest comfortable size for a finger is 48. */
+const TOUCH = 50;
 
 type Tone = 'text' | 'quiet' | 'accent' | 'record' | 'danger' | 'onAccent';
-type Size = 'hero' | 'title' | 'heading' | 'body' | 'small';
+type Size = 'hero' | 'page' | 'title' | 'heading' | 'body' | 'small';
 
 export function T({ size = 'body', tone = 'text', bold, style, ...rest }: TextProps & { size?: Size; tone?: Tone; bold?: boolean }) {
-  const colors = useColors();
   return <Text {...rest} style={[type[size], bold && type.bold, { color: colors[tone] }, style]} />;
 }
 
-export function Screen({ children, top = false, footer }: { children: ReactNode; top?: boolean; footer?: ReactNode }) {
-  const colors = useColors();
+/** `top` is for screens without a header. `bottom` is extra room for something floating over the end. */
+export function Screen({ children, top = false, bottom = 0, footer }: { children: ReactNode; top?: boolean; bottom?: number; footer?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   return (
@@ -44,12 +45,13 @@ export function Screen({ children, top = false, footer }: { children: ReactNode;
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.screen,
-          { paddingTop: top ? insets.top + 16 : 16, paddingBottom: footer ? 24 : insets.bottom + 32 },
+          { paddingTop: top ? insets.top + 16 : 16, paddingBottom: footer ? 24 : insets.bottom + bottom + 32 },
         ]}>
         {children}
       </ScrollView>
+      {top ? <EdgeFade edge="top" height={insets.top + 12} /> : null}
       {footer ? (
-        <View style={[styles.footer, { backgroundColor: colors.card, borderColor: colors.line, paddingBottom: insets.bottom + 12 }]}>
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
           {footer}
         </View>
       ) : null}
@@ -58,23 +60,23 @@ export function Screen({ children, top = false, footer }: { children: ReactNode;
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const colors = useColors();
-  return <View style={[styles.card, { backgroundColor: colors.card }, style]}>{children}</View>;
+  return <View style={[styles.card, style]}>{children}</View>;
 }
 
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
-export function Button({ label, accessibilityLabel, onPress, kind = 'plain', disabled, style }: {
+export function Button({ label, icon, accessibilityLabel, onPress, kind = 'plain', disabled, style }: {
+  /** Can be empty when there is an icon and an accessibilityLabel. */
   label: string;
+  icon?: IconName;
   accessibilityLabel?: string;
   onPress: () => void;
   kind?: 'main' | 'plain' | 'danger';
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const colors = useColors();
   const main = kind === 'main';
   return (
     <Pressable
@@ -89,9 +91,12 @@ export function Button({ label, accessibilityLabel, onPress, kind = 'plain', dis
         { backgroundColor: main ? colors.accent : colors.field, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
         style,
       ]}>
-      <T bold tone={main ? 'onAccent' : kind === 'danger' ? 'danger' : 'text'} style={styles.center}>
-        {label}
-      </T>
+      {icon ? <Icon name={icon} color={main ? colors.onAccent : colors.text} size={22} /> : null}
+      {label ? (
+        <T bold tone={main ? 'onAccent' : kind === 'danger' ? 'danger' : 'text'} style={styles.center}>
+          {label}
+        </T>
+      ) : null}
     </Pressable>
   );
 }
@@ -102,7 +107,6 @@ export function Choice<V extends string>({ label, options, value, onChange }: {
   value: V | null;
   onChange: (value: V) => void;
 }) {
-  const colors = useColors();
   return (
     <View style={styles.group} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {label ? <T size="small" tone="quiet">{label}</T> : null}
@@ -116,7 +120,7 @@ export function Choice<V extends string>({ label, options, value, onChange }: {
               accessibilityState={{ checked: on }}
               onPress={() => onChange(o.value)}
               style={[styles.choice, { backgroundColor: on ? colors.text : colors.field }]}>
-              <Text style={[type.body, on && type.bold, { color: on ? colors.card : colors.text }]}>{o.label}</Text>
+              <Text style={[type.body, on && type.bold, { color: on ? colors.background : colors.text }]}>{o.label}</Text>
             </Pressable>
           );
         })}
@@ -135,7 +139,6 @@ export function Field({ label, unit, value, onChange, numeric = true, style, pla
   placeholder?: string;
   inputStyle?: StyleProp<TextStyle>;
 }) {
-  const colors = useColors();
   return (
     <View style={[styles.group, style]}>
       <T size="small" tone="quiet">{unit ? `${label} (${unit})` : label}</T>
@@ -176,54 +179,106 @@ export function Stepper({ label, unit, value, onChange, step }: {
 export function DayPicker({ day, onChange }: { day: Day; onChange: (day: Day) => void }) {
   return (
     <Row>
-      <Button label="‹" accessibilityLabel="Day before" onPress={() => onChange(addDays(day, -1))} />
+      <Button label="" icon="back" accessibilityLabel="Day before" onPress={() => onChange(addDays(day, -1))} />
       <T bold style={[styles.fill, styles.center]}>{formatDay(day)}</T>
-      <Button label="›" accessibilityLabel="Day after" disabled={day >= today()} onPress={() => onChange(addDays(day, 1))} />
+      <Button label="" icon="next" accessibilityLabel="Day after" disabled={day >= today()} onPress={() => onChange(addDays(day, 1))} />
     </Row>
   );
 }
 
-/** How far along something is. Past the goal the bar stays full. */
+/** Past the goal the bar stays full. */
+export function Bar({ share, color }: { share: number; color: string }) {
+  return (
+    <View style={styles.track}>
+      <View style={[styles.trackFill, { width: `${Math.min(1, Math.max(0, share)) * 100}%`, backgroundColor: color }]} />
+    </View>
+  );
+}
+
+/** How far along something is. */
 export function Meter({ label, value, goal, text }: { label: string; value: number; goal: number; text: string }) {
-  const colors = useColors();
-  const share = Math.min(1, Math.max(0, value / goal));
   return (
     <View style={styles.group} accessible accessibilityLabel={`${label}: ${text}`}>
       <Row style={styles.between}>
         <T size="small" tone="quiet">{label}</T>
         <T size="small" bold>{text}</T>
       </Row>
-      <View style={[styles.track, { backgroundColor: colors.field }]}>
-        <View style={{ width: `${share * 100}%`, backgroundColor: colors.accent }} />
+      <Bar share={value / goal} color={colors.accent} />
+    </View>
+  );
+}
+
+/** The name at the top of a tab, with room for something on the right. */
+export function PageTitle({ title, above, children }: { title: string; above?: string; children?: ReactNode }) {
+  return (
+    <Row style={styles.between}>
+      <View style={styles.fill}>
+        {above ? <T size="small" tone="quiet">{above}</T> : null}
+        <T size="page" accessibilityRole="header">{title}</T>
       </View>
+      {children}
+    </Row>
+  );
+}
+
+/** One number with a name above it and, sometimes, a note below. */
+export function Stat({ label, value, unit, note, style }: { label: string; value: string; unit?: string; note?: string; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={style}>
+      <T size="small" tone="quiet">{label}</T>
+      <T size="title">
+        {value}
+        {unit ? <T size="body" tone="quiet" bold>{` ${unit}`}</T> : null}
+      </T>
+      {note ? <T size="small" tone="quiet">{note}</T> : null}
     </View>
   );
 }
 
 const type = StyleSheet.create({
-  hero: { fontSize: 60, lineHeight: 66, fontWeight: '800', letterSpacing: -2, fontVariant: ['tabular-nums'] },
-  title: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.5 },
-  heading: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
-  body: { fontSize: 16, lineHeight: 22 },
-  small: { fontSize: 14, lineHeight: 20 },
-  bold: { fontWeight: '700' },
+  hero: { fontFamily: FONT.heavy, fontSize: 64, lineHeight: 70, letterSpacing: -2, fontVariant: ['tabular-nums'] },
+  page: { fontFamily: FONT.heavy, fontSize: 34, lineHeight: 40, letterSpacing: -0.8 },
+  title: { fontFamily: FONT.heavy, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 },
+  heading: { fontFamily: FONT.bold, fontSize: 18, lineHeight: 24 },
+  body: { fontFamily: FONT.normal, fontSize: 16, lineHeight: 22 },
+  small: { fontFamily: FONT.normal, fontSize: 14, lineHeight: 19 },
+  bold: { fontFamily: FONT.bold },
 });
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  screen: { paddingHorizontal: 16, gap: 16 },
-  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  card: { borderRadius: 16, padding: 16, gap: 12 },
+  screen: { paddingHorizontal: 16, gap: 14 },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    gap: 12,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  card: { borderRadius: 26, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, padding: 18, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   between: { justifyContent: 'space-between' },
-  track: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden' },
+  track: { backgroundColor: colors.field, height: 10, borderRadius: 5, overflow: 'hidden' },
+  trackFill: { height: 10, borderRadius: 5 },
   wrap: { flexWrap: 'wrap', gap: 8 },
   group: { gap: 6 },
-  button: { minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  button: {
+    flexDirection: 'row',
+    gap: 8,
+    minHeight: TOUCH,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
   center: { textAlign: 'center' },
-  choice: { minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
-  input: { minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  choice: { flexGrow: 1, minHeight: TOUCH, borderRadius: TOUCH / 2, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  input: { minHeight: TOUCH, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
   stepper: { alignItems: 'flex-end' },
-  stepButton: { width: 72, minHeight: 56 },
-  stepInput: { minHeight: 56, fontSize: 24, lineHeight: 30, fontWeight: '700', textAlign: 'center' },
+  stepButton: { width: 72, minHeight: 58 },
+  stepInput: { fontFamily: FONT.heavy, minHeight: 58, fontSize: 26, lineHeight: 32, textAlign: 'center' },
 });

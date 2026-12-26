@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { describeSet, EFFORTS, KIND_LABEL, RECORD_LABEL } from '@/components/labels';
-import { useColors } from '@/components/theme';
+import { colors } from '@/components/theme';
 import { Button, Card, Choice, Field, Row, Screen, Stepper, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import type { Effort } from '@/lib/calories';
@@ -92,7 +92,7 @@ export default function WorkoutScreen() {
       {active ? <KeepAwake /> : null}
       <Row style={styles.between}>
         {active && last ? <RestClock since={last.logged_at} /> : <T tone="quiet">{active ? 'Save your first set below.' : formatDay(workout.day)}</T>}
-        {active && mine.length > 0 && !finishing ? <Button label="Finish" onPress={() => setFinishing(true)} /> : null}
+        {active && mine.length > 0 && !finishing ? <Button label="Finish" icon="check" onPress={() => setFinishing(true)} /> : null}
       </Row>
 
       {finishing ? (
@@ -180,7 +180,7 @@ function RestClock({ since }: { since: number }) {
   return (
     <View>
       <T size="small" tone="quiet">Resting for</T>
-      <T size="title" style={styles.clock}>{formatPace(Math.max(0, now - since) / 60_000)}</T>
+      <T size="hero" maxFontSizeMultiplier={1.15}>{formatPace(Math.max(0, now - since) / 60_000)}</T>
     </View>
   );
 }
@@ -213,7 +213,7 @@ function SetForm({ exercise, previous, onSave, onChangeExercise }: {
   return (
     <>
       <Row style={styles.between}>
-        <T size="heading" style={styles.fill}>{exercise.name}</T>
+        <T size="title" style={styles.fill}>{exercise.name}</T>
         <Button label="Change" onPress={onChangeExercise} />
       </Row>
       <Stepper label={exercise.bodyweight ? 'Added weight' : 'Weight'} unit="kg" value={weight} onChange={setWeight} step={2.5} />
@@ -263,7 +263,6 @@ function ExercisePicker({ exercises, onPick, onAdd, onCancel }: {
   onAdd: (name: string, bodyweight: boolean) => Promise<void>;
   onCancel?: () => void;
 }) {
-  const colors = useColors();
   const [search, setSearch] = useState('');
   const wanted = search.trim().toLowerCase();
   const found = exercises.filter((e) => e.name.toLowerCase().includes(wanted));
@@ -302,10 +301,9 @@ function ExercisePicker({ exercises, onPick, onAdd, onCancel }: {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   between: { justifyContent: 'space-between' },
-  clock: { fontVariant: ['tabular-nums'] },
   sets: { gap: 4 },
   set: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
-  number: { width: 20 },
+  number: { width: 28, height: 28, lineHeight: 28, borderRadius: 14, textAlign: 'center', backgroundColor: colors.field, overflow: 'hidden' },
   record: { flex: 1, textAlign: 'right' },
   saveSet: { minHeight: 56 },
   list: { paddingVertical: 4, gap: 0 },

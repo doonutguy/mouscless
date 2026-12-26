@@ -3,7 +3,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { MEASURE_LABEL } from '@/components/labels';
 import { LineChart } from '@/components/line-chart';
-import { Button, Card, Choice, Field, Row, Screen, T } from '@/components/ui';
+import { TabScreen } from '@/components/tab-bar';
+import { colors } from '@/components/theme';
+import { Button, Card, Choice, Field, PageTitle, Row, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { formatDay, today } from '@/lib/dates';
 import { deleteMeasurement, listMeasurements, MEASURES, saveMeasurement, type Measure, type Measurement } from '@/lib/db';
@@ -63,25 +65,20 @@ export default function Body() {
   const { label, unit } = MEASURE_LABEL[shown];
 
   return (
-    <Screen top>
-      <T size="title" accessibilityRole="header">Body</T>
-      <Card>
-        <T size="heading">Add today's numbers</T>
-        <Row>{field('weight_kg')}{field('waist_cm')}</Row>
-        <Row>{field('chest_cm')}{field('arm_cm')}{field('thigh_cm')}</Row>
-        <Button label="Save" kind="main" onPress={save} />
-        {message ? <T size="small" accessibilityLiveRegion="polite">{message}</T> : null}
-      </Card>
-
+    <TabScreen>
+      <PageTitle title="Body" />
       {rows.length > 0 ? (
         <Card>
           <Choice options={MEASURES.map((m) => ({ value: m, label: MEASURE_LABEL[m].label }))} value={shown} onChange={setShown} />
           {points.length > 0 ? (
-            <T size="title">{`${trim(points[points.length - 1].value)} ${unit}`}</T>
+            <T size="hero" maxFontSizeMultiplier={1.15}>
+              {trim(points[points.length - 1].value)}
+              <T size="title" tone="quiet">{` ${unit}`}</T>
+            </T>
           ) : (
             <T tone="quiet">{`No ${label.toLowerCase()} saved yet.`}</T>
           )}
-          {points.length > 1 ? <LineChart points={points} unit={unit} /> : null}
+          {points.length > 1 ? <LineChart points={points} unit={unit} color={colors.body} /> : null}
           {shown === 'weight_kg' && points.length > 0 ? (
             <T tone="quiet">
               {change === null
@@ -93,6 +90,14 @@ export default function Body() {
           ) : null}
         </Card>
       ) : null}
+
+      <Card>
+        <T size="heading">Add today's numbers</T>
+        <Row>{field('weight_kg')}{field('waist_cm')}</Row>
+        <Row>{field('chest_cm')}{field('arm_cm')}{field('thigh_cm')}</Row>
+        <Button label="Save" kind="main" onPress={save} />
+        {message ? <T size="small" accessibilityLiveRegion="polite">{message}</T> : null}
+      </Card>
 
       {rows.length > 0 ? (
         <Card>
@@ -120,7 +125,7 @@ export default function Body() {
           ))}
         </Card>
       ) : null}
-    </Screen>
+    </TabScreen>
   );
 }
 

@@ -27,6 +27,12 @@ export function daysBetween(from: Day, to: Day): number {
   return Math.round((atNoon(to).getTime() - atNoon(from).getTime()) / 86_400_000);
 }
 
+/** Monday to Sunday of the week this day is in. */
+export function weekOf(day: Day): Day[] {
+  const sinceMonday = (atNoon(day).getDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) => addDays(day, i - sinceMonday));
+}
+
 export function formatDay(day: Day, now: Day = today()): string {
   if (day === now) return 'Today';
   if (day === addDays(now, -1)) return 'Yesterday';
