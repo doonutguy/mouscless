@@ -14,7 +14,7 @@ const tablesOf = (sqlite: DatabaseSync) =>
 const layout = (sqlite: DatabaseSync) =>
   tablesOf(sqlite).map((t) => [t, sqlite.prepare(`PRAGMA table_info(${t})`).all().map((c) => `${c.name} ${c.type} ${c.notnull}`)]);
 
-for (const version of ['0.1.0', '0.2.0']) {
+for (const version of ['0.1.0', '0.2.0', '0.6.0']) {
   test(`a diary from ${version} keeps every row`, async () => {
     const sqlite = new DatabaseSync(':memory:');
     sqlite.exec(read(`${version}.sql`));
@@ -28,7 +28,7 @@ for (const version of ['0.1.0', '0.2.0']) {
 
     const after = rows();
     for (const row of [...(before.foods ?? [])]) {
-      // The one starter food whose numbers were wrong.
+      // The one starter food whose numbers were wrong. Fixed in 0.6.0.
       if (row.name === 'Beef steak, sirloin, cooked') Object.assign(row, { kcal: 183, protein_g: 30.6 });
     }
     assert.deepEqual(after, before);

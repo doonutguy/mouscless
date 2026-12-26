@@ -3,7 +3,7 @@ import { afterEach, mock, test } from 'node:test';
 
 import { findUpdate, readUpdate, updateUrl } from '../src/lib/update.ts';
 
-const release = { build: 12, version: '0.5.0', size: 40_000_000, notes: ['Add recipes'] };
+const release = { build: 12, version: '0.5.0', size: 40_000_000, sha256: 'a'.repeat(64), notes: ['Add recipes'] };
 const answer = (body: unknown, status = 200) =>
   mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(body), { status }));
 
@@ -27,6 +27,7 @@ test('no internet or a broken answer is an error, not "up to date"', async () =>
   answer({}, 500);
   await assert.rejects(findUpdate(1));
   assert.throws(() => readUpdate({ ...release, build: '12' }));
+  assert.throws(() => readUpdate({ ...release, sha256: undefined }));
   assert.throws(() => readUpdate(null));
 });
 

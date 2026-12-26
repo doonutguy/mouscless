@@ -83,7 +83,7 @@ async function install(update: Update) {
     // Still running, so it wasn't installed.
     set({ message: 'Not updated yet. Tap Update to try again.' });
   } catch {
-    set({ message: 'The update did not come through. Nothing in the app changed. Try again when the internet is steady.' });
+    set({ message: 'The update did not come through in one piece. Nothing in the app changed. Try again when the internet is steady.' });
   } finally {
     set({ progress: null });
   }
@@ -93,7 +93,7 @@ async function download(update: Update): Promise<File> {
   const folder = new Directory(Paths.cache, 'update');
   const file = new File(folder, `mouscless-${update.build}.apk`);
   // Already here, for example when Android's question was closed by accident.
-  if (file.exists && file.size === update.size) return file;
+  if (file.exists && (await isWhole(file, update))) return file;
   // Older install files are of no use any more.
   if (folder.exists) folder.delete();
   folder.create({ intermediates: true });
@@ -105,8 +105,16 @@ async function download(update: Update): Promise<File> {
       if (progress - (state.progress ?? 0) >= 0.01) set({ progress });
     },
   });
-  if (file.size !== update.size) throw new Error('The download is incomplete.');
+  if (!(await isWhole(file, update))) {
+    file.delete();
+    throw new Error('The download is damaged.');
+  }
   return file;
+}
+
+/** A damaged file can have the right size. Android would only call it "invalid". */
+async function isWhole(file: File, update: Update) {
+  return file.size === update.size && (await file.digest('SHA-256')) === update.sha256;
 }
 
 /** On Today, and only when there is something to install. */
