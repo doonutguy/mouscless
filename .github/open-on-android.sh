@@ -35,7 +35,18 @@ scroll_to() {
   fail "Never saw '$1', even after scrolling"
 }
 
-scroll_up() { for _ in 1 2 3; do adb shell input swipe 500 700 500 1700 200; done; sleep 1; }
+# To the top of Today. The date is the first line there. A half-hidden button at
+# the edge can't be tapped, so three swipes and hoping is not enough.
+scroll_up() {
+  for _ in $(seq 10); do
+    seen=$(screen)
+    # Once more after the date shows, for when only its lower edge does.
+    adb shell input swipe 500 700 500 1700 300
+    sleep 1
+    grep -qF "text=\"$(adb shell date +%A | tr -d '\r') " <<< "$seen" && return
+  done
+  fail 'Could not get back to the top of Today'
+}
 
 # Taps the middle of the last thing on screen with this text or description.
 tap() {
