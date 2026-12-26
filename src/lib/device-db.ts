@@ -111,15 +111,16 @@ export async function listDeviceDays(db: Db, since: Day): Promise<DeviceDay[]> {
   return rows.map((r) => ({ ...r, sources: JSON.parse(r.sources) }));
 }
 
-/** Copies a scale's weigh-in once. A weight typed for that day wins. */
-export async function importWeight(db: Db, w: { uid: string; at: number; kg: number }) {
+/** Copies a scale's weigh-in once, and says if it was new. A weight typed for that day wins. */
+export async function importWeight(db: Db, w: { uid: string; at: number; kg: number }): Promise<boolean> {
   const seen = await db.runAsync('INSERT OR IGNORE INTO seen_weights (uid) VALUES (?)', [w.uid]);
-  if (seen.changes === 0) return;
+  if (seen.changes === 0) return false;
   await db.runAsync(
     `INSERT INTO measurements (day, weight_kg) VALUES (?, ?)
      ON CONFLICT(day) DO UPDATE SET weight_kg = COALESCE(weight_kg, excluded.weight_kg)`,
     [dayOf(new Date(w.at)), Math.round(w.kg * 10) / 10],
   );
+  return true;
 }
 
 // Workouts recorded by a watch

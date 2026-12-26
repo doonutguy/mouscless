@@ -5,4 +5,4 @@ export const getHealthStatus = async (): Promise<HealthStatus> => 'missing';
 export const connectHealth = async (): Promise<HealthStatus> => 'missing';
 export const openHealthSettings = () => {};
 export const latestWeight = async (): Promise<ScaleWeight> => null;
-export const syncHealth = async () => {};
+export const syncHealth = async () => false;

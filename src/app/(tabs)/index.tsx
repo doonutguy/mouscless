@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { DeviceToday } from '@/components/device-today';
@@ -14,7 +14,7 @@ import { Bar, Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
 import { UpdateWhenReady } from '@/components/update';
 import { useLoad } from '@/components/use-load';
 import { minutesByDay } from '@/components/week';
-import { useAfterSync } from '@/devices/sync';
+import { useAfterNewWeight } from '@/devices/sync';
 import type { Target } from '@/lib/calories';
 import { addDays, formatDay, formatLongDay, today, weekOf } from '@/lib/dates';
 import { loadDayTarget } from '@/lib/day-target';
@@ -62,7 +62,7 @@ async function load(db: Db) {
 export default function Today() {
   const router = useRouter();
   const { data, reload } = useLoad(load);
-  useAfterSync(useCallback(() => void reload(), [reload]));
+  useAfterNewWeight(reload);
   if (!data) return <Screen top>{null}</Screen>;
   const { day, profile, weight, entries, open, target, eaten, protein, week, weights, record, planDay, predator, monthAgo } = data;
   const minutes = week.reduce((sum, d) => sum + d.minutes, 0);
