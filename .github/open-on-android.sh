@@ -188,9 +188,18 @@ tap 'Update'
 for _ in $(seq 30); do [ "$(installed)" -gt "$before" ] && break; sleep 2; done
 [ "$(installed)" -gt "$before" ] || fail "Still on build $before"
 
-adb shell input keyevent HOME
-# Android's "App installed" box can stay on top of the app, so start with a clean slate.
-adb shell am start --activity-clear-task -n "$APP/.MainActivity" > /dev/null
+# Android's "App installed" box comes a moment after the new build is in, and
+# would cover the app. So wait for it and use its Open button, like a person.
+for _ in $(seq 15); do
+  if screen | grep -qF 'App installed'; then
+    tap 'Open"'
+    break
+  fi
+  sleep 1
+done
+# For a phone that shows no box. It does nothing when the app is already open.
+sleep 2
+open_app
 wait_for 'Checked in'
 tap 'Food'
 wait_for 'Is that everything you ate?'
