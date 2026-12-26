@@ -130,8 +130,10 @@ jobs:
             echo "::notice::$last is already out and newer, so this build is not published."
             exit 0
           fi
-          # Changes to tests, builds and texts for developers mean nothing to the person updating.
-          notes=$(git log --no-merges --format=%s -8 ${last:+"$last..HEAD"} -- src assets app.json package.json)
+          # A big version has its news written by hand. Otherwise the titles of the last
+          # changes do, without those to tests, builds and texts for developers.
+          news="whats-new/$(jq -r .expo.version app.json).txt"
+          if [ -f "$news" ]; then notes=$(cat "$news"); else notes=$(git log --no-merges --format=%s -8 ${last:+"$last..HEAD"} -- src assets app.json package.json); fi
           bash .github/make-release-files.sh "$(find built -name '*.apk')" "$BUILD_NUMBER" "$notes"
           [ "$PUBLISH" = true ] || exit 0
           version=$(jq -r .version release/update.json)

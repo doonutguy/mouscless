@@ -34,7 +34,7 @@ Open the [latest release](https://github.com/doonutguy/mouscless/releases/latest
 
 ## Publish a new version
 
-Every push to the default branch becomes a release once the tests pass and the app has opened on a simulated phone. That release is what the update button offers. Other branches only build a file to try, under **Actions**. GitHub sets the build number. Raise `version` in `app.json` and `package.json` when people should notice the change.
+Every push to the default branch becomes a release once the tests pass and the app has opened on a simulated phone. That release is what the update button offers. Other branches only build a file to try, under **Actions**. GitHub sets the build number. Raise `version` in `app.json` and `package.json` when people should notice the change. For a big version, write its news in `whats-new/<version>.txt`, one line each. Without that file the button shows the titles of the last changes.
 
 ## Work on it
 
