@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { answer, loadDaily, readTap, writeTap, type Draft, type Tap } from '../src/lib/daily.ts';
 import { addDays, today } from '../src/lib/dates.ts';
 import * as store from '../src/lib/db.ts';
-import { listCheckIns, saveCheckIn, savePlan } from '../src/lib/predator-db.ts';
+import { listCheckIns, saveCheckIn } from '../src/lib/predator-db.ts';
 import { openTestDb } from './helpers.ts';
 
 const day = today();
@@ -21,7 +21,8 @@ async function widget() {
   };
   return { db, tap, look: () => loadDaily(db, draft), draft: () => draft };
 }
-const plan = (db: store.Db) => savePlan(db, { start_day: addDays(day, -7), days: 4, place: 'home', sports: ['run'] });
+const plan = (db: store.Db) =>
+  db.runAsync("INSERT INTO plan_settings (id, start_day, days, place, sports) VALUES (1, ?, 4, 'home', 'run')", [addDays(day, -7)]);
 
 test('the questions come one after the other until the day is done', async () => {
   const { db, tap, look } = await widget();
