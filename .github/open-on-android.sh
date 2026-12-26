@@ -195,7 +195,7 @@ wait_for 'Today'
 scroll_to 'Training today'
 scroll_to 'text="Run'
 adb exec-out screencap -p > screenshots/today-with-run.png
-echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$metres km."
+echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$((10#$metres)) km."
 
 # The server isn't running yet, which is the same to the app as no internet.
 tap 'Today'
