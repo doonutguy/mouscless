@@ -4,7 +4,7 @@ A training and food diary for your phone. It covers:
 
 - Gym and home workouts, with a rest clock and automatic PRs
 - Swimming, running, soccer and other activities
-- Weight and body measurements, with a trend line
+- Weight and body measurements, with a trend line, and left and right side by side for arms, thighs and calves
 - A food log with calories and protein, everyday foods built in, a barcode scanner, and your own foods and meals
 - A score from 0 to 100 for twelve qualities, from strength to top speed, that comes only from tests, logged training and check-ins
 - A 12-week training plan that takes turns between strength, speed, and heart and lungs, with a short daily routine for neck, back and joints
