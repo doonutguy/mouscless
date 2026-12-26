@@ -47,6 +47,9 @@ const ICONS = {
   plan: both('calendar_month', 'calendar'),
   care: both('healing', 'bandage'),
   heart: both('favorite', 'heart.fill'),
+  bed: both('bedtime', 'moon.zzz'),
+  work: both('work', 'briefcase'),
+  coffee: both('coffee', 'cup.and.saucer'),
   watch: both('watch', 'applewatch'),
   gps: both('my_location', 'location'),
 };

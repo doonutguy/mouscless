@@ -9,6 +9,7 @@ import { Icon, IconTile, type IconName } from '@/components/icon';
 import { describeSet, kcal, roundTarget } from '@/components/labels';
 import { PerformanceMap } from '@/components/performance-map';
 import { colors, FONT } from '@/components/theme';
+import { SleepCard } from '@/components/sleep';
 import { SwipePages } from '@/components/swipe-pages';
 import { Bar, Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
 import { UpdateWhenReady } from '@/components/update';
@@ -113,6 +114,8 @@ export default function Today() {
       />
 
       <Predator day={day} planDay={planDay} score={predator} />
+
+      <SleepCard {...planDay.sleep} day={day} />
 
       <T size="heading" style={styles.section}>Training today</T>
       {entries.map((e) => <DiaryRow key={`${e.source}${e.id}`} entry={e} />)}

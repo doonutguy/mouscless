@@ -9,6 +9,7 @@ import { addSwaps } from './library/swap-db.ts';
 import type { Kitchen } from './recipes.ts';
 import type { LoggedSet } from './records.ts';
 import { createReportTables } from './report-db.ts';
+import { applySchedule, createShiftTables, SHIFT_TABLES } from './shift-db.ts';
 import { STARTER_FOODS } from './starter-foods.ts';
 import type { WeighIn } from './trend.ts';
 
@@ -23,8 +24,8 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report, 11 is going easy on sore spots. */
-const SCHEMA_VERSION = 11;
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report, 11 is going easy on sore spots, 12 is work hours and sleep. */
+const SCHEMA_VERSION = 12;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -60,8 +61,10 @@ export async function migrate(db: Db): Promise<void> {
     await addSwaps(db);
     await addSports(db);
     await createReportTables(db);
+    await createShiftTables(db);
     if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
+  await applySchedule(db);
 }
 
 async function createDiary(db: Db) {
@@ -564,6 +567,7 @@ const TABLES = {
   swaps: ['day', 'session', 'from_id', 'to_id', 'reason'],
   coach_questions: ['day', 'question'],
   ...DEVICE_TABLES,
+  ...SHIFT_TABLES,
 } as const;
 type TableName = keyof typeof TABLES;
 const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -571,7 +575,8 @@ const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 const FOOD_TABLES: TableName[] = ['foods', 'food_entries', 'full_days'];
 /** Added later. A backup without them restores them empty. */
 const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes', 'swaps', 'coach_questions',
-  ...(Object.keys(DEVICE_TABLES) as (keyof typeof DEVICE_TABLES)[])];
+  ...(Object.keys(DEVICE_TABLES) as (keyof typeof DEVICE_TABLES)[]),
+  ...(Object.keys(SHIFT_TABLES) as (keyof typeof SHIFT_TABLES)[])];
 
 type Row = Record<string, Value>;
 type Backup = { app: 'mouscless'; version: number; tables: Record<TableName, Row[]> };
@@ -630,4 +635,5 @@ export async function restoreBackup(db: Db, backup: Backup): Promise<void> {
       }
     }
   });
+  await applySchedule(db);
 }

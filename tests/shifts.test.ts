@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import { afterEach, test } from 'node:test';
+
+import { addDays, dayOf, setDayTurns, timeOn } from '../src/lib/dates.ts';
+import * as store from '../src/lib/db.ts';
+import { saveDeviceDay } from '../src/lib/device-db.ts';
+import { buildSession } from '../src/lib/plan.ts';
+import { loadPlanDay, saveCheckIn } from '../src/lib/predator-db.ts';
+import { loadReport } from '../src/lib/report-db.ts';
+import { writeReport } from '../src/lib/report.ts';
+import * as shiftDb from '../src/lib/shift-db.ts';
+import { clock, GENTLE, NO_REMINDERS, parseClock, planDay, remindersFor, SERGEANT, sleepCare, sleepWindow, USUAL_SLEEP, type Schedule, type Span } from '../src/lib/shifts.ts';
+import { openTestDb } from './helpers.ts';
+
+afterEach(() => setDayTurns(null));
+
+const WEEKDAYS = [0, 1, 2, 3, 4];
+/** Late shifts, then nights from Monday 8 June, then days from Monday 22 June. An invented worker. */
+const WORK: Schedule['work'] = [
+  { from_day: '2026-05-01', start_min: 13 * 60, end_min: 21 * 60, weekdays: WEEKDAYS },
+  { from_day: '2026-06-08', start_min: 23 * 60, end_min: 7 * 60, weekdays: WEEKDAYS },
+  { from_day: '2026-06-22', start_min: 8 * 60, end_min: 16 * 60, weekdays: WEEKDAYS },
+];
+const worker: Schedule = { work: WORK, sleep: USUAL_SLEEP };
+const text = (s: Span | null) => (s ? `${clock(s.start)}-${clock(s.end)}` : null);
+
+test('a night shift belongs to the day it ends on, with the sleep before it', () => {
+  const p = planDay(worker, '2026-06-10');
+  assert.deepEqual(p.work.map(text), ['23:00-07:00']);
+  assert.equal(p.work[0].start, -60);
+  assert.equal(text(p.sleep), '13:45-21:45');
+  assert.equal(text(p.next), '13:45-21:45');
+  assert.equal(text(p.train), '08:00-11:45');
+  assert.equal(p.train?.when, 'after');
+  assert.equal(clock(p.coffee!), '04:45');
+  const early = planDay({ ...worker, sleep: { ...USUAL_SLEEP, nights: 'after' } }, '2026-06-10');
+  assert.equal(text(early.sleep), '08:00-16:00');
+  assert.equal(early.train?.when, 'before');
+  // No trip home: training or bed can start half an hour earlier.
+  assert.equal(text(planDay({ ...worker, sleep: { ...USUAL_SLEEP, home_min: 0 } }, '2026-06-10').train), '07:30-11:45');
+});
+
+test('bedtime moves later before the first night, and the first night starts with a nap', () => {
+  assert.equal(text(planDay(worker, '2026-06-03').sleep), '23:00-07:00');
+  assert.deepEqual(['2026-06-06', '2026-06-07', '2026-06-08'].map((d) => text(planDay(worker, d).sleep)), ['00:00-08:00', '01:00-09:00', '02:00-10:00']);
+  const first = planDay(worker, '2026-06-09');
+  assert.equal(first.change, 'first night');
+  assert.equal(first.sleep.nap, true);
+  assert.equal(text(first.sleep), '20:15-21:45');
+  // Days off between nights stay late.
+  assert.equal(planDay(worker, '2026-06-13').change, 'last night');
+  assert.equal(text(planDay(worker, '2026-06-13').nap), '08:00-11:00');
+  assert.equal(text(planDay(worker, '2026-06-14').sleep), '04:00-12:00');
+  // Back to days: work decides when to get up.
+  assert.equal(text(planDay(worker, '2026-06-22').sleep), '22:45-06:45');
+});
+
+test('the plan never overlaps, for many kinds of work', () => {
+  const hours = [[0, 480], [180, 720], [300, 840], [540, 1020], [870, 1350], [1080, 120], [1140, 420], [1320, 360], [1410, 450], [1200, 480]];
+  for (const [start_min, end_min] of hours) {
+    for (const weekdays of [WEEKDAYS, [0, 1, 2, 3, 4, 5, 6], [1, 4], [5, 6]]) {
+      for (const nights of ['before', 'after'] as const) {
+        for (const bed_min of [21 * 60, 60, 11 * 60]) {
+          const s: Schedule = {
+            work: [WORK[0], { from_day: '2026-06-10', start_min, end_min, weekdays }, WORK[2]],
+            sleep: { ...USUAL_SLEEP, nights, bed_min },
+          };
+          for (let day = '2026-06-01'; day < '2026-06-30'; day = addDays(day, 1)) {
+            const p = planDay(s, day);
+            const name = `${day} ${text({ start: start_min, end: end_min })} ${weekdays} ${nights} ${clock(bed_min)}`;
+            assert.ok(p.sleep.end >= p.sleep.start, `${name}: sleep runs backwards`);
+            for (const w of p.work) {
+              assert.ok(p.sleep.end <= w.start, `${name}: asleep at work`);
+              assert.ok(p.next.start >= w.end, `${name}: in bed before work ends`);
+              if (p.train) assert.ok(p.train.end <= w.start || p.train.start >= w.end, `${name}: training at work`);
+            }
+            if (p.train) assert.ok(p.train.start >= p.sleep.end && p.train.end <= p.next.start, `${name}: training in bed`);
+            const { from, to } = sleepWindow(s, day);
+            assert.ok(from < to, `${name}: empty window`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('the diary day follows the sleep, and every moment has one day', async () => {
+  const db = await openTestDb();
+  assert.equal(dayOf(new Date(2026, 5, 10, 1)), '2026-06-10');
+  for (const w of WORK) await shiftDb.saveWorkHours(db, w);
+  // One waking day of a night worker: up in the evening, shift, training, bed.
+  for (const at of [timeOn('2026-06-09', 21.75 * 60), timeOn('2026-06-10', 180), timeOn('2026-06-10', 9 * 60), timeOn('2026-06-10', 13.5 * 60)]) {
+    assert.equal(dayOf(at), '2026-06-10', at.toString());
+  }
+  assert.equal(dayOf(timeOn('2026-06-10', 21.75 * 60)), '2026-06-11');
+  // A late shift: a snack at one at night still belongs to the evening.
+  assert.equal(dayOf(timeOn('2026-05-13', 60)), '2026-05-12');
+  // Hour by hour through both changes, the day never jumps back or skips one.
+  let before = dayOf(timeOn('2026-05-25', 0));
+  for (let t = 0; t < 45 * 24; t++) {
+    const now = dayOf(timeOn('2026-05-25', t * 60));
+    assert.ok(now === before || now === addDays(before, 1), `${before} then ${now}`);
+    before = now;
+  }
+});
+
+test('short sleep makes training lighter', () => {
+  const nights = (hours: number[]) => hours.map((h, i) => ({ day: addDays('2026-06-03', -i), hours: h }));
+  assert.deepEqual(sleepCare(nights([4.5, 8, 8, 8]), '2026-06-03', null).tired, ['short']);
+  assert.deepEqual(sleepCare(nights([7, 5.5, 5, 5.5]), '2026-06-03', null).tired, ['week']);
+  assert.deepEqual(sleepCare(nights([7, 5.5, 5]), '2026-06-03', null).tired, []);
+  assert.deepEqual(sleepCare([], '2026-06-09', worker).tired, ['first night']);
+  assert.deepEqual(sleepCare(nights([8, 8]), '2026-06-03', worker), { last: 8, week: null, month: null, tired: [] });
+  const options = { place: 'gym' as const, checkIn: null, easyWeek: false, recentRuns: [] };
+  assert.equal(buildSession('lower', '2026-06-03', options).light, false);
+  assert.equal(buildSession('lower', '2026-06-03', { ...options, tired: true }).light, true);
+});
+
+test('typed sleep wins from the watch', async () => {
+  const db = await openTestDb();
+  const watch = (day: string, sleep_minutes: number) => saveDeviceDay(db, { day, steps: null, sleep_minutes, resting_bpm: null, sources: [] });
+  await watch('2026-06-02', 240);
+  await watch('2026-06-03', 240);
+  await saveCheckIn(db, { day: '2026-06-02', energy: 7, sleep_hours: 8, pains: {} });
+  await saveCheckIn(db, { day: '2026-06-03', energy: 7, sleep_hours: null, pains: {} });
+  assert.deepEqual((await shiftDb.listNights(db, '2026-06-01')).map((n) => ({ ...n })), [{ day: '2026-06-02', hours: 8 }, { day: '2026-06-03', hours: 4 }]);
+  assert.deepEqual((await loadPlanDay(db, '2026-06-03')).sleep.care.tired, ['short']);
+});
+
+test('reminders follow the shift', () => {
+  const now = timeOn('2026-06-09', 22 * 60);
+  const list = remindersFor(worker, { ...GENTLE, stand_min: 60 }, ['2026-06-10'], [], now);
+  assert.equal(list.filter((r) => r.kind === 'stand').length, 7);
+  assert.deepEqual(list[0], { at: timeOn('2026-06-10', 0), kind: 'stand' });
+  assert.deepEqual(list.at(-1), { at: timeOn('2026-06-10', 13 * 60), kind: 'bed' });
+  assert.deepEqual(remindersFor(worker, { ...NO_REMINDERS, stand_min: 30 }, ['2026-06-13', '2026-06-14'], [], timeOn('2026-06-13', 7 * 60)), []);
+
+  // The strict set, on a day with training to do and one without. Nothing rings during any sleep.
+  const days = Array.from({ length: 30 }, (_, i) => addDays('2026-06-01', i));
+  const strict = remindersFor(worker, SERGEANT, days, ['2026-06-10'], timeOn('2026-06-01', 0));
+  assert.deepEqual(strict.filter((r) => r.kind === 'train').map((r) => r.at), [timeOn('2026-06-10', 8 * 60)]);
+  for (const day of days) {
+    const { sleep, nap } = planDay(worker, day);
+    for (const s of nap ? [sleep, nap] : [sleep]) {
+      assert.deepEqual(strict.filter((r) => r.at > timeOn(day, s.start) && r.at < timeOn(day, s.end)), [], day);
+    }
+  }
+});
+
+test('work hours survive a backup, and restoring one sets the day again', async () => {
+  const db = await openTestDb();
+  for (const w of WORK) await shiftDb.saveWorkHours(db, w);
+  await shiftDb.saveSleepSettings(db, { need_min: 510, bed_min: 60, ready_min: 60, home_min: 0, nights: 'after' });
+  await shiftDb.saveReminders(db, { ...SERGEANT, stand_min: 45 });
+  const saved = await shiftDb.getSchedule(db);
+  const file = await store.exportBackup(db);
+  const report = writeReport(await loadReport(db, '2026-06-10'));
+  assert.match(report, /Work: 23:00 to 07:00 \(night shift\)/);
+
+  const other = await openTestDb();
+  assert.equal(dayOf(timeOn('2026-06-09', 22 * 60)), '2026-06-09');
+  await store.restoreBackup(other, store.readBackup(file));
+  assert.deepEqual(await shiftDb.getSchedule(other), saved);
+  assert.deepEqual(await shiftDb.getReminders(other), { ...SERGEANT, stand_min: 45 });
+  assert.equal(dayOf(timeOn('2026-06-09', 22 * 60)), '2026-06-10');
+});
+
+test('times can be typed in several ways', () => {
+  assert.deepEqual(['22:00', '7', '7.30', '0730', '24:00', '9:7', 'x', ''].map(parseClock), [1320, 420, 450, 450, null, null, null, null]);
+});

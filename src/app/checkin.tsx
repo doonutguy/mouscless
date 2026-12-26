@@ -59,7 +59,7 @@ function Form({ db, day, setDay, saved }: { db: Db; day: Day; setDay: (day: Day)
           <T size="small" tone="quiet">0 is empty</T>
           <T size="small" tone="quiet">10 is full</T>
         </Row>
-        <Field label="Sleep last night, if you know it" unit="hours" placeholder="Optional" value={sleep} onChange={setSleep} />
+        <Field label="Your last long sleep, if you know it" unit="hours" placeholder="Optional" value={sleep} onChange={setSleep} />
       </Card>
       <Card>
         <T size="heading">Does anything hurt?</T>

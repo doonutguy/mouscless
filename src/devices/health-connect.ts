@@ -18,10 +18,12 @@ import {
   type ReadRecordsOptions,
 } from 'react-native-health-connect';
 
-import { addDays, today, type Day } from '@/lib/dates';
+import { addDays, timeOn, today, type Day } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { importWeight, isSessionKnown, saveDeviceDay, saveFoundSession, type DeviceDay } from '@/lib/device-db';
 import { kindOfExercise } from '@/lib/health-map';
+import { getSchedule } from '@/lib/shift-db';
+import { dayTurn, sleepWindow } from '@/lib/shifts';
 
 export type HealthStatus = 'missing' | 'outdated' | 'off' | 'on';
 
@@ -32,6 +34,8 @@ type ReadType = (typeof TYPES)[number];
 const DAYS_BACK = 29;
 /** Shorter ones are mostly a watch guessing that a walk to the shop was training. */
 const MIN_SESSION_MINUTES = 5;
+/** A diary day beginning less than this from midnight can use the totals counted from midnight. Ours. */
+const FAR_MINUTES = 6 * 60;
 
 async function allowedTypes(): Promise<Set<ReadType>> {
   const granted = await getGrantedPermissions();
@@ -108,6 +112,25 @@ async function syncDays(db: Db, allowed: Set<ReadType>, first: Day, now: Date) {
     for (const g of await aggregateGroupByPeriod({ recordType: 'SleepSession', timeRangeFilter: nights, timeRangeSlicer: daily })) {
       const seconds = g.result.SLEEP_DURATION_TOTAL;
       if (seconds > 0) put(addDays(g.startTime.slice(0, 10), 1), { sleep_minutes: Math.round(seconds / 60) }, g.result.dataOrigins);
+    }
+  }
+  // Health Connect counts from midnight. When the diary day begins hours away from
+  // it, the totals are read again for that person's own day.
+  const schedule = await getSchedule(db);
+  const far = (d: Day) => schedule !== null && Math.abs(dayTurn(schedule, d)) >= FAR_MINUTES;
+  for (let day = first; schedule && day <= today(); day = addDays(day, 1)) {
+    if (!far(day) && !far(addDays(day, 1))) continue;
+    const begin = timeOn(day, dayTurn(schedule, day));
+    if (begin >= now) continue;
+    if (allowed.has('Steps')) {
+      const end = timeOn(addDays(day, 1), dayTurn(schedule, addDays(day, 1)));
+      const r = await aggregateRecord({ recordType: 'Steps', timeRangeFilter: between(begin, end < now ? end : now) });
+      if (r.dataOrigins.length > 0) put(day, { steps: r.COUNT_TOTAL }, r.dataOrigins);
+    }
+    if (allowed.has('SleepSession')) {
+      const { from, to } = sleepWindow(schedule, day);
+      const r = await aggregateRecord({ recordType: 'SleepSession', timeRangeFilter: between(from, to < now ? to : now) });
+      if (r.SLEEP_DURATION_TOTAL > 0) put(day, { sleep_minutes: Math.round(r.SLEEP_DURATION_TOTAL / 60) }, r.dataOrigins);
     }
   }
   for (const d of days.values()) if (d.day <= today()) await saveDeviceDay(db, d);

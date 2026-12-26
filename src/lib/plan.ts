@@ -158,9 +158,9 @@ export type SessionPlan = {
 export function buildSession(
   key: SessionKey,
   day: Day,
-  options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[]; easyOn?: Area[] },
+  options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[]; easyOn?: Area[]; /** Short of sleep, see shifts.ts. */ tired?: boolean },
 ): SessionPlan {
-  const light = options.easyWeek || isLowDay(options.checkIn);
+  const light = options.easyWeek || isLowDay(options.checkIn) || options.tired === true;
   const sore = sorePlaces(options.checkIn);
   const turn = daysBetween('2026-01-01', day);
   const pick = (ids: string[]) => ids[((turn % ids.length) + ids.length) % ids.length];

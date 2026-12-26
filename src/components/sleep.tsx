@@ -1,0 +1,75 @@
+import { useRouter } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+
+import type { Day } from '@/lib/dates';
+import { trim } from '@/lib/numbers';
+import { clock, planDay, type DayPlan, type Schedule, type SleepCare, type Span } from '@/lib/shifts';
+
+import { Icon, type IconName } from './icon';
+import { colors } from './theme';
+import { Button, Card, Row, T } from './ui';
+
+export const span = ({ start, end }: Span) => `${clock(start)} to ${clock(end)}`;
+
+/** Why today is lighter, in one or two sentences. */
+export function tiredText({ tired, last, week }: SleepCare): string {
+  if (tired.includes('first night')) return 'You have been up for a long time around this first night shift, so there is less to do. No records and no sprints today.';
+  if (tired.includes('short')) return `You slept ${trim(last ?? 0)} hours. That is a phone at 40 percent, so there is less to do. No records and no sprints today.`;
+  return `You slept ${trim(week ?? 0)} hours a day this week. Small debts add up, so there is less to do until you catch up.`;
+}
+
+const TRAIN_LABEL = { before: 'Train before work', after: 'Train after work', free: 'Train' };
+
+function trainText(plan: DayPlan): string {
+  if (!plan.train) return 'No good gap, rest';
+  return span(plan.train);
+}
+
+export function Line({ icon, label, value, color = colors.text }: { icon: IconName; label: string; value: string; color?: string }) {
+  return (
+    <View accessible accessibilityLabel={`${label}: ${value}`}>
+      <Row>
+        <Icon name={icon} color={color} size={22} />
+        <T tone="quiet" style={styles.label}>{label}</T>
+        <T bold style={styles.value}>{value}</T>
+      </Row>
+    </View>
+  );
+}
+
+/** The day as a list of times: work, training, the last coffee and bed. */
+export function DayLines({ plan }: { plan: DayPlan }) {
+  return (
+    <>
+      {plan.work.map((w) => <Line key={w.start} icon="work" label="Work" value={span(w)} />)}
+      {plan.nap ? <Line icon="bed" label="Short sleep" value={span(plan.nap)} /> : null}
+      <Line icon="train" label={plan.train ? TRAIN_LABEL[plan.train.when] : 'Train'} value={trainText(plan)} color={colors.accent} />
+      {plan.coffee !== null && plan.coffee > plan.sleep.end ? <Line icon="coffee" label="Last coffee" value={clock(plan.coffee)} /> : null}
+      <Line icon="bed" label={plan.next.nap ? 'Nap before work' : 'Sleep'} value={span(plan.next)} color={colors.accent} />
+    </>
+  );
+}
+
+/** On the first screen: today's times, or the way to set them up. */
+export function SleepCard({ schedule, care, day }: { schedule: Schedule | null; care: SleepCare; day: Day }) {
+  const router = useRouter();
+  if (!schedule) {
+    return (
+      <Card>
+        <T size="heading">Sleep and work</T>
+        <T tone="quiet">Add your work hours, also for night shifts, and see when to sleep, train and stop drinking coffee.</T>
+        <Button label="Add my work hours" icon="bed" onPress={() => router.push('/work-hours')} />
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <T size="heading">Sleep and work</T>
+      <DayLines plan={planDay(schedule, day)} />
+      {care.tired.length > 0 ? <T size="small" tone="accent">{tiredText(care)}</T> : null}
+      <Button label="Sleep plan" icon="bed" onPress={() => router.push('/sleep')} />
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({ label: { width: 140 }, value: { flex: 1, textAlign: 'right' } });

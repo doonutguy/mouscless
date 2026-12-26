@@ -4,6 +4,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { DrillList } from '@/components/drill-card';
 import { AREA_LABEL, QUALITY } from '@/components/labels';
 import { Button, Card, Screen, T } from '@/components/ui';
+import { tiredText } from '@/components/sleep';
 import { useLoad } from '@/components/use-load';
 import { daysBetween, formatDay, today } from '@/lib/dates';
 import { getOpenWorkout, listSets, startWorkout, type ActivityKind, type Db } from '@/lib/db';
@@ -13,7 +14,7 @@ import { trim } from '@/lib/numbers';
 import { withSwaps } from '@/lib/library/swap';
 import { clearSwaps, listSwaps } from '@/lib/library/swap-db';
 import { PAIN_STOP, sorePlaces, type Area } from '@/lib/pain';
-import { buildSession, isDone, liftHint, speedNote, weekInfo, WEEKS_PER_BLOCK } from '@/lib/plan';
+import { buildSession, isDone, isLowDay, liftHint, speedNote, weekInfo, WEEKS_PER_BLOCK } from '@/lib/plan';
 import { loadPlanDay, tickSession, untickSession } from '@/lib/predator-db';
 
 export default function SessionScreen() {
@@ -36,10 +37,10 @@ export default function SessionScreen() {
   if (!data || !isSession(key)) return <Screen>{null}</Screen>;
 
   const session = SESSIONS[key];
-  const { plan, checkIn, ticks, sets, open, recentRuns, recentSwims, diary, swaps } = data;
+  const { plan, checkIn, ticks, sets, open, recentRuns, recentSwims, diary, swaps, sleep } = data;
   const info = plan ? weekInfo(plan, day) : null;
   const place = plan?.place ?? 'gym';
-  const planned = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns, recentSwims, easyOn: plan?.easyOn });
+  const planned = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns, recentSwims, easyOn: plan?.easyOn, tired: sleep.care.tired.length > 0 });
   const built = { ...planned, ...withSwaps(planned, swaps, sorePlaces(checkIn)) };
   const twin = SWAP[key];
   const covered = isDone(key, day, ticks, diary);
@@ -135,12 +136,14 @@ export default function SessionScreen() {
           <T>
             {info?.easy
               ? 'This is your easy week, so there is less to do.'
-              : 'Your battery is low, so there is less to do. A tired body learns less and gets hurt more.'}
+              : sleep.care.tired.length > 0 && !isLowDay(checkIn)
+                ? tiredText(sleep.care)
+                : 'Your battery is low, so there is less to do. A tired body learns less and gets hurt more.'}
           </T>
         </Card>
       ) : null}
       {key === 'speed' && info && plan ? (
-        <T bold tone="accent">{speedNote(info, daysBetween(plan.start_day, day) < WEEKS_PER_BLOCK * 7)}</T>
+        <T bold tone="accent">{sleep.care.tired.length > 0 ? 'Run at 7 out of 10 at most today.' : speedNote(info, daysBetween(plan.start_day, day) < WEEKS_PER_BLOCK * 7)}</T>
       ) : null}
       {built.leftOut.length > 0 ? (
         <Card>

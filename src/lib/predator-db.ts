@@ -7,6 +7,7 @@ import type { SessionKey } from './drills.ts';
 import type { Area, CheckIn } from './pain.ts';
 import { SPORTS, type PlanSettings, type Sport } from './plan.ts';
 import type { Result, ScoreInput } from './qualities.ts';
+import { loadSleep } from './shift-db.ts';
 
 /** Runs every time the app opens, so it never matters which version came before. */
 export async function addPredator(db: Db) {
@@ -173,12 +174,13 @@ export async function loadScoreInput(db: Db): Promise<ScoreInput | null> {
 
 /** What a planned session needs to know about today. */
 export async function loadPlanDay(db: Db, day: Day) {
-  const [plan, checkIns, ticks, activities, diary] = await Promise.all([
+  const [plan, checkIns, ticks, activities, diary, sleep] = await Promise.all([
     getPlan(db),
     listCheckIns(db),
     listTicks(db, weekOf(day)[0]),
     listActivities(db),
     listDiarySince(db, weekOf(day)[0]),
+    loadSleep(db, day, addDays(day, -28)),
   ]);
   const start = addDays(day, -30);
   const recent = (kind: 'run' | 'swim') =>
@@ -191,5 +193,6 @@ export async function loadPlanDay(db: Db, day: Day) {
     diary,
     recentRuns: recent('run'),
     recentSwims: recent('swim'),
+    sleep,
   };
 }
