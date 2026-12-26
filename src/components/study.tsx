@@ -37,9 +37,9 @@ export const WHO_LABEL: Record<Who, string> = {
 };
 
 export const TRUST_LABEL: Record<Trust, { label: string; what: string }> = {
-  strong: { label: 'Strong', what: 'Many good studies point the same way.' },
-  medium: { label: 'Fair', what: 'A good clue, but not the last word.' },
-  weak: { label: 'Weak', what: 'A first hint. The next study could say something else.' },
+  strong: { label: 'Strong proof', what: 'Many good studies point the same way.' },
+  medium: { label: 'Fair proof', what: 'A good clue, but not the last word.' },
+  weak: { label: 'Thin proof', what: 'A first hint. The next study could say something else.' },
   opinion: { label: 'Expert opinion', what: 'People who know the subject share their view. It was not tested.' },
 };
 
