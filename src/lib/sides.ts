@@ -22,7 +22,7 @@ export function pointsOf(rows: Measurement[], measure: Measure | null): Point[] 
 
 /** Closer than this, a tape measure can't tell the sides apart. */
 const TAPE_CM = 0.5;
-/** Clinics commonly look closer from a gap of 2 cm. */
+/** Worth measuring again. Our own limit, not a medical one. */
 const WIDE_CM = 2;
 
 export type Gap = { size: 'none' | 'small' | 'wide'; cm: number; bigger: Side };

@@ -50,11 +50,11 @@ export async function migrate(db: Db): Promise<void> {
     if (version < 2) await createFoodLog(db);
     if (version < 3) await addBarcodes(db);
     if (version < 5) await fixStarterSteak(db);
-    if (version < 7) await addSides(db);
     // These run on every start, so it doesn't matter which build was here before.
     await addPredator(db);
     await addKitchen(db);
     await createDeviceTables(db);
+    await addSides(db);
     if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
 }
@@ -162,7 +162,10 @@ async function fixStarterSteak(db: Db) {
 
 /** The old single arm and thigh numbers stay as they are, because nobody knows which side they were. */
 async function addSides(db: Db) {
-  for (const column of SIDED) await db.execAsync(`ALTER TABLE measurements ADD COLUMN ${column} REAL;`);
+  const there = (await db.getAllAsync<{ name: string }>('PRAGMA table_info(measurements)', [])).map((c) => c.name);
+  for (const column of SIDED) {
+    if (!there.includes(column)) await db.execAsync(`ALTER TABLE measurements ADD COLUMN ${column} REAL;`);
+  }
 }
 
 async function addKitchen(db: Db) {

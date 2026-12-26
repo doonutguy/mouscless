@@ -85,7 +85,7 @@ export function describeGap({ size, cm, bigger }: Gap, pair: Pair): string {
   if (size === 'none') return 'Both sides are the same, as far as a tape measure can tell.';
   const gap = `Your ${bigger} ${PAIR[pair].one} is ${trim(cm)} cm bigger.`;
   if (size === 'small') return `${gap} A small gap like this is normal.`;
-  return `${gap} That is more than usual, so measure both again at the same spot. If one side swelled up quickly or hurts, show it to a doctor.`;
+  return `${gap} That is a fairly big gap, so measure both again at the same spot. If one side swelled up quickly or hurts, show it to a doctor.`;
 }
 
 export function describeEntry(e: DiaryEntry): string {
