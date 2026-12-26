@@ -70,7 +70,7 @@ export const SWIM: Exercise[] = [
   swim('sidekick', 'Side kick', 'swim', 2, ['pool'], 'Balance and rolling for freestyle', 'sidekick',
     ['Lie on your side, bottom arm forward, top arm on your hip.', 'Kick gently and look down. Turn your head to breathe.', 'Swap sides each length.'], [['Lying flat on your belly', 'Your belly button points at the wall of the pool.']], { loads: ['shoulder'], each: '25 m', easier: ['kickboard'] }),
   swim('catchup', 'Catch-up freestyle', 'swim', 2, ['pool'], 'Teaches a long, patient stroke', 'catchup',
-    ['Swim freestyle, but one hand waits in front.', 'Only pull when the other hand has caught up with it.', 'Stay long and breathe on every third stroke.'], [['Hands cross in front of your head', 'Each hand stays in front of its own shoulder.']], { each: '25 m', easier: ['kickboard', 'glide'], aka: ['catch up drill'] }),
+    ['Swim freestyle, but one hand waits in front.', 'Only pull when the other hand has caught up with it.', 'Stay long and breathe on every third stroke.'], [['Hands cross in front of your head', 'Each hand stays in front of its own shoulder.']], { each: '25 m', loads: ['shoulder', 'neck'], easier: ['kickboard', 'glide'], aka: ['catch up drill'] }),
   swim('pullbuoy', 'Arms only, with a float', 'swim', 2, ['pool'], 'Arms and back', 'pullbuoy',
     ['Float between your thighs, legs still.', 'Swim freestyle with your arms.', 'Feel the water on your whole forearm, as if you pull yourself over a barrel.'], [['Too much of it', 'It loads your shoulders more. Keep it under a quarter of your swim.']], { each: '50 m', aka: ['pull buoy', 'pulling'] }),
   swim('freestyle', 'Freestyle', 'swim', 2, ['pool'], 'Whole body, mostly back, shoulders and lungs', 'crawl',
@@ -90,9 +90,9 @@ export const SWIM: Exercise[] = [
   swim('swimwarm', 'Easy warm-up lengths', 'warm', 1, ['pool'], 'Wakes up your shoulders', 'crawl',
     ['4 to 8 easy lengths, any stroke.', 'Rest as long as you like at the wall.'], [['Starting fast', 'Cold shoulders don’t like it.']], { loads: ['shoulder'] }),
   swim('swimeasy', 'Easy swim', 'easy', 2, ['pool'], 'Heart, lungs and a tired body that recovers', 'crawl',
-    ['Swim at a pace you could keep for a long time.', 'Mix strokes. Rest 15 to 20 seconds when your form goes.'], [['Swimming tired and sloppy', 'Rest at the wall, then swim well again. Bad strokes wear out shoulders.']], { loads: ['shoulder'], easier: ['kickboard', 'aquajog'], aka: ['long swim', 'laps'] }),
+    ['Swim at a pace you could keep for a long time.', 'Mix strokes. Rest 15 to 20 seconds when your form goes.'], [['Swimming tired and sloppy', 'Rest at the wall, then swim well again. Bad strokes wear out shoulders.']], { loads: ['shoulder', 'neck'], easier: ['kickboard', 'aquajog'], aka: ['long swim', 'laps'] }),
   swim('swimset', 'Fast 50s', 'hard', 3, ['pool'], 'Heart and lungs at high speed', 'crawl',
-    ['Warm up well.', 'Swim 50 m fast with good form, then rest 30 to 45 seconds. Do 8.', 'Finish with easy lengths.'], [['Speed from splashing', 'Count your strokes. If you need many more than in an easy length, you slip.']], { loads: ['shoulder'], each: '50 m fast', easier: ['swimeasy'], aka: ['swim intervals', 'swim sprints'] }),
+    ['Warm up well.', 'Swim 50 m fast with good form, then rest 30 to 45 seconds. Do 8.', 'Finish with easy lengths.'], [['Speed from splashing', 'Count your strokes. If you need many more than in an easy length, you slip.']], { loads: ['shoulder', 'neck'], each: '50 m fast', easier: ['swimeasy'], aka: ['swim intervals', 'swim sprints'] }),
 ];
 
 export const CLIMB: Exercise[] = [
@@ -109,7 +109,7 @@ export const CLIMB: Exercise[] = [
   climb('climbhard', 'Hard climbs', 'climb', 3, ['climbwall'], 'Strength, power and problem solving', 'climb',
     ['Pick a climb near your limit. Look at it and make a plan.', 'Give it 4 to 6 good tries, with 3 to 5 minutes of rest.', 'Stop while you still climb well.'],
     [['Pulling on tiny holds with sharply bent fingers', 'That full crimp puts the most force on your finger pulleys. Use an open hand where you can.'], ['One more try when you are done', 'Tired tries teach little, and that is when fingers get hurt.'], ['Jumping down from the top', 'Climb down when you can. If you fall, bend your knees and roll. Don’t reach back with your hands.']],
-    { each: '1 hard try', easier: ['traverse', 'climbwarm'], aka: ['bouldering', 'boulder', 'projecting', 'limit bouldering'] }),
+    { each: '1 hard try', loads: ['shoulder', 'elbow', 'wrist', 'ankle'], easier: ['traverse', 'climbwarm'], aka: ['bouldering', 'boulder', 'projecting', 'limit bouldering'] }),
   climb('downclimb', 'Climbing down', 'climb', 2, ['climbwall'], 'Control, endurance and a safe way back', 'climb',
     ['Climb up an easy route, then climb the same way down.', 'Look for your feet first.'], [['Dropping when it gets awkward', 'Those moves are the lesson.']], { kind: 'body', each: '2 routes', easier: ['climbwarm'], aka: ['down climbing'] }),
   climb('lockoff', 'Lock-off hold', 'pull', 4, ['pullbar'], 'Holding still on one bent arm while you reach', 'lockoff',
