@@ -45,6 +45,8 @@ export type Test = {
   /** A very hard effort, so it gets the heart warning. */
   allOut?: boolean;
   loads: Area[];
+  /** Tests of different sports are alternatives: the best sport counts. */
+  sport?: 'run' | 'swim';
 };
 
 const same = (zero: number, hundred: number): Record<Sex, Marks> => ({ male: [zero, hundred], female: [zero, hundred] });
@@ -103,7 +105,7 @@ export const TESTS: Test[] = [
   },
   // Cooper test. 100 is an average "experienced athlete" in its tables.
   {
-    id: 'cooper', quality: 'stamina', name: '12-minute run', unit: 'm', from: 'typed', range: [300, 5000], allOut: true, loads: ['hip', 'knee', 'ankle'],
+    id: 'cooper', quality: 'stamina', name: '12-minute run', unit: 'm', from: 'typed', sport: 'run', range: [300, 5000], allOut: true, loads: ['hip', 'knee', 'ankle'],
     marks: { male: [1200, 3200], female: [1000, 2500] },
     how: [
       'Warm up with 10 easy minutes.',
@@ -113,14 +115,35 @@ export const TESTS: Test[] = [
     ],
   },
   {
-    id: 'longest', quality: 'endurance', name: 'Longest run', unit: 'km', from: 'log', loads: ['hip', 'knee', 'ankle'],
+    id: 'swim400', quality: 'stamina', name: '400 m swim', unit: 'min', from: 'typed', sport: 'swim', range: [210, 2400], allOut: true, loads: ['shoulder', 'neck'],
+    marks: { male: [16, 6], female: [17, 6.7] },
+    typed: { label: 'Time for 400 metres', unit: 'seconds' },
+    convert: (seconds) => seconds / 60,
+    how: [
+      'Swim in a pool with a lifeguard, and warm up with 5 easy minutes.',
+      'Swim 400 metres as fast as you can keep up, any stroke. That is 16 lengths of a 25 m pool.',
+      'Type the time in seconds. 9 minutes is 540.',
+    ],
+  },
+  {
+    id: 'longest', quality: 'endurance', name: 'Longest run', unit: 'km', from: 'log', sport: 'run', loads: ['hip', 'knee', 'ankle'],
     marks: same(0, 21.1),
     how: ['Log your runs with a distance. A half marathon is worth 100. Add distance slowly.'],
   },
   {
-    id: 'tenk', quality: 'endurance', name: '10 km time', unit: 'min', from: 'log', loads: ['hip', 'knee', 'ankle'],
+    id: 'tenk', quality: 'endurance', name: '10 km time', unit: 'min', from: 'log', sport: 'run', loads: ['hip', 'knee', 'ankle'],
     marks: { male: [80, 40], female: [88, 46] },
     how: ['Log a run of 5 km or more with its distance. The app works out what the same effort would give over 10 km.'],
+  },
+  {
+    id: 'longswim', quality: 'endurance', name: 'Longest swim', unit: 'km', from: 'log', sport: 'swim', loads: ['shoulder', 'neck'],
+    marks: same(0, 3),
+    how: ['Log your swims with a distance. 3 km without hurry is worth 100.'],
+  },
+  {
+    id: 'deadhang', quality: 'calisthenics', name: 'Dead hang', unit: 's', from: 'typed', range: [0, 900], stopwatch: true, loads: ['shoulder', 'elbow', 'wrist'],
+    marks: { male: [0, 120], female: [0, 90] },
+    how: ['Hang from a bar with straight arms, both hands over the bar.', 'Stop when your grip opens. Step down, don’t drop.'],
   },
   {
     id: 'pullups', quality: 'calisthenics', name: 'Pull-ups in a row', unit: 'reps', from: 'log', loads: ['shoulder', 'elbow'],
@@ -213,6 +236,7 @@ export type ScoreInput = {
   weightKg: number | null;
   sets: { name: string; weight_kg: number; reps: number; day: Day }[];
   runs: { minutes: number; distance_km: number | null; day: Day }[];
+  swims: { distance_km: number | null; day: Day }[];
   typed: Result[];
   checkIns: CheckIn[];
 };
@@ -240,6 +264,9 @@ export function resultsOf(test: Test, input: ScoreInput): Result[] {
   }
   if (REPS[id]) {
     return input.sets.filter((s) => s.name.toLowerCase() === REPS[id]).map((s) => ({ day: s.day, test: id, value: s.reps }));
+  }
+  if (id === 'longswim') {
+    return input.swims.flatMap((s) => (s.distance_km ? [{ day: s.day, test: id, value: s.distance_km }] : []));
   }
   return input.runs.flatMap((r) => {
     if (!r.distance_km) return [];
@@ -294,7 +321,12 @@ function scoreQuality(quality: Quality, input: ScoreInput, now: Day): QualitySco
     // Adults are advised to sleep 7 hours or more. 4 hours is worth 0. Ours.
     if (nights.length >= MIN_CHECK_INS) parts.push(feeling('Sleep', Math.min(100, Math.max(0, ((mean(nights) - 4) / 3) * 100))));
   }
-  return { quality, score: parts.length > 0 ? mean(parts.map((p) => p.score)) : null, parts };
+  // A short swim should never pull a good runner down, so sports don't mix.
+  const scores = [undefined, 'run', 'swim'].flatMap((sport) => {
+    const list = parts.filter((p) => p.test?.sport === sport);
+    return list.length > 0 ? [mean(list.map((p) => p.score))] : [];
+  });
+  return { quality, score: scores.length > 0 ? Math.max(...scores) : null, parts };
 }
 
 export type PredatorScore = { overall: number | null; measured: number; qualities: QualityScore[] };
@@ -303,4 +335,23 @@ export function predatorScore(input: ScoreInput, now: Day): PredatorScore {
   const qualities = QUALITIES.map((q) => scoreQuality(q, input, now));
   const scores = qualities.flatMap((q) => (q.score === null ? [] : [q.score]));
   return { overall: scores.length >= MIN_FOR_OVERALL ? mean(scores) : null, measured: scores.length, qualities };
+}
+
+/** The twelve qualities in six groups, for the performance map. Ours. */
+export const SIDES = [
+  { id: 'strength', label: 'Strength', of: ['strength'] },
+  { id: 'speed', label: 'Speed', of: ['speed', 'explosiveness'] },
+  { id: 'stamina', label: 'Stamina', of: ['stamina', 'endurance'] },
+  { id: 'control', label: 'Control', of: ['calisthenics'] },
+  { id: 'movement', label: 'Movement', of: ['mobility', 'flexibility'] },
+  { id: 'body', label: 'Body', of: ['neck', 'back', 'joints', 'energy'] },
+] as const satisfies readonly { id: string; label: string; of: readonly Quality[] }[];
+export type Side = (typeof SIDES)[number];
+
+/** The average of what was measured in each group. Null when nothing was. */
+export function sideScores(score: PredatorScore): (number | null)[] {
+  return SIDES.map((side) => {
+    const known = side.of.flatMap((q) => score.qualities.find((s) => s.quality === q)?.score ?? []);
+    return known.length > 0 ? mean(known) : null;
+  });
 }

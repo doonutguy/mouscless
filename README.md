@@ -7,13 +7,17 @@ A training and food diary for your phone. It covers:
 - Weight and body measurements, with a trend line, and left and right side by side for arms, thighs and calves
 - A food log with calories and protein, everyday foods built in, a barcode scanner, and your own foods and meals
 - A score from 0 to 100 for twelve qualities, from strength to top speed, that comes only from tests, logged training and check-ins
-- A 12-week training plan that takes turns between strength, speed, and heart and lungs, with a short daily routine for neck, back and joints
+- A 12-week training plan that mixes weights, running, swimming, calisthenics and climbing, with a short daily routine for neck, back and joints and a day to loosen up
+- A performance map: six sides drawn from the twelve scores, one swipe from the calories
 - A pain check that leaves out exercises for a sore area and says when to see a professional
 - Recipes from what is in your kitchen, that fit the calories you have left
-- A coach that answers from your diary with fixed rules, on the phone
+- A library of 160 exercises for gym, calisthenics, running, jumping, swimming, climbing and mobility, each with a moving drawing, the common mistakes and how much to do
+- A swap button for an exercise that is too hard, hurts, or needs something you don't have
+- A coach on the phone that answers typed questions from that library and from your diary, with fixed rules, and says when it doesn't know
+- A daily report with your own question, to copy and paste into a coach project in the Claude app
 - A daily calorie target that follows your training and learns from your weight trend
 
-Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
+Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). The daily report is only copied to the clipboard when you tap the button, and it goes nowhere until you paste it. Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
 
 ## Get it on your phone
 
@@ -42,6 +46,7 @@ npm test
 | `src/components` | Shared buttons, fields, colours and the chart |
 | `src/devices` | Health Connect, Bluetooth and GPS. The `.web.ts` files are stand-ins for the browser. |
 | `src/lib` | Storage, PR rules, calorie sums, starter foods. No screen code. |
+| `src/lib/library` | The exercise library: guides, drawings, doses, swaps, articles and their sources |
 | `tests` | Tests for `src/lib` |
 
 ## How the numbers work
@@ -51,6 +56,8 @@ The calorie target is resting burn (Mifflin-St Jeor), plus everyday movement, pl
 The starter foods use USDA FoodData Central values (SR Legacy, public domain).
 
 The marks for each quality score are in `src/lib/qualities.ts`, with a source or a note that they are our own. A result counts for 90 days. For neck, back and joints, pain sets the highest score you can get. The plan is in `src/lib/plan.ts` and the exercises in `src/lib/drills.ts`. The pain limits in `src/lib/pain.ts` are ours, and stricter than the ones used in rehab studies, because nobody is watching. They are not a diagnosis.
+
+The exercise library is our own text and our own drawings. A drawing is a list of poses in `src/lib/library/moves.ts`, and `figure.ts` works out the elbows and knees. Doses and articles name the study or guideline they rest on (`sources.ts`), or say that they are common coaching practice. No coach or physio has checked them. The coach matches words (`src/lib/ask.ts`). It is not an AI model, and nothing leaves the phone.
 
 A PR is a heavier weight, a higher estimated one-rep max (Epley, up to 12 reps), or more bodyweight reps. The first set of an exercise is the starting point, not a PR.
 

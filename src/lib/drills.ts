@@ -2,6 +2,7 @@
  * The exercises in the plan, stored in the app so they work without internet.
  * Doses are ordinary starting points chosen by us, not a prescription.
  */
+import type { ActivityKind } from './db.ts';
 import type { Area } from './pain.ts';
 import type { Quality } from './qualities.ts';
 
@@ -48,6 +49,7 @@ const LIST: Drill[] = [
   drill('dip', 'Dip', x(3, '2 fewer than your best'), 'Lean forward a little, go down until your upper arms are level.', ['shoulder', 'elbow'], { log: logged('Dip', 8, true), home: 'closepushup' }),
   drill('closepushup', 'Narrow push-up', x(3, '10 reps'), 'Hands under your chest, elbows close to your body.', ['shoulder', 'elbow', 'wrist'], { log: logged('Narrow push-up', 10, true) }),
   drill('pushup', 'Push-up', x(4, '2 fewer than your best'), 'Body like a plank of wood. Too hard? Put your hands on a bench.', ['shoulder', 'elbow', 'wrist'], { log: logged('Push-up', 15, true) }),
+  drill('hollow', 'Hollow hold', x(3, '20 s'), 'Lie down, lower back pressed into the floor, shoulders and legs a little up. A banana shape. Bend your knees if your back lifts.', ['back', 'hip']),
   drill('kneeraise', 'Lying leg raise', x(3, '10 reps'), 'Lie down and press your lower back into the floor. Lower your legs only as far as your back stays down.', ['hip'], { log: logged('Lying leg raise', 10, true) }),
 
   // Jumps and speed
@@ -57,9 +59,22 @@ const LIST: Drill[] = [
   drill('nordic', 'Slow hamstring lower', x(3, '4 reps'), 'Kneel with your feet held down. Lower your body forward as slowly as you can, then catch yourself with your hands.', ['knee'], {}),
 
   // Engine
-  drill('fourbyfour', 'Hard run', x(4, '4 min, then 3 min easy'), 'Fast enough that you can say only a few words, but the same speed on all four. Swimming or a bike works too.', ['knee', 'ankle', 'hip']),
-  drill('longrun', 'Easy long run', { minutes: 30 }, 'Slow enough to talk in full sentences. If you can’t chat, slow down or walk a bit.', ['knee', 'ankle', 'hip']),
+  drill('fourbyfour', 'Hard run', x(4, '4 min, then 3 min easy'), 'Fast enough that you can say only a few words, but the same speed on all four.', ['knee', 'ankle', 'hip']),
+  drill('longrun', 'Easy jog', { minutes: 30 }, 'Slow enough to talk in full sentences. If you can’t chat, slow down or walk a bit.', ['knee', 'ankle', 'hip']),
   drill('cooldown', 'Cool down', { minutes: 5 }, 'Walk until your breathing is normal.', []),
+
+  // Swimming
+  drill('swimwarm', 'Easy warm-up lengths', { minutes: 6 }, 'Swim slowly, any stroke. Swim where a lifeguard or a friend can see you.', ['shoulder']),
+  drill('catchup', 'Catch-up freestyle', x(4, '25 m'), 'One hand waits in front until the other one touches it. It teaches you to glide long, like a kayak.', ['shoulder', 'neck']),
+  drill('swimset', 'Fast 50s', x(8, '50 m, then 30 s rest'), 'Fast, but the same time on every one. If they get much slower, rest longer. Always breathe when you need to.', ['shoulder', 'neck']),
+  drill('swimeasy', 'Easy swim', { minutes: 20 }, 'Slow enough that you never fight for air. Change strokes, and hold the wall for a moment when you need it.', ['shoulder', 'neck']),
+
+  // Climbing
+  drill('climbwarm', 'Easy climbing', { minutes: 10 }, 'Big holds, far below your limit. Wake your fingers up in small steps before you pull hard.', ['shoulder', 'elbow', 'wrist']),
+  drill('silentfeet', 'Silent feet', x(3, 'easy routes'), 'Put each foot down without a sound. Push with your legs like on a ladder, and let your arms stay long.', ['shoulder', 'elbow', 'wrist']),
+  drill('climbhard', 'Hard climbs', x(5, 'tries, 3 min rest'), 'Near your limit, but you still move well. With a rope, check each other’s knot and belay every time. Without one, stay over mats and climb down when you can.', ['shoulder', 'elbow', 'wrist', 'ankle']),
+  drill('deadhang', 'Dead hang', x(3, '20 s'), 'Hang from a bar with straight arms and shoulders a little away from your ears. Step down, don’t drop.', ['shoulder', 'elbow', 'wrist']),
+  drill('scappull', 'Shoulder-blade pull', x(2, '8 reps'), 'Hang with straight arms. Pull only your shoulder blades down, then let go slowly.', ['shoulder']),
 
   // Neck
   drill('chintuck', 'Chin tucks', x(2, '10 reps'), 'Pull your chin straight back, as if making a double chin. Hold 3 seconds.', ['neck']),
@@ -78,6 +93,9 @@ const LIST: Drill[] = [
   drill('squathold', 'Deep squat hold', x(2, '45 s'), 'Sit in your deepest squat with your heels down. Hold a door frame if you need to.', ['knee', 'hip', 'ankle']),
   drill('anklerock', 'Knee-to-wall rocks', x(2, '12 each side'), 'Foot flat near a wall. Rock your knee to the wall and back without lifting your heel.', ['ankle']),
   drill('hipswitch', 'Hip switches', x(2, '8 each side'), 'Sit with your knees bent and feet wide. Drop both knees to one side, then the other.', ['hip']),
+  drill('legswings', 'Leg swings', x(1, '12 each side'), 'Hold a wall. Swing one leg forward and back, then side to side, loose like a church bell.', ['hip']),
+  drill('catcow', 'Cat and cow', x(2, '8 reps'), 'On hands and knees, round your back like an angry cat, then let your belly sink. Slowly.', ['back']),
+  drill('openbook', 'Open book', x(2, '8 each side'), 'Lie on your side, knees bent, arms in front. Open the top arm to the other side like the cover of a book.', []),
   // Flexibility
   drill('hamstretch', 'Back of the leg stretch', x(2, '30 s each side'), 'Heel on a low step, leg straight. Push your hips back with a flat back. A pull is fine, pain is not.', ['back']),
   drill('couch', 'Front of the hip stretch', x(2, '30 s each side'), 'Kneel on one knee, squeeze your backside and lean forward a little.', ['hip', 'knee']),
@@ -86,7 +104,9 @@ const LIST: Drill[] = [
 
 export const DRILLS: Record<string, Drill> = Object.fromEntries(LIST.map((d) => [d.id, d]));
 
-export type SessionKey = 'lower' | 'upper' | 'calis' | 'speed' | 'intervals' | 'long' | 'armor';
+export type SessionKey =
+  | 'lower' | 'upper' | 'calis' | 'climb' | 'speed'
+  | 'intervals' | 'swimhard' | 'long' | 'swimeasy' | 'flow' | 'armor';
 
 export type Session = {
   name: string;
@@ -94,17 +114,33 @@ export type Session = {
   trains: Quality[];
   drills: string[];
   /** What it is saved as in the diary. Null saves only a tick. */
-  saveAs: 'workout' | 'run' | 'other' | null;
+  saveAs: 'workout' | ActivityKind | null;
 };
 
 export const SESSIONS: Record<SessionKey, Session> = {
-  lower: { name: 'Strong legs', why: 'A bigger engine block. Every jump and sprint is built on it.', trains: ['strength', 'joints', 'back'], saveAs: 'workout', drills: ['warmup', 'squat', 'rdl', 'splitsquat', 'calf'] },
-  upper: { name: 'Strong upper body', why: 'Pushing and pulling, so your shoulders stay balanced like a well-hung door.', trains: ['strength', 'calisthenics', 'neck'], saveAs: 'workout', drills: ['warmup', 'bench', 'pullup', 'ohp', 'row', 'neckpush'] },
-  calis: { name: 'Own your body', why: 'Moving your own weight, like a climber.', trains: ['calisthenics', 'mobility'], saveAs: 'workout', drills: ['warmup', 'pullup', 'dip', 'pushup', 'kneeraise', 'squathold'] },
+  lower: { name: 'Strong legs', why: 'A bigger engine block. Every jump, sprint and kick is built on it.', trains: ['strength', 'joints', 'back'], saveAs: 'workout', drills: ['warmup', 'legswings', 'squat', 'rdl', 'splitsquat', 'calf', 'couch'] },
+  upper: { name: 'Strong upper body', why: 'Pushing and pulling, so your shoulders stay balanced like a well-hung door.', trains: ['strength', 'calisthenics', 'neck'], saveAs: 'workout', drills: ['warmup', 'openbook', 'bench', 'pullup', 'ohp', 'row', 'turnout', 'neckpush'] },
+  calis: { name: 'Calisthenics', why: 'Your body is the weight. Strength you can use anywhere.', trains: ['calisthenics', 'strength', 'mobility'], saveAs: 'workout', drills: ['warmup', 'scappull', 'pullup', 'dip', 'pushup', 'hollow', 'kneeraise', 'squathold'] },
+  climb: { name: 'Climbing', why: 'A puzzle for your whole body: grip, pull, balance and reach.', trains: ['calisthenics', 'strength', 'mobility'], saveAs: 'climb', drills: ['climbwarm', 'silentfeet', 'climbhard', 'deadhang', 'pushup', 'wrists'] },
   speed: { name: 'Speed and jumps', why: 'Short, fast and fresh. A cheetah sprints, then rests.', trains: ['speed', 'explosiveness'], saveAs: 'other', drills: ['runwarmup', 'jumps', 'jumpsup', 'sprints', 'nordic', 'cooldown'] },
-  intervals: { name: 'Hard intervals', why: 'Teaches your heart to pump more with each beat.', trains: ['stamina', 'endurance'], saveAs: 'run', drills: ['warmup', 'fourbyfour', 'cooldown'] },
-  long: { name: 'Easy long run', why: 'Builds the big fuel tank. Slow is the point.', trains: ['endurance'], saveAs: 'run', drills: ['longrun', 'cooldown'] },
+  intervals: { name: 'Hard run', why: 'Teaches your heart to pump more with each beat.', trains: ['stamina', 'endurance'], saveAs: 'run', drills: ['warmup', 'legswings', 'fourbyfour', 'cooldown'] },
+  swimhard: { name: 'Hard swim', why: 'The same work for your heart as a hard run, with no pounding on your knees.', trains: ['stamina', 'endurance'], saveAs: 'swim', drills: ['swimwarm', 'catchup', 'swimset'] },
+  long: { name: 'Easy jog', why: 'Builds the big fuel tank. Slow is the point.', trains: ['endurance'], saveAs: 'run', drills: ['longrun', 'cooldown'] },
+  swimeasy: { name: 'Easy swim', why: 'Builds the fuel tank while the water carries your joints.', trains: ['endurance', 'joints'], saveAs: 'swim', drills: ['catchup', 'swimeasy'] },
+  flow: { name: 'Loosen up', why: 'About 20 minutes of oil for the hinges. Easy enough for a rest day.', trains: ['mobility', 'flexibility', 'back', 'joints', 'neck'], saveAs: null, drills: ['catcow', 'openbook', 'hipswitch', 'squathold', 'anklerock', 'turnout', 'neckturn', 'hamstretch', 'chest'] },
   armor: { name: 'Daily armor', why: 'About 10 minutes for your neck, back, joints and movement. Like brushing your teeth, small and every day.', trains: ['neck', 'back', 'joints', 'mobility', 'flexibility'], saveAs: null, drills: [] },
+};
+
+/** No pool, no wall or no gym today: what does nearly the same job. */
+export const SWAP: Partial<Record<SessionKey, SessionKey>> = {
+  intervals: 'swimhard',
+  swimhard: 'intervals',
+  long: 'swimeasy',
+  swimeasy: 'long',
+  calis: 'climb',
+  climb: 'calis',
+  lower: 'calis',
+  upper: 'calis',
 };
 export const isSession = (key: string): key is SessionKey => key in SESSIONS;
 

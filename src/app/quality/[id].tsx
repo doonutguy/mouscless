@@ -39,6 +39,9 @@ export default function QualityScreen() {
         </Row>
         <Bar share={(result?.score ?? 0) / 100} color={colors.accent} ticks={40} />
         <T>{what}</T>
+        {id === 'stamina' || id === 'endurance' ? (
+          <T size="small" tone="quiet">Running and swimming are scored apart. The better one counts.</T>
+        ) : null}
         {painBased ? (
           <T size="small" tone="quiet">Pain sets the ceiling. If it hurts, the score can’t be higher than your pain-free part.</T>
         ) : null}

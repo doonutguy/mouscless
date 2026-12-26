@@ -19,6 +19,7 @@ const PAGE = 30;
 const SPORTS = [
   { kind: 'swim', label: 'Swim' },
   { kind: 'run', label: 'Run' },
+  { kind: 'climb', label: 'Climb' },
   { kind: 'soccer', label: 'Soccer' },
   { kind: 'other', label: 'Other' },
 ] as const;
@@ -86,6 +87,11 @@ export default function Train() {
             <T size="small" bold maxFontSizeMultiplier={1.15}>{label}</T>
           </Pressable>
         ))}
+      </Row>
+
+      <Row>
+        <Button label="Exercise library" icon="gym" style={styles.half} onPress={() => router.push('/library')} />
+        <Button label="Ask the coach" style={styles.half} onPress={() => router.push('/coach')} />
       </Row>
 
       {data && minutes > 0 ? (
@@ -159,9 +165,10 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: colors.card,
   },
+  half: { flexGrow: 1 },
   startLabel: { flex: 1, fontSize: 27, textTransform: 'uppercase' },
   startLine: { justifyContent: 'space-between', gap: 4 },
-  sports: { gap: 10 },
+  sports: { gap: 8 },
   sport: {
     flex: 1,
     alignItems: 'center',

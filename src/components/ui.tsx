@@ -130,15 +130,18 @@ export function Choice<V extends string>({ label, options, value, onChange }: {
   );
 }
 
-export function Field({ label, unit, value, onChange, numeric = true, style, placeholder, inputStyle }: {
+export function Field({ label, unit, value, onChange, numeric = true, multiline = false, style, placeholder, inputStyle, onSubmit }: {
   label: string;
   unit?: string;
   value: string;
   onChange: (text: string) => void;
   numeric?: boolean;
+  multiline?: boolean;
   style?: StyleProp<ViewStyle>;
   placeholder?: string;
   inputStyle?: StyleProp<TextStyle>;
+  /** The Enter key on the keyboard. */
+  onSubmit?: () => void;
 }) {
   return (
     <View style={[styles.group, style]}>
@@ -149,9 +152,11 @@ export function Field({ label, unit, value, onChange, numeric = true, style, pla
         onChangeText={onChange}
         inputMode={numeric ? 'decimal' : 'text'}
         selectTextOnFocus={numeric}
+        multiline={multiline}
         placeholder={placeholder}
+        onSubmitEditing={onSubmit}
         placeholderTextColor={colors.quiet}
-        style={[type.body, styles.input, { backgroundColor: colors.field, color: colors.text }, inputStyle]}
+        style={[type.body, styles.input, { backgroundColor: colors.field, color: colors.text }, multiline && styles.lines, inputStyle]}
       />
     </View>
   );
@@ -280,6 +285,7 @@ const styles = StyleSheet.create({
   mainLabel: { fontFamily: FONT.score, fontSize: 21, lineHeight: 26, textTransform: 'uppercase' },
   choice: { flexGrow: 1, minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   input: { minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  lines: { minHeight: 96, textAlignVertical: 'top' },
   stepper: { alignItems: 'flex-end' },
   stepButton: { width: 72, minHeight: 58 },
   stepInput: { fontFamily: FONT.score, minHeight: 58, fontSize: 34, lineHeight: 40, textAlign: 'center' },

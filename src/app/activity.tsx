@@ -64,7 +64,7 @@ function Add({ kind, session, plannedDay }: { kind: ActivityKind; session?: Sess
   return (
     <Screen footer={<Button label="Save" kind="main" disabled={saving} onPress={save} />}>
       <Stack.Screen options={{ title: KIND_LABEL[kind] }} />
-      {swim ? null : (
+      {swim || kind === 'climb' ? null : (
         <Button label="Track with GPS" icon="gps" onPress={() => router.replace({ pathname: '/track', params: { kind } })} />
       )}
       <Card>

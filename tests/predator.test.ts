@@ -5,15 +5,15 @@ import { addDays, weekOf } from '../src/lib/dates.ts';
 import * as store from '../src/lib/db.ts';
 import { ARMOR, CARE, DRILLS, SESSIONS, type SessionKey } from '../src/lib/drills.ts';
 import { AREAS, painAdvice, type CheckIn } from '../src/lib/pain.ts';
-import { buildSession, DAY_COUNTS, isLowDay, liftHint, longRunMinutes, planWeek, weekInfo, WEEKS, type Focus } from '../src/lib/plan.ts';
+import { buildSession, DAY_COUNTS, isLowDay, liftHint, longRunMinutes, isDone, planWeek, SPORTS, swimMinutes, weekInfo, WEEKS, type Focus, type PlanSettings, type Sport } from '../src/lib/plan.ts';
 import * as predator from '../src/lib/predator-db.ts';
-import { findTest, predatorScore, QUALITIES, scoreOf, TESTS, testsOf, type Quality, type ScoreInput } from '../src/lib/qualities.ts';
+import { findTest, predatorScore, QUALITIES, scoreOf, SIDES, sideScores, TESTS, testsOf, type Quality, type ScoreInput } from '../src/lib/qualities.ts';
 import { openTestDb } from './helpers.ts';
 
 const DAY = '2026-12-26'; // a Saturday
 const ago = (n: number) => addDays(DAY, -n);
 const checkIn = (day: string, pains: CheckIn['pains'] = {}, energy = 7, sleep_hours: number | null = 7): CheckIn => ({ day, energy, sleep_hours, pains });
-const input = (part: Partial<ScoreInput> = {}): ScoreInput => ({ sex: 'male', weightKg: 80, sets: [], runs: [], typed: [], checkIns: [], ...part });
+const input = (part: Partial<ScoreInput> = {}): ScoreInput => ({ sex: 'male', weightKg: 80, sets: [], runs: [], swims: [], typed: [], checkIns: [], ...part });
 const scoreFor = (quality: Quality, part: Partial<ScoreInput>) =>
   predatorScore(input(part), DAY).qualities.find((q) => q.quality === quality)!;
 const near = (actual: number | null, expected: number) => assert.ok(actual !== null && Math.abs(actual - expected) < 0.01, `${actual} is not ${expected}`);
@@ -66,6 +66,21 @@ test('only runs of 5 km or more predict a 10 km time', () => {
   assert.deepEqual(parts.map((p) => p.value), [10, 50]);
 });
 
+test('a short swim never pulls a good runner down', () => {
+  const runs = [{ minutes: 105, distance_km: 21.1, day: DAY }];
+  const swims = [{ distance_km: 0.3, day: DAY }];
+  const alone = scoreFor('endurance', { runs }).score!;
+  assert.equal(scoreFor('endurance', { runs, swims }).score, alone);
+  near(scoreFor('endurance', { swims }).score, 10);
+});
+
+test('the map has every quality on exactly one side, and no made-up numbers', () => {
+  assert.deepEqual(SIDES.flatMap((s) => s.of).sort(), [...QUALITIES].sort());
+  assert.deepEqual(sideScores(predatorScore(input(), DAY)), SIDES.map(() => null));
+  const typed = [{ test: 'broad', day: DAY, value: 250 }, { test: 'sprint', day: DAY, value: 7.2 }];
+  near(sideScores(predatorScore(input({ typed }), DAY))[1], 50);
+});
+
 test('pain caps the score, however strong the area is', () => {
   const typed = [{ test: 'sideplank', day: DAY, value: 120 }];
   const checkIns = [0, 1, 2].map((n) => checkIn(ago(n), { back: 6 }));
@@ -116,15 +131,20 @@ test('a sore area takes everything that loads it out of every session', () => {
 
 // Plan
 
-const plan = { start_day: DAY, days: 4, place: 'gym' } as const;
+const plan: PlanSettings = { start_day: DAY, days: 4, place: 'gym', sports: [...SPORTS] };
 
 test('every week has the chosen days, and speed never follows tired legs', () => {
   for (const focus of Object.keys(WEEKS) as Focus[]) {
     for (const count of DAY_COUNTS) {
       const week = WEEKS[focus][count];
       assert.equal(week.length, 7);
-      assert.equal(week.replaceAll('.', '').length, count, `${focus} ${count}`);
+      assert.equal(week.replace(/[.F]/g, '').length, count, `${focus} ${count}`);
       assert.doesNotMatch(week + week, /[LN]S/);
+      assert.doesNotMatch(week + week, /[UK][UK]/, 'two pulling days in a row');
+      assert.ok((week.match(/[LU]/g) ?? []).length <= 2, 'too many days with weights');
+      assert.match(week, /K/, 'no body control');
+      assert.match(week, /[NG]/, 'nothing for heart and lungs');
+      assert.match(week, /F$/, 'no day to loosen up');
     }
   }
 });
@@ -140,6 +160,41 @@ test('all twelve qualities get trained within one round, for any number of days'
     }
     assert.deepEqual(QUALITIES.filter((q) => !trained.has(q)), [], `${count} days`);
   }
+});
+
+const sessionsOf = (sports: Sport[], days: 3 | 4 | 5 | 6 = 5) =>
+  new Set(Array.from({ length: 12 }, (_, w) => planWeek({ ...plan, days, sports }, addDays(DAY, w * 7)).map((d) => d.session)).flat());
+
+test('running, swimming, calisthenics and climbing all get days, whatever the number of days', () => {
+  for (const days of DAY_COUNTS) {
+    const all = sessionsOf([...SPORTS], days);
+    for (const s of ['calis', 'climb', 'lower', 'speed'] as const) assert.ok(all.has(s), `${days} days: ${s}`);
+    assert.ok(all.has('long') || all.has('intervals'), `${days} days: running`);
+    assert.ok(all.has('swimeasy') || all.has('swimhard'), `${days} days: swimming`);
+  }
+});
+
+test('sports that are switched off stay out', () => {
+  const dry = sessionsOf(['run', 'calis']);
+  for (const s of ['swimhard', 'swimeasy', 'climb'] as const) assert.ok(!dry.has(s));
+  const wet = sessionsOf(['swim', 'climb']);
+  for (const s of ['intervals', 'long', 'calis'] as const) assert.ok(!wet.has(s));
+});
+
+test('training logged on its own ticks off the planned session', () => {
+  const swim = [{ day: DAY, kind: 'swim' as const, minutes: 30 }];
+  assert.ok(isDone('swimeasy', DAY, [], swim));
+  assert.ok(isDone('long', DAY, [], swim));
+  assert.ok(!isDone('lower', DAY, [], swim));
+  assert.ok(!isDone('swimeasy', DAY, [], [{ ...swim[0], minutes: 5 }]));
+  assert.ok(!isDone('swimeasy', DAY, [], [{ ...swim[0], day: ago(1) }]));
+  assert.ok(isDone('climb', DAY, [{ day: DAY, session: 'calis', done: 1 }], []));
+  assert.ok(!isDone('lower', DAY, [], [{ day: DAY, kind: 'gym', minutes: null }]));
+});
+
+test('swims grow slowly too', () => {
+  assert.equal(swimMinutes([], false), 15);
+  assert.equal(swimMinutes([30], false), 33);
 });
 
 test('blocks take turns, and every fourth week is easy', () => {
@@ -202,6 +257,24 @@ test('weight goes up only after every set reached the goal', () => {
 });
 
 // Storage
+
+test('climbing is saved as climbing, in the old table', async () => {
+  const db = await openTestDb();
+  await store.addActivity(db, { day: DAY, kind: 'climb', minutes: 60, effort: 'hard', distance_km: null });
+  await store.addActivity(db, { day: DAY, kind: 'other', minutes: 20, effort: 'easy', distance_km: null });
+  assert.deepEqual((await store.listActivities(db)).map((a) => a.kind), ['climb', 'other']);
+  assert.deepEqual((await store.listDiaryForDay(db, DAY)).map((a) => a.kind), ['climb', 'other']);
+  const copy = await openTestDb();
+  await store.restoreBackup(copy, store.readBackup(await store.exportBackup(db)));
+  assert.deepEqual((await store.listActivities(copy)).map((a) => a.kind), ['climb', 'other']);
+});
+
+test('a plan from before sports could be picked gets all of them', async () => {
+  const { db } = await filled();
+  assert.deepEqual(await predator.getPlan(db), plan);
+  await db.execAsync('UPDATE plan_settings SET sports = NULL');
+  assert.deepEqual((await predator.getPlan(db))!.sports, [...SPORTS]);
+});
 
 async function filled() {
   const db = await openTestDb();

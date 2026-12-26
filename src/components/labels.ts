@@ -17,6 +17,7 @@ export const KIND_LABEL: Record<TrainingKind, string> = {
   swim: 'Swim',
   run: 'Run',
   soccer: 'Soccer',
+  climb: 'Climbing',
   other: 'Other activity',
 };
 
@@ -148,7 +149,7 @@ export function describeDose(dose: Dose): string {
 
 /** A scored value with its unit. Times over a minute and a half read as minutes. */
 export function describeResult(test: Test, value: number): string {
-  if (test.id === 'tenk') return `${formatPace(value)} min`;
+  if (test.unit === 'min') return `${formatPace(value)} min`;
   if (test.unit === 's' && value >= 90) return `${formatPace(value / 60)} min`;
   return `${trim(value, test.unit === '× bodyweight' ? 2 : 1)} ${test.unit}`;
 }

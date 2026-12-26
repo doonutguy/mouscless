@@ -1,42 +1,66 @@
 /**
  * The training plan. It repeats every 12 weeks: 4 weeks that lean toward
- * strength, 4 toward speed and jumps, 4 toward heart and lungs. The others get
+ * strength, 4 toward speed and jumps, 4 toward heart and lungs. Running,
+ * swimming, calisthenics and climbing take turns with weights. The others get
  * enough to hold on to what you have. The fourth week of each block is easy,
  * and is the time to test. The layout is ours.
  */
 import { addDays, daysBetween, weekOf, type Day } from './dates.ts';
-import { ARMOR, DRILLS, SESSIONS, type Dose, type Drill, type SessionKey } from './drills.ts';
+import type { TrainingKind } from './calories.ts';
+import { ARMOR, DRILLS, SESSIONS, SWAP, type Dose, type Drill, type SessionKey } from './drills.ts';
 import { sorePlaces, type Area, type CheckIn } from './pain.ts';
 
 export const DAY_COUNTS = [3, 4, 5, 6] as const;
 export type DayCount = (typeof DAY_COUNTS)[number];
 export type Place = 'gym' | 'home';
-export type PlanSettings = { start_day: Day; days: DayCount; place: Place };
+export const SPORTS = ['run', 'swim', 'calis', 'climb'] as const;
+/** Besides strength work, which happens at the gym or at home. */
+export type Sport = (typeof SPORTS)[number];
+export type PlanSettings = { start_day: Day; days: DayCount; place: Place; sports: Sport[] };
 
 export type Focus = 'strength' | 'power' | 'engine';
 const ORDER: Focus[] = ['strength', 'power', 'engine'];
 export const WEEKS_PER_BLOCK = 4;
 
-const LETTER: Record<string, SessionKey | null> = {
-  '.': null, L: 'lower', U: 'upper', C: 'calis', S: 'speed', N: 'intervals', G: 'long',
+type Slot = 'L' | 'U' | 'S' | 'K' | 'N' | 'G' | 'F';
+
+/** What can fill each kind of day. With more than one sport, they take turns. */
+const FILL: Record<Slot, { session: SessionKey; sport?: Sport }[]> = {
+  L: [{ session: 'lower' }],
+  U: [{ session: 'upper' }],
+  S: [{ session: 'speed' }],
+  // Moving your own body
+  K: [{ session: 'calis', sport: 'calis' }, { session: 'climb', sport: 'climb' }],
+  // Hard work for heart and lungs
+  N: [{ session: 'intervals', sport: 'run' }, { session: 'swimhard', sport: 'swim' }],
+  // Easy and long
+  G: [{ session: 'swimeasy', sport: 'swim' }, { session: 'long', sport: 'run' }],
+  F: [{ session: 'flow' }],
 };
 
 /**
- * Monday to Sunday. Speed never comes the day after heavy legs or hard
- * intervals, because sprinting on tired legs is slow and pulls hamstrings.
+ * Monday to Sunday. No more than two days a week are for weights. Speed never
+ * comes the day after heavy legs or hard intervals, because sprinting on tired
+ * legs is slow and pulls hamstrings. Two pulling days (U, K) never touch, so
+ * elbows and fingers can recover. Sunday is for loosening up.
  */
 export const WEEKS: Record<Focus, Record<DayCount, string>> = {
-  strength: { 3: 'L.U.N..', 4: 'LU.S.G.', 5: 'LU.SCG.', 6: 'SLCNUG.' },
-  power: { 3: 'S.U.G..', 4: 'SU.S.L.', 5: 'SU.SLG.', 6: 'SLUCSN.' },
-  engine: { 3: 'N.L..G.', 4: 'NU.L.G.', 5: 'SN.ULG.', 6: 'NUSLNG.' },
+  strength: { 3: 'L.K.N.F', 4: 'LK.U.GF', 5: 'LK.UNGF', 6: 'LKNUGKF' },
+  power: { 3: 'S.K.G.F', 4: 'SK.L.GF', 5: 'SU.LKGF', 6: 'SULKSGF' },
+  engine: { 3: 'N.K.G.F', 4: 'NK.L.GF', 5: 'NK.LGNF', 6: 'NKLGKNF' },
 };
 
 export type WeekInfo = { focus: Focus; week: number; easy: boolean };
 
-export function weekInfo(settings: PlanSettings, day: Day): WeekInfo {
+/** Whole weeks since the plan started. */
+function weeksIn(settings: PlanSettings, day: Day): number {
   // Starting on a Friday or later would waste week 1, so the next week is week 1 too.
   const firstMonday = weekOf(addDays(settings.start_day, 3))[0];
-  const weeks = Math.max(0, Math.round(daysBetween(firstMonday, weekOf(day)[0]) / 7));
+  return Math.max(0, Math.round(daysBetween(firstMonday, weekOf(day)[0]) / 7));
+}
+
+export function weekInfo(settings: PlanSettings, day: Day): WeekInfo {
+  const weeks = weeksIn(settings, day);
   const week = (weeks % WEEKS_PER_BLOCK) + 1;
   return { focus: ORDER[Math.floor(weeks / WEEKS_PER_BLOCK) % ORDER.length], week, easy: week === WEEKS_PER_BLOCK };
 }
@@ -44,8 +68,44 @@ export function weekInfo(settings: PlanSettings, day: Day): WeekInfo {
 export type PlannedDay = { day: Day; session: SessionKey | null };
 
 export function planWeek(settings: PlanSettings, day: Day): PlannedDay[] {
-  const letters = WEEKS[weekInfo(settings, day).focus][settings.days];
-  return weekOf(day).map((d, i) => ({ day: d, session: LETTER[letters[i]] }));
+  const slots = WEEKS[weekInfo(settings, day).focus][settings.days];
+  const used: Partial<Record<Slot, number>> = {};
+  return weekOf(day).map((d, i) => {
+    if (slots[i] === '.') return { day: d, session: null };
+    const slot = slots[i] as Slot;
+    const liked = FILL[slot].filter((f) => !f.sport || settings.sports.includes(f.sport));
+    const options = liked.length > 0 ? liked : FILL[slot];
+    const turn = weeksIn(settings, day) + (used[slot] ?? 0);
+    used[slot] = (used[slot] ?? 0) + 1;
+    return { day: d, session: options[turn % options.length].session };
+  });
+}
+
+/** Training that counts for a planned session, also when it was logged on its own. */
+const COUNTS_FOR: Partial<Record<SessionKey, TrainingKind[]>> = {
+  lower: ['gym', 'home'],
+  upper: ['gym', 'home'],
+  calis: ['gym', 'home', 'climb'],
+  climb: ['climb'],
+  speed: ['soccer'],
+  intervals: ['run', 'swim', 'soccer'],
+  swimhard: ['run', 'swim', 'soccer'],
+  long: ['run', 'swim'],
+  swimeasy: ['run', 'swim'],
+};
+/** Shorter than this doesn't replace a session. Ours. */
+const MIN_MINUTES = 15;
+
+export function isDone(
+  session: SessionKey,
+  day: Day,
+  ticks: { day: Day; session: SessionKey; done: number }[],
+  diary: { day: Day; kind: TrainingKind; minutes: number | null }[],
+): boolean {
+  return (
+    ticks.some((t) => t.day === day && t.done && (t.session === session || t.session === SWAP[session])) ||
+    diary.some((e) => e.day === day && (e.minutes ?? 0) >= MIN_MINUTES && COUNTS_FOR[session]?.includes(e.kind))
+  );
 }
 
 /** Tired enough that a lighter day is the smarter day. Ours. */
@@ -63,11 +123,18 @@ const LONGEST_RUN = 120;
  * A run much longer than anything in the last 30 days raises the chance of
  * injury (Frandsen and others, BJSM 2025), so it grows by a tenth at most.
  */
-export function longRunMinutes(recentRuns: number[], light: boolean): number {
-  const longest = Math.max(0, ...recentRuns);
-  if (longest < SHORTEST_RUN) return SHORTEST_RUN;
-  return Math.floor(Math.min(LONGEST_RUN, longest * (light ? 0.7 : 1.1)));
+export const longRunMinutes = (recentRuns: number[], light: boolean) => grow(recentRuns, light, SHORTEST_RUN, LONGEST_RUN);
+
+/** The same care for shoulders. Ours. */
+export const swimMinutes = (recentSwims: number[], light: boolean) => grow(recentSwims, light, 15, 75);
+
+function grow(recent: number[], light: boolean, shortest: number, most: number): number {
+  const longest = Math.max(0, ...recent);
+  if (longest < shortest) return shortest;
+  return Math.floor(Math.min(most, longest * (light ? 0.7 : 1.1)));
 }
+
+const EXTRAS = ['warmup', 'runwarmup', 'cooldown', 'swimwarm', 'climbwarm', 'legswings', 'openbook', 'couch', 'turnout', 'wrists', 'neckpush'];
 
 export type SessionPlan = {
   drills: Drill[];
@@ -79,7 +146,7 @@ export type SessionPlan = {
 export function buildSession(
   key: SessionKey,
   day: Day,
-  options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[] },
+  options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[] },
 ): SessionPlan {
   const light = options.easyWeek || isLowDay(options.checkIn);
   const sore = sorePlaces(options.checkIn);
@@ -100,11 +167,16 @@ export function buildSession(
       leftOut.push({ drill: swap, areas });
       continue;
     }
-    const dose: Dose = swap.id === 'longrun' ? { minutes: longRunMinutes(options.recentRuns, light) } : swap.dose;
-    drills.push({ ...swap, dose: light && key !== 'armor' ? lighter(dose) : dose });
+    const dose: Dose =
+      swap.id === 'longrun'
+        ? { minutes: longRunMinutes(options.recentRuns, light) }
+        : swap.id === 'swimeasy'
+          ? { minutes: swimMinutes(options.recentSwims ?? [], light) }
+          : swap.dose;
+    drills.push({ ...swap, dose: light && key !== 'armor' && key !== 'flow' ? lighter(dose) : dose });
   }
-  // A warm-up with nothing after it is not a session.
-  const real = drills.some((d) => !['warmup', 'runwarmup', 'cooldown'].includes(d.id));
+  // A warm-up with nothing after it is not a session, and neither is a stretch alone.
+  const real = drills.some((d) => key === 'flow' || !EXTRAS.includes(d.id));
   return { drills: real ? drills : [], leftOut, light };
 }
 

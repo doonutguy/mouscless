@@ -5,8 +5,10 @@ import { createDeviceTables, DEVICE_TABLES } from './device-db.ts';
 import type { Food, Unit } from './food.ts';
 import { addPredator } from './predator-db.ts';
 import type { Ingredient } from './ingredients.ts';
+import { addSwaps } from './library/swap-db.ts';
 import type { Kitchen } from './recipes.ts';
 import type { LoggedSet } from './records.ts';
+import { createReportTables } from './report-db.ts';
 import { STARTER_FOODS } from './starter-foods.ts';
 import type { WeighIn } from './trend.ts';
 
@@ -21,8 +23,8 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements. */
-const SCHEMA_VERSION = 7;
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report. */
+const SCHEMA_VERSION = 10;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -55,6 +57,9 @@ export async function migrate(db: Db): Promise<void> {
     await addKitchen(db);
     await createDeviceTables(db);
     await addSides(db);
+    await addSwaps(db);
+    await addSports(db);
+    await createReportTables(db);
     if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
 }
@@ -165,6 +170,17 @@ async function addSides(db: Db) {
   const there = (await db.getAllAsync<{ name: string }>('PRAGMA table_info(measurements)', [])).map((c) => c.name);
   for (const column of SIDED) {
     if (!there.includes(column)) await db.execAsync(`ALTER TABLE measurements ADD COLUMN ${column} REAL;`);
+  }
+}
+
+/**
+ * New sports go in a column of their own. The list of kinds is fixed in the old
+ * table, and rebuilding that table would put real diaries at risk.
+ */
+async function addSports(db: Db) {
+  for (const [table, column] of [['activities', 'sport'], ['plan_settings', 'sports']]) {
+    const there = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`, []);
+    if (!there.some((c) => c.name === column)) await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT;`);
   }
 }
 
@@ -292,7 +308,7 @@ export async function deleteSet(db: Db, id: number) {
 
 // Other activities
 
-export type ActivityKind = 'swim' | 'run' | 'soccer' | 'other';
+export type ActivityKind = Exclude<TrainingKind, 'gym' | 'home'>;
 export type Activity = {
   id: number;
   day: Day;
@@ -304,8 +320,8 @@ export type Activity = {
 
 export async function addActivity(db: Db, a: Omit<Activity, 'id'>) {
   const result = await db.runAsync(
-    'INSERT INTO activities (day, kind, minutes, effort, distance_km) VALUES (?, ?, ?, ?, ?)',
-    [a.day, a.kind, a.minutes, a.effort, a.distance_km],
+    'INSERT INTO activities (day, kind, sport, minutes, effort, distance_km) VALUES (?, ?, ?, ?, ?, ?)',
+    [a.day, a.kind === 'climb' ? 'other' : a.kind, a.kind === 'climb' ? a.kind : null, a.minutes, a.effort, a.distance_km],
   );
   return result.lastInsertRowId;
 }
@@ -315,7 +331,10 @@ export async function deleteActivity(db: Db, id: number) {
 }
 
 export function listActivities(db: Db) {
-  return db.getAllAsync<Activity>('SELECT * FROM activities ORDER BY day, id', []);
+  return db.getAllAsync<Activity>(
+    'SELECT id, day, COALESCE(sport, kind) AS kind, minutes, effort, distance_km FROM activities ORDER BY day, id',
+    [],
+  );
 }
 
 // The diary: workouts and activities together
@@ -336,7 +355,7 @@ const DIARY = `
          (SELECT COUNT(*) FROM sets s WHERE s.workout_id = w.id) AS set_count
   FROM workouts w
   UNION ALL
-  SELECT 'activity', id, day, kind, minutes, effort, distance_km, 0 FROM activities`;
+  SELECT 'activity', id, day, COALESCE(sport, kind), minutes, effort, distance_km, 0 FROM activities`;
 
 export function listDiary(db: Db, limit: number) {
   return db.getAllAsync<DiaryEntry>(`${DIARY} ORDER BY day DESC, source, id DESC LIMIT ?`, [limit]);
@@ -530,7 +549,7 @@ const TABLES = {
   exercises: ['id', 'name', 'bodyweight'],
   workouts: ['id', 'day', 'kind', 'started_at', 'minutes', 'effort'],
   sets: ['id', 'workout_id', 'exercise_id', 'weight_kg', 'reps', 'logged_at'],
-  activities: ['id', 'day', 'kind', 'minutes', 'effort', 'distance_km'],
+  activities: ['id', 'day', 'kind', 'minutes', 'effort', 'distance_km', 'sport'],
   measurements: ['day', ...MEASURES],
   foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g', 'barcode'],
   food_entries: ['id', 'day', 'food_id', 'name', 'amount', 'unit', 'kcal', 'protein_g'],
@@ -538,10 +557,12 @@ const TABLES = {
   checkins: ['day', 'energy', 'sleep_hours'],
   pains: ['day', 'area', 'level'],
   test_results: ['id', 'day', 'test', 'value'],
-  plan_settings: ['id', 'start_day', 'days', 'place'],
+  plan_settings: ['id', 'start_day', 'days', 'place', 'sports'],
   plan_done: ['day', 'session', 'workout_id', 'activity_id'],
   kitchen: ['ingredient', 'state'],
   waiting_barcodes: ['barcode'],
+  swaps: ['day', 'session', 'from_id', 'to_id', 'reason'],
+  coach_questions: ['day', 'question'],
   ...DEVICE_TABLES,
 } as const;
 type TableName = keyof typeof TABLES;
@@ -549,7 +570,7 @@ const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /** Added in version 2. Older backups don't have them. */
 const FOOD_TABLES: TableName[] = ['foods', 'food_entries', 'full_days'];
 /** Added later. A backup without them restores them empty. */
-const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes',
+const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes', 'swaps', 'coach_questions',
   ...(Object.keys(DEVICE_TABLES) as (keyof typeof DEVICE_TABLES)[])];
 
 type Row = Record<string, Value>;

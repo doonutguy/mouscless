@@ -11,7 +11,7 @@ screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
 fail() {
   adb exec-out screencap -p > screenshots/failed.png
   crash=$(adb logcat -d -b crash | tail -25 | tr '\n' '~' | sed 's/%/%25/g; s/~/%0A/g')
-  seen=$(screen | grep -oE '(text|content-desc)="[^"]+"' | tr '\n' ' ' | cut -c1-600)
+  seen=$(screen | grep -oE '(text|content-desc)="[^"]+"' | tr '\n' ' ' | cut -c1-2500)
   asked=$(cat server.log 2>/dev/null | tail -5 | tr '\n' '~' | sed 's/%/%25/g; s/~/%0A/g')
   echo "::error title=$1::On screen: $seen%0A$crash%0AUpdate server: $asked"
   exit 1
@@ -59,13 +59,39 @@ open_app() { adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > 
 installed() { adb shell dumpsys package "$APP" | grep -oE 'versionCode=[0-9]+' | head -1 | cut -d= -f2; }
 open_app
 
-wait_for 'Predator score'
+wait_for 'Performance'
 adb exec-out screencap -p > screenshots/today.png
+# The performance map waits on both sides of the calories. When neither page can
+# be found, the app moved without noticing it.
+# The swipes are as slow as a calm thumb. In 20 tries, all 12 swipes of 300 ms or
+# more arrived, but 2 of the 8 faster ones did nothing: the simulated phone then
+# passes on too few touch points for Android to see a swipe.
+page() {
+  for _ in 1 2 3 4; do
+    seen=$(screen)
+    grep -qF 'sides tested' <<< "$seen" && echo map && return
+    grep -qF 'How much should you eat' <<< "$seen" && echo calories && return
+    sleep 1
+  done
+  echo lost
+}
+for way in '150 900 950 900' '950 900 150 900'; do
+  adb shell input swipe $way 500
+  sleep 2
+  now=$(page)
+  [ "$now" = map ] || fail "The swipe $way ended on: $now"
+  adb exec-out screencap -p > screenshots/performance.png
+  tap 'Calories"'
+  sleep 2
+  [ "$(page)" = calories ] || fail "The calories did not come back after the swipe $way"
+done
+scroll_to 'Check in'
 tap 'Check in'
 wait_for 'How full is your battery'
 tap 'Energy 7'
 tap 'Save'
-wait_for 'Checked in'
+wait_for 'Today'
+scroll_to 'Checked in'
 adb exec-out screencap -p > screenshots/checked-in.png
 tap 'Food'
 wait_for 'Calories eaten'
@@ -94,12 +120,27 @@ adb exec-out screencap -p > screenshots/recipes.png
 adb shell input keyevent BACK
 wait_for 'Is that everything you ate?'
 tap 'Today'
-wait_for 'Predator score'
 scroll_to 'Ask your coach'
 tap 'Ask your coach'
-wait_for 'What should I eat now?'
+wait_for 'Ask me about training'
+tap 'How do I do a pull-up?'
+wait_for 'Hang with your hands'
 adb exec-out screencap -p > screenshots/coach.png
 adb shell input keyevent BACK
+
+# The simulated phone has no Claude app, so this checks that the copy still works.
+scroll_to 'Send my day to Claude'
+tap 'Send my day to Claude'
+wait_for 'What do you want to ask?'
+scroll_to 'Almonds'
+adb exec-out screencap -p > screenshots/report.png
+tap 'Copy and open Claude'
+sleep 5
+open_app
+wait_for 'Copied'
+adb exec-out screencap -p > screenshots/report-copied.png
+adb shell input keyevent BACK
+wait_for 'Ask your coach'
 
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped'
 
@@ -111,6 +152,17 @@ for p in health.READ_STEPS health.READ_SLEEP health.READ_HEART_RATE health.READ_
   adb shell pm grant "$APP" "android.permission.$p" || fail "Can't allow $p"
 done
 go_to() { adb shell am start -a android.intent.action.VIEW -d "mouscless://$1" "$APP" > /dev/null; }
+go_to exercise/deadlift
+wait_for 'Bar over the middle'
+adb exec-out screencap -p > screenshots/exercise.png
+# The drawing only moves when animations are on, and then the screen's text can't be read.
+adb shell settings put global transition_animation_scale 1
+go_to exercise/freestyle
+sleep 4
+adb exec-out screencap -p > screenshots/exercise-moving.png
+adb shell pidof "$APP" > /dev/null || fail 'The app stopped while a drawing moved'
+adb shell settings put global transition_animation_scale 0
+adb shell input keyevent BACK
 go_to devices
 wait_for 'Read now'
 tap 'Read now'
@@ -156,12 +208,12 @@ wait_for 'Today'
 scroll_to 'Training today'
 scroll_to 'text="Run'
 adb exec-out screencap -p > screenshots/today-with-run.png
-echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$metres km."
+echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$((10#$metres)) km."
 
 # The server isn't running yet, which is the same to the app as no internet.
 tap 'Today'
 scroll_up
-wait_for 'Predator score'
+wait_for 'Performance'
 tap 'About you'
 wait_for 'Year of birth'
 scroll_to 'Check for updates'
@@ -200,7 +252,8 @@ done
 # For a phone that shows no box. It does nothing when the app is already open.
 sleep 2
 open_app
-wait_for 'Checked in'
+wait_for 'Performance'
+scroll_to 'Checked in'
 tap 'Food'
 wait_for 'Is that everything you ate?'
 wait_for 'Almonds'

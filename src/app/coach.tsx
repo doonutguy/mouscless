@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 
+import { AskCoach } from '@/components/ask-coach';
 import { roundTarget } from '@/components/labels';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
@@ -10,50 +11,59 @@ import { addDays, today } from '@/lib/dates';
 import { loadDayTarget } from '@/lib/day-target';
 import { getKitchen, listDiarySince, listFoodSince, listSets, listWeighIns, type Db } from '@/lib/db';
 import { proteinTarget } from '@/lib/food';
+import { sorePlaces } from '@/lib/pain';
+import { loadPlanDay } from '@/lib/predator-db';
 import { suggestRecipes } from '@/lib/recipes';
 import { weeklyChange } from '@/lib/trend';
 
 async function load(db: Db) {
   const now = today();
-  const [{ profile, weight, target }, kitchen, food, diary, weighIns, sets] = await Promise.all([
+  const [{ profile, weight, target }, kitchen, food, diary, weighIns, sets, { plan, checkIn }] = await Promise.all([
     loadDayTarget(db, now),
     getKitchen(db),
     listFoodSince(db, addDays(now, -7)),
     listDiarySince(db, addDays(now, -14)),
     listWeighIns(db),
     listSets(db),
+    loadPlanDay(db, now),
   ]);
   const eaten = food.filter((e) => e.day === now);
   const protein = target && weight ? proteinTarget(weight) : null;
   const kcalLeft = target ? roundTarget(target.target) - eaten.reduce((sum, e) => sum + e.kcal, 0) : null;
   const proteinLeft = protein === null ? null : protein - eaten.reduce((sum, e) => sum + e.protein_g, 0);
   const adult = !profile || Number(now.slice(0, 4)) - profile.birth_year >= ADULT_AGE;
-  return [
+  const answers = [
     { question: 'What should I eat now?', answer: whatToEat(kcalLeft, proteinLeft, suggestRecipes(kitchen, kcalLeft)) },
     { question: 'Do I get enough protein?', answer: proteinCheck(food, protein, now) },
     { question: 'Is my weight on course?', answer: weightCheck(profile?.goal ?? null, adult, weight, weeklyChange(weighIns, now)) },
     { question: 'How was my training week?', answer: weekCheck(diary, now) },
     { question: 'Am I getting stronger?', answer: strengthCheck(sets, now) },
   ] satisfies { question: string; answer: Answer }[];
+  return { answers, sets, place: plan?.place ?? ('gym' as const), sore: sorePlaces(checkIn) };
 }
 
 export default function Coach() {
   const { data } = useLoad(load);
-  const [asked, setAsked] = useState(0);
+  const [asked, setAsked] = useState<number | null>(null);
   if (!data) return <Screen>{null}</Screen>;
-  const { answer } = data[asked];
+  const { answers } = data;
+  const open = asked === null ? null : answers[asked];
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Coach' }} />
-      <Card>
-        <T tone="accent" bold>{data[asked].question}</T>
-        <T size="title" accessibilityLiveRegion="polite">{answer.title}</T>
-        <T>{answer.text}</T>
-        <T size="small" tone="quiet">{`Based on: ${answer.used}.`}</T>
-      </Card>
-      {data.map((d, i) => (i === asked ? null : <Button key={d.question} label={d.question} onPress={() => setAsked(i)} />))}
+      <AskCoach sets={data.sets} place={data.place} sore={data.sore} />
+      <T size="heading">About your diary</T>
+      {open ? (
+        <Card>
+          <T tone="accent" bold>{open.question}</T>
+          <T size="title" accessibilityLiveRegion="polite">{open.answer.title}</T>
+          <T>{open.answer.text}</T>
+          <T size="small" tone="quiet">{`Based on: ${open.answer.used}.`}</T>
+        </Card>
+      ) : null}
+      {answers.map((d, i) => (i === asked ? null : <Button key={d.question} label={d.question} onPress={() => setAsked(i)} />))}
       <T size="small" tone="quiet">
-        This coach follows fixed rules on your phone. It needs no internet and sends nothing. It can be wrong, and it is not a doctor.
+        This coach follows fixed rules and a library on your phone. It needs no internet and sends nothing. It can be wrong, and it is not a doctor.
       </T>
     </Screen>
   );
