@@ -116,3 +116,15 @@ test('coach: strength compares the same lift in both months', () => {
   assert.match(strengthCheck([lift(3, 110), lift(40, 100), lift(5, 60, 'Bench')], NOW).text, /^Squat \+10%\. /);
   assert.match(strengthCheck([lift(3, 90), lift(40, 100)], NOW).title, /dipped/);
 });
+
+test('the wrong starter steak is fixed, but never the person\'s own numbers', async () => {
+  const steakAfter = async (kcal: number) => {
+    const db = await openTestDb();
+    await db.runAsync("UPDATE foods SET kcal = ? WHERE name LIKE 'Beef steak%'", [kcal]);
+    await db.execAsync('PRAGMA user_version = 3;');
+    await store.migrate(db);
+    return (await store.listFoods(db)).find((f) => f.name.startsWith('Beef steak'))!.kcal;
+  };
+  assert.equal(await steakAfter(257), 183);
+  assert.equal(await steakAfter(240), 240);
+});

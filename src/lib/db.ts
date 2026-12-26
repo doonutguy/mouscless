@@ -47,6 +47,7 @@ export async function migrate(db: Db): Promise<void> {
     if (version < 1) await createDiary(db);
     if (version < 2) await createFoodLog(db);
     if (version < 3) await addBarcodes(db);
+    if (version < 5) await fixStarterSteak(db);
     await addKitchen(db);
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
@@ -146,6 +147,11 @@ async function addBarcodes(db: Db) {
     ALTER TABLE foods ADD COLUMN barcode TEXT;
     CREATE UNIQUE INDEX foods_by_barcode ON foods(barcode);
   `);
+}
+
+/** The starter steak had the numbers of a much fattier cut. A changed one is left alone. */
+async function fixStarterSteak(db: Db) {
+  await db.runAsync('UPDATE foods SET kcal = 183, protein_g = 30.6 WHERE name = ? AND kcal = 257', ['Beef steak, sirloin, cooked']);
 }
 
 /** Runs on every start, so it doesn't matter which update brought the phone here. */
