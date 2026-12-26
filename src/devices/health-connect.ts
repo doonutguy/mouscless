@@ -75,14 +75,16 @@ function at(day: Day, hour: number): Date {
   return new Date(y, m - 1, d, hour);
 }
 
-export async function syncHealth(db: Db): Promise<void> {
-  if ((await getHealthStatus()) !== 'on') return;
+/** True when a new weigh-in came in. */
+export async function syncHealth(db: Db): Promise<boolean> {
+  if ((await getHealthStatus()) !== 'on') return false;
   const allowed = await allowedTypes();
   const now = new Date();
   const first = addDays(today(), -DAYS_BACK);
   await syncDays(db, allowed, first, now);
-  if (allowed.has('Weight')) await syncWeights(db, between(at(first, 0), now));
+  const newWeight = allowed.has('Weight') && (await syncWeights(db, between(at(first, 0), now)));
   if (allowed.has('ExerciseSession')) await syncSessions(db, allowed, between(at(first, 0), now));
+  return newWeight;
 }
 
 async function syncDays(db: Db, allowed: Set<ReadType>, first: Day, now: Date) {
@@ -151,12 +153,15 @@ export async function latestWeight(): Promise<ScaleWeight> {
   return r ? { kg: r.weight.inKilograms, at: Date.parse(r.time), source: r.metadata?.dataOrigin ?? '' } : null;
 }
 
-async function syncWeights(db: Db, range: TimeRangeFilter) {
+async function syncWeights(db: Db, range: TimeRangeFilter): Promise<boolean> {
+  let added = false;
   const { records } = await readRecords('Weight', { timeRangeFilter: range });
   for (const r of records) {
     const kg = r.weight.inKilograms;
-    if (r.metadata?.id && kg >= 25 && kg <= 350) await importWeight(db, { uid: r.metadata.id, at: Date.parse(r.time), kg });
+    if (!r.metadata?.id || kg < 25 || kg > 350) continue;
+    if (await importWeight(db, { uid: r.metadata.id, at: Date.parse(r.time), kg })) added = true;
   }
+  return added;
 }
 
 async function syncSessions(db: Db, allowed: Set<ReadType>, range: TimeRangeFilter) {
