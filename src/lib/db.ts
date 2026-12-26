@@ -1,6 +1,9 @@
 import type { Effort, Profile, Training, TrainingKind } from './calories.ts';
+import type { EatenDay } from './correction.ts';
 import type { Day } from './dates.ts';
+import type { Food, Unit } from './food.ts';
 import type { LoggedSet } from './records.ts';
+import { STARTER_FOODS } from './starter-foods.ts';
 import type { WeighIn } from './trend.ts';
 
 type Value = string | number | null;
@@ -14,7 +17,7 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 3;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -39,59 +42,107 @@ export async function migrate(db: Db): Promise<void> {
   const version = row?.user_version ?? 0;
   if (version >= SCHEMA_VERSION) return;
   await db.withTransactionAsync(async () => {
-    await db.execAsync(`
-      CREATE TABLE profile (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        birth_year INTEGER NOT NULL,
-        sex TEXT NOT NULL CHECK (sex IN ('male', 'female')),
-        height_cm REAL NOT NULL,
-        movement TEXT NOT NULL CHECK (movement IN ('low', 'medium', 'high')),
-        goal TEXT NOT NULL CHECK (goal IN ('lose', 'keep', 'gain'))
-      );
-      CREATE TABLE exercises (
-        id INTEGER PRIMARY KEY,
-        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-        bodyweight INTEGER NOT NULL DEFAULT 0
-      );
-      CREATE TABLE workouts (
-        id INTEGER PRIMARY KEY,
-        day TEXT NOT NULL,
-        kind TEXT NOT NULL CHECK (kind IN ('gym', 'home')),
-        started_at INTEGER NOT NULL,
-        minutes REAL,
-        effort TEXT CHECK (effort IN ('easy', 'moderate', 'hard'))
-      );
-      CREATE TABLE sets (
-        id INTEGER PRIMARY KEY,
-        workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
-        exercise_id INTEGER NOT NULL REFERENCES exercises(id),
-        weight_kg REAL NOT NULL,
-        reps INTEGER NOT NULL,
-        logged_at INTEGER NOT NULL
-      );
-      CREATE INDEX sets_by_workout ON sets(workout_id);
-      CREATE TABLE activities (
-        id INTEGER PRIMARY KEY,
-        day TEXT NOT NULL,
-        kind TEXT NOT NULL CHECK (kind IN ('swim', 'run', 'soccer', 'other')),
-        minutes REAL NOT NULL,
-        effort TEXT NOT NULL CHECK (effort IN ('easy', 'moderate', 'hard')),
-        distance_km REAL
-      );
-      CREATE TABLE measurements (
-        day TEXT PRIMARY KEY,
-        weight_kg REAL,
-        waist_cm REAL,
-        chest_cm REAL,
-        arm_cm REAL,
-        thigh_cm REAL
-      );
-    `);
-    for (const [name, bodyweight] of STARTER_EXERCISES) {
-      await db.runAsync('INSERT INTO exercises (name, bodyweight) VALUES (?, ?)', [name, bodyweight]);
-    }
+    if (version < 1) await createDiary(db);
+    if (version < 2) await createFoodLog(db);
+    if (version < 3) await addBarcodes(db);
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
+}
+
+async function createDiary(db: Db) {
+  await db.execAsync(`
+    CREATE TABLE profile (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      birth_year INTEGER NOT NULL,
+      sex TEXT NOT NULL CHECK (sex IN ('male', 'female')),
+      height_cm REAL NOT NULL,
+      movement TEXT NOT NULL CHECK (movement IN ('low', 'medium', 'high')),
+      goal TEXT NOT NULL CHECK (goal IN ('lose', 'keep', 'gain'))
+    );
+    CREATE TABLE exercises (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      bodyweight INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE workouts (
+      id INTEGER PRIMARY KEY,
+      day TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('gym', 'home')),
+      started_at INTEGER NOT NULL,
+      minutes REAL,
+      effort TEXT CHECK (effort IN ('easy', 'moderate', 'hard'))
+    );
+    CREATE TABLE sets (
+      id INTEGER PRIMARY KEY,
+      workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+      exercise_id INTEGER NOT NULL REFERENCES exercises(id),
+      weight_kg REAL NOT NULL,
+      reps INTEGER NOT NULL,
+      logged_at INTEGER NOT NULL
+    );
+    CREATE INDEX sets_by_workout ON sets(workout_id);
+    CREATE TABLE activities (
+      id INTEGER PRIMARY KEY,
+      day TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('swim', 'run', 'soccer', 'other')),
+      minutes REAL NOT NULL,
+      effort TEXT NOT NULL CHECK (effort IN ('easy', 'moderate', 'hard')),
+      distance_km REAL
+    );
+    CREATE TABLE measurements (
+      day TEXT PRIMARY KEY,
+      weight_kg REAL,
+      waist_cm REAL,
+      chest_cm REAL,
+      arm_cm REAL,
+      thigh_cm REAL
+    );
+  `);
+  for (const [name, bodyweight] of STARTER_EXERCISES) {
+    await db.runAsync('INSERT INTO exercises (name, bodyweight) VALUES (?, ?)', [name, bodyweight]);
+  }
+}
+
+async function createFoodLog(db: Db) {
+  await db.execAsync(`
+    CREATE TABLE foods (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      per TEXT NOT NULL CHECK (per IN ('100g', 'portion')),
+      kcal REAL NOT NULL,
+      protein_g REAL NOT NULL,
+      portion_g REAL
+    );
+    -- Calories are copied in, so fixing a food later doesn't rewrite old days.
+    CREATE TABLE food_entries (
+      id INTEGER PRIMARY KEY,
+      day TEXT NOT NULL,
+      food_id INTEGER REFERENCES foods(id) ON DELETE SET NULL,
+      name TEXT NOT NULL,
+      amount REAL NOT NULL,
+      unit TEXT NOT NULL CHECK (unit IN ('g', 'portion')),
+      kcal REAL NOT NULL,
+      protein_g REAL NOT NULL
+    );
+    CREATE INDEX food_entries_by_day ON food_entries(day);
+    CREATE INDEX food_entries_by_food ON food_entries(food_id);
+    CREATE TABLE full_days (day TEXT PRIMARY KEY);
+  `);
+  for (const [name, kcal, protein, piece] of STARTER_FOODS) {
+    await db.runAsync("INSERT INTO foods (name, per, kcal, protein_g, portion_g) VALUES (?, '100g', ?, ?, ?)", [
+      name,
+      kcal,
+      protein,
+      piece,
+    ]);
+  }
+}
+
+async function addBarcodes(db: Db) {
+  await db.execAsync(`
+    ALTER TABLE foods ADD COLUMN barcode TEXT;
+    CREATE UNIQUE INDEX foods_by_barcode ON foods(barcode);
+  `);
 }
 
 // Profile
@@ -260,12 +311,116 @@ export function listDiaryForDay(db: Db, day: Day) {
   return db.getAllAsync<DiaryEntry>(`SELECT * FROM (${DIARY}) WHERE day = ? ORDER BY source, id`, [day]);
 }
 
+export function listDiarySince(db: Db, day: Day) {
+  return db.getAllAsync<DiaryEntry>(`SELECT * FROM (${DIARY}) WHERE day >= ? ORDER BY day`, [day]);
+}
+
 /** Only finished entries count towards calories. */
 export function finishedTrainings(entries: DiaryEntry[]): Training[] {
   return entries.flatMap((e) =>
     e.minutes !== null && e.effort !== null
       ? [{ kind: e.kind, minutes: e.minutes, effort: e.effort, distance_km: e.distance_km }]
       : [],
+  );
+}
+
+// Food
+
+/** Eaten most recently first, then by name. */
+export function listFoods(db: Db) {
+  return db.getAllAsync<Food>(
+    `SELECT f.id, f.name, f.per, f.kcal, f.protein_g, f.portion_g, f.barcode FROM foods f
+     LEFT JOIN food_entries e ON e.food_id = f.id
+     GROUP BY f.id ORDER BY MAX(e.id) IS NULL, MAX(e.id) DESC, f.name`,
+    [],
+  );
+}
+
+/** Adds a food, or changes it when it has an id. Null when another food has the name. */
+export async function saveFood(db: Db, food: Omit<Food, 'id'> & { id?: number }): Promise<Food | null> {
+  const name = food.name.trim();
+  const other = await db.getFirstAsync<{ id: number }>('SELECT id FROM foods WHERE name = ?', [name]);
+  if (other && other.id !== food.id) return null;
+  const values = [name, food.per, food.kcal, food.protein_g, food.portion_g, food.barcode];
+  if (food.id !== undefined) {
+    await db.runAsync('UPDATE foods SET name = ?, per = ?, kcal = ?, protein_g = ?, portion_g = ?, barcode = ? WHERE id = ?', [
+      ...values,
+      food.id,
+    ]);
+    return { ...food, name, id: food.id };
+  }
+  const result = await db.runAsync(
+    'INSERT INTO foods (name, per, kcal, protein_g, portion_g, barcode) VALUES (?, ?, ?, ?, ?, ?)',
+    values,
+  );
+  return { ...food, name, id: result.lastInsertRowId };
+}
+
+/** Days it was eaten on keep their entries. */
+export async function deleteFood(db: Db, id: number) {
+  await db.runAsync('DELETE FROM foods WHERE id = ?', [id]);
+}
+
+export type FoodEntry = {
+  id: number;
+  day: Day;
+  food_id: number | null;
+  name: string;
+  amount: number;
+  unit: Unit;
+  kcal: number;
+  protein_g: number;
+};
+
+export function listFoodEntries(db: Db, day: Day) {
+  return db.getAllAsync<FoodEntry>('SELECT * FROM food_entries WHERE day = ? ORDER BY id', [day]);
+}
+
+/** How much was eaten last time, to fill in the form. */
+export function getLastAmount(db: Db, foodId: number) {
+  return db.getFirstAsync<{ amount: number; unit: Unit }>(
+    'SELECT amount, unit FROM food_entries WHERE food_id = ? ORDER BY id DESC LIMIT 1',
+    [foodId],
+  );
+}
+
+export async function addFoodEntry(db: Db, e: Omit<FoodEntry, 'id'>) {
+  await db.runAsync(
+    'INSERT INTO food_entries (day, food_id, name, amount, unit, kcal, protein_g) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [e.day, e.food_id, e.name, e.amount, e.unit, e.kcal, e.protein_g],
+  );
+}
+
+export async function deleteFoodEntry(db: Db, id: number) {
+  await db.runAsync('DELETE FROM food_entries WHERE id = ?', [id]);
+}
+
+export async function copyFoodEntries(db: Db, from: Day, to: Day) {
+  await db.runAsync(
+    `INSERT INTO food_entries (day, food_id, name, amount, unit, kcal, protein_g)
+     SELECT ?, food_id, name, amount, unit, kcal, protein_g FROM food_entries WHERE day = ? ORDER BY id`,
+    [to, from],
+  );
+}
+
+/** A full day has everything that was eaten. Only full days can correct the calorie target. */
+export async function setFullDay(db: Db, day: Day, full: boolean) {
+  await db.runAsync(
+    full ? 'INSERT OR IGNORE INTO full_days (day) VALUES (?)' : 'DELETE FROM full_days WHERE day = ?',
+    [day],
+  );
+}
+
+export async function isFullDay(db: Db, day: Day) {
+  return (await db.getFirstAsync('SELECT day FROM full_days WHERE day = ?', [day])) !== null;
+}
+
+/** Calories on each full day. A full day whose food was deleted is left out. */
+export function listFullDays(db: Db, since: Day) {
+  return db.getAllAsync<EatenDay>(
+    `SELECT f.day, SUM(e.kcal) AS kcal FROM full_days f JOIN food_entries e ON e.day = f.day
+     WHERE f.day >= ? GROUP BY f.day ORDER BY f.day`,
+    [since],
   );
 }
 
@@ -310,9 +465,14 @@ const TABLES = {
   sets: ['id', 'workout_id', 'exercise_id', 'weight_kg', 'reps', 'logged_at'],
   activities: ['id', 'day', 'kind', 'minutes', 'effort', 'distance_km'],
   measurements: ['day', ...MEASURES],
+  foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g', 'barcode'],
+  food_entries: ['id', 'day', 'food_id', 'name', 'amount', 'unit', 'kcal', 'protein_g'],
+  full_days: ['day'],
 } as const;
 type TableName = keyof typeof TABLES;
 const TABLE_NAMES = Object.keys(TABLES) as TableName[];
+/** Added in version 2. Older backups don't have them. */
+const FOOD_TABLES: TableName[] = ['foods', 'food_entries', 'full_days'];
 
 type Row = Record<string, Value>;
 type Backup = { app: 'mouscless'; version: number; tables: Record<TableName, Row[]> };
@@ -333,11 +493,26 @@ export function readBackup(text: string): Backup {
   } catch {
     throw new Error('This file is not a Mouscless backup.');
   }
-  if (data?.app !== 'mouscless' || !TABLE_NAMES.every((name) => Array.isArray(data.tables?.[name]))) {
+  if (data?.app !== 'mouscless' || typeof data.version !== 'number' || !data.tables) {
     throw new Error('This file is not a Mouscless backup.');
   }
-  if (data.version !== SCHEMA_VERSION) {
-    throw new Error('This backup was made by a different version of the app.');
+  if (data.version > SCHEMA_VERSION) {
+    throw new Error('This backup was made by a newer version of the app. Update the app first.');
+  }
+  if (data.version < 2) {
+    for (const name of FOOD_TABLES) data.tables[name] = [];
+    data.tables.foods = STARTER_FOODS.map(([name, kcal, protein_g, portion_g], i) => ({
+      id: i + 1,
+      name,
+      per: '100g',
+      kcal,
+      protein_g,
+      portion_g,
+      barcode: null,
+    }));
+  }
+  if (!TABLE_NAMES.every((name) => Array.isArray(data.tables?.[name]))) {
+    throw new Error('This file is not a Mouscless backup.');
   }
   return data as Backup;
 }

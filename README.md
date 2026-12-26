@@ -1,17 +1,18 @@
 # Mouscless
 
-A training diary for your phone. Version one covers:
+A training and food diary for your phone. It covers:
 
 - Gym and home workouts, with a rest clock and automatic PRs
 - Swimming, running, soccer and other activities
 - Weight and body measurements, with a trend line
-- A daily calorie target that follows your training
+- A food log with calories and protein, everyday foods built in, a barcode scanner, and your own foods and meals
+- A daily calorie target that follows your training and learns from your weight trend
 
-Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
+Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
 
 ## Get it on your phone
 
-Every push builds an install file. Open the repository's **Actions** tab, pick the latest **Android app** run, and download `mouscless-apk`.
+Every push builds an install file. Open the repository's **Actions** tab, pick the latest **Android app** run, and download `mouscless.apk`. Installing it over an older version keeps your diary.
 
 ## Work on it
 
@@ -30,11 +31,13 @@ npm test
 | --- | --- |
 | `src/app` | Screens. Each file is one screen. |
 | `src/components` | Shared buttons, fields, colours and the chart |
-| `src/lib` | Storage, PR rules, calorie sums. No screen code. |
+| `src/lib` | Storage, PR rules, calorie sums, starter foods. No screen code. |
 | `tests` | Tests for `src/lib` |
 
 ## How the numbers work
 
-The calorie target is resting burn (Mifflin-St Jeor), plus everyday movement, plus logged training, plus or minus the goal. Training intensity comes from the [2024 Adult Compendium of Physical Activities](https://pacompendium.com). One resting share is taken off each session so the same hour isn't counted twice. These are estimates for adults, not medical advice. Sources and our own assumptions are marked in `src/lib/calories.ts`.
+The calorie target is resting burn (Mifflin-St Jeor), plus everyday movement, plus logged training, plus or minus the goal. Training intensity comes from the [2024 Adult Compendium of Physical Activities](https://pacompendium.com). One resting share is taken off each session so the same hour isn't counted twice. Once there are enough complete food days and weigh-ins, the target is corrected by what you really burned: calories eaten, minus the energy stored as weight. The more weigh-ins there are, the more the correction is trusted, up to 500 calories either way. The rules are in `src/lib/correction.ts`. These are estimates for adults, not medical advice. Sources and our own assumptions are marked in `src/lib/calories.ts`.
+
+The starter foods use USDA FoodData Central values (SR Legacy, public domain).
 
 A PR is a heavier weight, a higher estimated one-rep max (Epley, up to 12 reps), or more bodyweight reps. The first set of an exercise is the starting point, not a PR.

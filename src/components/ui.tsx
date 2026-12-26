@@ -15,6 +15,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { addDays, formatDay, today, type Day } from '@/lib/dates';
+
 import { useColors } from './theme';
 
 /** 48 is Android's smallest comfortable size for a finger. */
@@ -64,8 +66,9 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
-export function Button({ label, onPress, kind = 'plain', disabled, style }: {
+export function Button({ label, accessibilityLabel, onPress, kind = 'plain', disabled, style }: {
   label: string;
+  accessibilityLabel?: string;
   onPress: () => void;
   kind?: 'main' | 'plain' | 'danger';
   disabled?: boolean;
@@ -76,6 +79,7 @@ export function Button({ label, onPress, kind = 'plain', disabled, style }: {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -169,6 +173,33 @@ export function Stepper({ label, unit, value, onChange, step }: {
   );
 }
 
+export function DayPicker({ day, onChange }: { day: Day; onChange: (day: Day) => void }) {
+  return (
+    <Row>
+      <Button label="‹" accessibilityLabel="Day before" onPress={() => onChange(addDays(day, -1))} />
+      <T bold style={[styles.fill, styles.center]}>{formatDay(day)}</T>
+      <Button label="›" accessibilityLabel="Day after" disabled={day >= today()} onPress={() => onChange(addDays(day, 1))} />
+    </Row>
+  );
+}
+
+/** How far along something is. Past the goal the bar stays full. */
+export function Meter({ label, value, goal, text }: { label: string; value: number; goal: number; text: string }) {
+  const colors = useColors();
+  const share = Math.min(1, Math.max(0, value / goal));
+  return (
+    <View style={styles.group} accessible accessibilityLabel={`${label}: ${text}`}>
+      <Row style={styles.between}>
+        <T size="small" tone="quiet">{label}</T>
+        <T size="small" bold>{text}</T>
+      </Row>
+      <View style={[styles.track, { backgroundColor: colors.field }]}>
+        <View style={{ width: `${share * 100}%`, backgroundColor: colors.accent }} />
+      </View>
+    </View>
+  );
+}
+
 const type = StyleSheet.create({
   hero: { fontSize: 60, lineHeight: 66, fontWeight: '800', letterSpacing: -2, fontVariant: ['tabular-nums'] },
   title: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.5 },
@@ -184,6 +215,8 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: 16, paddingTop: 12, gap: 12, borderTopWidth: StyleSheet.hairlineWidth },
   card: { borderRadius: 16, padding: 16, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  between: { justifyContent: 'space-between' },
+  track: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden' },
   wrap: { flexWrap: 'wrap', gap: 8 },
   group: { gap: 6 },
   button: { minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

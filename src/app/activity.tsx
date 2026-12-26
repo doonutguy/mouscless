@@ -3,10 +3,10 @@ import { useCallback, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { EFFORTS, KIND_LABEL } from '@/components/labels';
-import { Button, Card, Choice, Field, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Choice, DayPicker, Field, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import type { Effort } from '@/lib/calories';
-import { addDays, formatDay, today } from '@/lib/dates';
+import { formatDay, today } from '@/lib/dates';
 import { addActivity, deleteActivity, listActivities, type ActivityKind, type Db } from '@/lib/db';
 import { formatPace, parseInRange, trim } from '@/lib/numbers';
 
@@ -55,11 +55,7 @@ function Add({ kind }: { kind: ActivityKind }) {
     <Screen footer={<Button label="Save" kind="main" disabled={saving} onPress={save} />}>
       <Stack.Screen options={{ title: KIND_LABEL[kind] }} />
       <Card>
-        <Row>
-          <Button label="‹" onPress={() => setDay(addDays(day, -1))} />
-          <T bold style={styles.day}>{formatDay(day)}</T>
-          <Button label="›" disabled={day >= today()} onPress={() => setDay(addDays(day, 1))} />
-        </Row>
+        <DayPicker day={day} onChange={setDay} />
         <Row>
           <Field label="Time" unit="minutes" value={minutes} onChange={setMinutes} style={styles.fill} />
           {hasDistance ? (
@@ -116,4 +112,4 @@ function Saved({ id }: { id: number }) {
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 }, day: { flex: 1, textAlign: 'center' } });
+const styles = StyleSheet.create({ fill: { flex: 1 } });

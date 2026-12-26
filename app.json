@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mouscless",
     "slug": "mouscless",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mouscless",
@@ -10,6 +10,7 @@
     "ios": { "bundleIdentifier": "com.doonutguy.mouscless" },
     "android": {
       "package": "com.doonutguy.mouscless",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#14181A",
         "foregroundImage": "./assets/images/icon-foreground.png",
@@ -21,6 +22,10 @@
       "expo-router",
       "expo-sqlite",
       "expo-sharing",
+      [
+        "expo-camera",
+        { "cameraPermission": "Scan the barcode on a food packet.", "microphonePermission": false, "recordAudioAndroid": false }
+      ],
       [
         "expo-splash-screen",
         { "backgroundColor": "#14181A", "image": "./assets/images/icon-foreground.png", "imageWidth": 160 }

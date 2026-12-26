@@ -23,6 +23,7 @@ export default function TabsLayout() {
       }}>
       <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: icon({ ios: 'sun.max', android: 'today', web: 'today' }) }} />
       <Tabs.Screen name="train" options={{ title: 'Train', tabBarIcon: icon({ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }) }} />
+      <Tabs.Screen name="food" options={{ title: 'Food', tabBarIcon: icon({ ios: 'fork.knife', android: 'restaurant', web: 'restaurant' }) }} />
       <Tabs.Screen name="records" options={{ title: 'PRs', tabBarIcon: icon({ ios: 'trophy', android: 'trophy', web: 'trophy' }) }} />
       <Tabs.Screen name="body" options={{ title: 'Body', tabBarIcon: icon({ ios: 'ruler', android: 'straighten', web: 'straighten' }) }} />
     </Tabs>

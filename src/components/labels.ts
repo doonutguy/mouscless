@@ -1,5 +1,6 @@
 import type { Effort, TrainingKind } from '@/lib/calories';
 import type { DiaryEntry, Measure } from '@/lib/db';
+import type { Per, Unit } from '@/lib/food';
 import { trim } from '@/lib/numbers';
 import type { RecordKind } from '@/lib/records';
 
@@ -17,6 +18,27 @@ export const EFFORTS: { value: Effort; label: string }[] = [
   { value: 'moderate', label: 'Medium' },
   { value: 'hard', label: 'Hard' },
 ];
+
+export const PERS: { value: Per; label: string }[] = [
+  { value: '100g', label: '100 g' },
+  { value: 'portion', label: 'One portion' },
+];
+
+export const UNITS: { value: Unit; label: string }[] = [
+  { value: 'portion', label: 'Portions' },
+  { value: 'g', label: 'Grams' },
+];
+
+/** A whole number with thousands marked: 2,450. */
+export const kcal = (n: number) => Math.round(n).toLocaleString('en-US');
+
+/** Rounded to 10, because the estimate is not finer than that. */
+export const roundTarget = (n: number) => Math.round(n / 10) * 10;
+
+export function describeAmount(amount: number, unit: Unit): string {
+  if (unit === 'g') return `${trim(amount, 0)} g`;
+  return `${trim(amount, 2)} ${amount === 1 ? 'portion' : 'portions'}`;
+}
 
 export const RECORD_LABEL: Record<RecordKind, string> = {
   weight: 'heaviest weight',
