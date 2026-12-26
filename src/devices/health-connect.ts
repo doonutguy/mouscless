@@ -18,10 +18,12 @@ import {
   type ReadRecordsOptions,
 } from 'react-native-health-connect';
 
-import { addDays, today, type Day } from '@/lib/dates';
+import { addDays, timeOn, today, type Day } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { importWeight, isSessionKnown, saveDeviceDay, saveFoundSession, type DeviceDay } from '@/lib/device-db';
 import { kindOfExercise } from '@/lib/health-map';
+import { getSchedule } from '@/lib/shift-db';
+import { dayTurn, sleepWindow } from '@/lib/shifts';
 
 export type HealthStatus = 'missing' | 'outdated' | 'off' | 'on';
 
@@ -32,6 +34,8 @@ type ReadType = (typeof TYPES)[number];
 const DAYS_BACK = 29;
 /** Shorter ones are mostly a watch guessing that a walk to the shop was training. */
 const MIN_SESSION_MINUTES = 5;
+/** A diary day beginning less than this from midnight can use the totals counted from midnight. Ours. */
+const FAR_MINUTES = 6 * 60;
 
 async function allowedTypes(): Promise<Set<ReadType>> {
   const granted = await getGrantedPermissions();
@@ -71,14 +75,16 @@ function at(day: Day, hour: number): Date {
   return new Date(y, m - 1, d, hour);
 }
 
-export async function syncHealth(db: Db): Promise<void> {
-  if ((await getHealthStatus()) !== 'on') return;
+/** True when a new weigh-in came in. */
+export async function syncHealth(db: Db): Promise<boolean> {
+  if ((await getHealthStatus()) !== 'on') return false;
   const allowed = await allowedTypes();
   const now = new Date();
   const first = addDays(today(), -DAYS_BACK);
   await syncDays(db, allowed, first, now);
-  if (allowed.has('Weight')) await syncWeights(db, between(at(first, 0), now));
+  const newWeight = allowed.has('Weight') && (await syncWeights(db, between(at(first, 0), now)));
   if (allowed.has('ExerciseSession')) await syncSessions(db, allowed, between(at(first, 0), now));
+  return newWeight;
 }
 
 async function syncDays(db: Db, allowed: Set<ReadType>, first: Day, now: Date) {
@@ -110,15 +116,52 @@ async function syncDays(db: Db, allowed: Set<ReadType>, first: Day, now: Date) {
       if (seconds > 0) put(addDays(g.startTime.slice(0, 10), 1), { sleep_minutes: Math.round(seconds / 60) }, g.result.dataOrigins);
     }
   }
+  // Health Connect counts from midnight. When the diary day begins hours away from
+  // it, the totals are read again for that person's own day.
+  const schedule = await getSchedule(db);
+  const far = (d: Day) => schedule !== null && Math.abs(dayTurn(schedule, d)) >= FAR_MINUTES;
+  for (let day = first; schedule && day <= today(); day = addDays(day, 1)) {
+    if (!far(day) && !far(addDays(day, 1))) continue;
+    const begin = timeOn(day, dayTurn(schedule, day));
+    if (begin >= now) continue;
+    if (allowed.has('Steps')) {
+      const end = timeOn(addDays(day, 1), dayTurn(schedule, addDays(day, 1)));
+      const r = await aggregateRecord({ recordType: 'Steps', timeRangeFilter: between(begin, end < now ? end : now) });
+      if (r.dataOrigins.length > 0) put(day, { steps: r.COUNT_TOTAL }, r.dataOrigins);
+    }
+    if (allowed.has('SleepSession')) {
+      const { from, to } = sleepWindow(schedule, day);
+      const r = await aggregateRecord({ recordType: 'SleepSession', timeRangeFilter: between(from, to < now ? to : now) });
+      if (r.SLEEP_DURATION_TOTAL > 0) put(day, { sleep_minutes: Math.round(r.SLEEP_DURATION_TOTAL / 60) }, r.dataOrigins);
+    }
+  }
   for (const d of days.values()) if (d.day <= today()) await saveDeviceDay(db, d);
 }
 
-async function syncWeights(db: Db, range: TimeRangeFilter) {
+/** `blocked` when Android was told not to share weight. Null when no scale has shared any. */
+export type ScaleWeight = { kg: number; at: number; source: string } | 'blocked' | null;
+
+/** The newest weigh-in another app shared, for showing that the scale gets through. */
+export async function latestWeight(): Promise<ScaleWeight> {
+  if (!(await allowedTypes()).has('Weight')) return 'blocked';
+  const { records } = await readRecords('Weight', {
+    timeRangeFilter: between(at(addDays(today(), -DAYS_BACK), 0), new Date()),
+    ascendingOrder: false,
+    pageSize: 1,
+  });
+  const r = records[0];
+  return r ? { kg: r.weight.inKilograms, at: Date.parse(r.time), source: r.metadata?.dataOrigin ?? '' } : null;
+}
+
+async function syncWeights(db: Db, range: TimeRangeFilter): Promise<boolean> {
+  let added = false;
   const { records } = await readRecords('Weight', { timeRangeFilter: range });
   for (const r of records) {
     const kg = r.weight.inKilograms;
-    if (r.metadata?.id && kg >= 25 && kg <= 350) await importWeight(db, { uid: r.metadata.id, at: Date.parse(r.time), kg });
+    if (!r.metadata?.id || kg < 25 || kg > 350) continue;
+    if (await importWeight(db, { uid: r.metadata.id, at: Date.parse(r.time), kg })) added = true;
   }
+  return added;
 }
 
 async function syncSessions(db: Db, allowed: Set<ReadType>, range: TimeRangeFilter) {

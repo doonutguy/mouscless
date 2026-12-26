@@ -27,6 +27,7 @@ export default function Library() {
         </Card>
       )}
       {found.length > shown ? <Button label={`Show more (${found.length - shown})`} onPress={() => setShown(shown + PAGE)} /> : null}
+      <Button label="The proof behind the advice" onPress={() => router.push('/proof')} />
       <T size="small" tone="quiet">All of this is stored on your phone, so it works without internet.</T>
     </Screen>
   );

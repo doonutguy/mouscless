@@ -4,12 +4,13 @@ import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { AvoidCard } from '@/components/avoid-card';
 import { Button, Card, Choice, Field, Row, Screen, T } from '@/components/ui';
 import { UpdateCard } from '@/components/update';
 import { useLoad } from '@/components/use-load';
-import type { Goal, Movement, Profile, Sex } from '@/lib/calories';
+import { tooLightToLose, type Goal, type Movement, type Profile, type Sex } from '@/lib/calories';
 import { today } from '@/lib/dates';
-import { exportBackup, getProfile, readBackup, restoreBackup, saveProfile, type Db } from '@/lib/db';
+import { exportBackup, getAvoided, getProfile, listWeighIns, readBackup, restoreBackup, saveProfile, type Db } from '@/lib/db';
 import { parseInRange, trim } from '@/lib/numbers';
 
 const SEXES: { value: Sex; label: string }[] = [
@@ -28,7 +29,7 @@ const GOALS: { value: Goal; label: string }[] = [
 ];
 
 // Wrapped so that "loaded, but no profile yet" differs from "still loading".
-const load = async (db: Db) => ({ profile: await getProfile(db) });
+const load = async (db: Db) => ({ profile: await getProfile(db), avoid: await getAvoided(db), weight: (await listWeighIns(db)).at(-1)?.weight_kg ?? null });
 
 export default function Settings() {
   const { db, data, reload } = useLoad(load);
@@ -37,8 +38,11 @@ export default function Settings() {
   if (!data) return <Screen>{null}</Screen>;
   return (
     <Screen>
-      <ProfileForm key={restored} db={db} profile={data.profile} />
+      <Button label="Work and sleep hours" icon="bed" onPress={() => router.push('/work-hours')} />
+      <ProfileForm key={restored} db={db} profile={data.profile} weight={data.weight} />
+      <AvoidCard db={db} avoid={data.avoid} onChange={reload} />
       <Button label="Devices" icon="watch" onPress={() => router.push('/devices')} />
+      <Button label="The proof behind the advice" onPress={() => router.push('/proof')} />
       <BackupCard
         db={db}
         onRestored={async () => {
@@ -46,12 +50,13 @@ export default function Settings() {
           setRestored(restored + 1);
         }}
       />
+      <Button label="How the app works" onPress={() => router.push('/guide')} />
       <UpdateCard />
     </Screen>
   );
 }
 
-function ProfileForm({ db, profile }: { db: Db; profile: Profile | null }) {
+function ProfileForm({ db, profile, weight }: { db: Db; profile: Profile | null; weight: number | null }) {
   const router = useRouter();
   const [birthYear, setBirthYear] = useState(profile ? String(profile.birth_year) : '');
   const [height, setHeight] = useState(profile ? trim(profile.height_cm) : '');
@@ -67,6 +72,9 @@ function ProfileForm({ db, profile }: { db: Db; profile: Profile | null }) {
     if (birth === null || !Number.isInteger(birth)) return setProblem('Type the year you were born, such as 1998.');
     if (cm === null) return setProblem('Height should be from 100 to 250 cm.');
     if (sex === null) return setProblem('Pick male or female. The calorie formula has one version for each.');
+    if (goal === 'lose' && weight !== null && tooLightToLose(cm, weight)) {
+      return setProblem('For your height you are already light, so losing more is not healthy. Pick another goal.');
+    }
     await saveProfile(db, { birth_year: birth, height_cm: cm, sex, movement, goal });
     router.back();
   };

@@ -26,7 +26,7 @@ export const WOMEN_PAPERS: Paper[] = [
     words: [['Ferritin', 'The iron store in the body. The pantry, not the plate.'], ['Haemoglobin', 'The part of the blood that carries oxygen. It needs iron.'], ['Anaemia', 'Too little haemoglobin. The last stage, when the pantry has been empty for a while.'], ['Haem and non-haem iron', 'Iron from meat and fish, and iron from plants. The body takes up the first more easily.'], ['Bioavailability', 'How much of what you eat really arrives in the body.']],
   },
   {
-    id: 'PMC7146210', shelf: 'women', name: 'When the body gets too little fuel', level: 2, who: 'both', trust: 'medium',
+    id: 'PMC7146210', shelf: 'women', name: 'When the body gets too little fuel', level: 2, who: 'both', trust: 'moderate',
     tip: 'Notice how often the authors say that measuring this is difficult. That is honest, and it is the weak spot of the whole field.',
     purpose: 'Some people train a lot and eat too little for it, often without noticing. The authors collected what that does to health and sport.',
     method: 'They read the studies from 2017 to 2019 about eating enough for training, and updated their older review. Most of these studies looked at athletes at one single moment.',

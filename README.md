@@ -3,19 +3,26 @@
 A training and food diary for your phone. It covers:
 
 - Gym and home workouts, with a rest clock and automatic PRs
+- A short how-to note the first time each screen opens, and all of them to read again under **About you > How the app works**
 - Swimming, running, soccer and other activities
 - Weight and body measurements, with a trend line, and left and right side by side for arms, thighs and calves
 - A food log with calories and protein, everyday foods built in, a barcode scanner, and your own foods and meals
 - A score from 0 to 100 for twelve qualities, from strength to top speed, that comes only from tests, logged training and check-ins
 - A 12-week training plan that mixes weights, running, swimming, calisthenics and climbing, with a short daily routine for neck, back and joints and a day to loosen up
+- A "go easy on" switch for knees, lower back and neck, that picks kinder exercises, and a 2-minute desk break
+- A question about weakness and numbness when your back or neck hurts. Hard training waits until a doctor has looked at it
 - A performance map: six sides drawn from the twelve scores, one swipe from the calories
 - A pain check that leaves out exercises for a sore area and says when to see a professional
 - Recipes from what is in your kitchen, that fit the calories you have left
+- Foods you avoid (nuts, pork, alcohol) stay out of recipes and get a warning in the food log. It is a preference, not allergy protection
 - A library of 160 exercises for gym, calisthenics, running, jumping, swimming, climbing and mobility, each with a moving drawing, the common mistakes and how much to do
 - A swap button for an exercise that is too hard, hurts, or needs something you don't have
 - A study section with real research papers to read without internet, flip cards that explain each one, and suggestions from your check-ins and plan. One part is about the female body.
 - A coach on the phone that answers typed questions from that library and from your diary, with fixed rules, and says when it doesn't know
 - A daily report with your own question, to copy and paste into a coach project in the Claude app
+- A sleep plan around your work hours, also for night shifts and changes of shift: when to sleep, train and have the last coffee, with optional reminders, from gentle to drill sergeant
+- Daily blocks, such as a side job or a call: they get a spot around sleep, work and training, and a protected one is never moved for training
+- A day that follows your sleep instead of midnight, so one night shift with its meals and training stays on one day
 - A daily calorie target that follows your training and learns from your weight trend
 
 Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). The daily report is only copied to the clipboard when you tap the button, and it goes nowhere until you paste it. Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
@@ -50,17 +57,20 @@ npm test
 | `src/lib/library` | The exercise library: guides, drawings, doses, swaps, articles and their sources |
 | `src/lib/study` | The study section: our explanations, suggestions, and how a paper is cut into parts |
 | `assets/papers` | The papers themselves, made by `tools/add-paper.py` |
+| `src/lib/notes` | The how-to notes. A new screen needs one, and a test says so. A note for a feature on another branch names it in `plugins/built-features.js` and stays hidden until that code is in the build. |
 | `tests` | Tests for `src/lib` |
 
 ## How the numbers work
 
-The calorie target is resting burn (Mifflin-St Jeor), plus everyday movement, plus logged training, plus or minus the goal. Training intensity comes from the [2024 Adult Compendium of Physical Activities](https://pacompendium.com). One resting share is taken off each session so the same hour isn't counted twice. Once there are enough complete food days and weigh-ins, the target is corrected by what you really burned: calories eaten, minus the energy stored as weight. The more weigh-ins there are, the more the correction is trusted, up to 500 calories either way. The rules are in `src/lib/correction.ts`. These are estimates for adults, not medical advice. Sources and our own assumptions are marked in `src/lib/calories.ts`.
+The calorie target is resting burn (Mifflin-St Jeor), plus everyday movement, plus logged training, plus or minus the goal. Losing fat takes off 17.5% of the day's burn, 500 calories at most, and nothing below a body mass index of 18.5. Training intensity comes from the [2024 Adult Compendium of Physical Activities](https://pacompendium.com). One resting share is taken off each session so the same hour isn't counted twice. Once there are enough complete food days and weigh-ins, the target is corrected by what you really burned: calories eaten, minus the energy stored as weight. The more weigh-ins there are, the more the correction is trusted, up to 500 calories either way. The rules are in `src/lib/correction.ts`. These are estimates for adults, not medical advice. Sources and our own assumptions are marked in `src/lib/calories.ts`.
 
 The starter foods use USDA FoodData Central values (SR Legacy, public domain).
 
 The marks for each quality score are in `src/lib/qualities.ts`, with a source or a note that they are our own. A result counts for 90 days. For neck, back and joints, pain sets the highest score you can get. The plan is in `src/lib/plan.ts` and the exercises in `src/lib/drills.ts`. The pain limits in `src/lib/pain.ts` are ours, and stricter than the ones used in rehab studies, because nobody is watching. They are not a diagnosis.
 
 The papers in the study section belong to their authors. Only papers under CC BY or CC0 are stored, taken from PubMed Central's open data set, and each one shows its authors, its licence and what was changed. The others are a link with our own explanation. To add one, run `python3 tools/add-paper.py PMC1234567`: it checks the licence, stops if it isn't free enough, and writes the text and the figures. Then read the paper and add its explanation to `src/lib/study`. The tests say what is missing. No doctor has checked the explanations.
+
+The sleep plan is in `src/lib/shifts.ts`. A diary day begins in the middle of the planned sleep before it, and has the date that most of the waking hours fall on. Without work hours it begins at midnight. The studies behind the plan are listed in the app. The exact minutes are ours.
 
 The exercise library is our own text and our own drawings. A drawing is a list of poses in `src/lib/library/moves.ts`, and `figure.ts` works out the elbows and knees. Doses and articles name the study or guideline they rest on (`sources.ts`), or say that they are common coaching practice. No coach or physio has checked them. The coach matches words (`src/lib/ask.ts`). It is not an AI model, and nothing leaves the phone.
 

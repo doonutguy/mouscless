@@ -3,11 +3,12 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { FlipCard } from '@/components/flip-card';
-import { TRUST_LABEL, WHO_LABEL, Words } from '@/components/study';
+import { WHO_LABEL, Words } from '@/components/study';
 import { savePlace } from '@/components/study-progress';
 import { colors } from '@/components/theme';
 import { Bar, Button, Row, Screen, T } from '@/components/ui';
 import { today } from '@/lib/dates';
+import { GRADES } from '@/lib/papers/sources';
 import { findPaper } from '@/lib/study/papers';
 import type { AnyPaper } from '@/lib/study/types';
 
@@ -28,7 +29,7 @@ function cardsOf(paper: AnyPaper): { question: string; answer: ReactNode }[] {
       answer: (
         <>
           <T style={styles.answer}>{paper.found}</T>
-          <T tone="quiet">{`How sure is it? ${TRUST_LABEL[paper.trust].label}. ${TRUST_LABEL[paper.trust].what}`}</T>
+          <T tone="quiet">{`How sure is it? ${GRADES[paper.trust].name}. ${GRADES[paper.trust].text}`}</T>
         </>
       ),
     },

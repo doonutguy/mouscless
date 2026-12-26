@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
 
-import type { AnyPaper, Block, Shelf, Trust, Who } from '@/lib/study/types';
+import type { AnyPaper, Block, Shelf, Who } from '@/lib/study/types';
 import { isLinked, type Why } from '@/lib/study/papers';
 import { pieces, plain, type ChapterKind, type Mark } from '@/lib/study/text';
 import { FIGURES } from '@/lib/study/texts';
@@ -36,17 +36,11 @@ export const WHO_LABEL: Record<Who, string> = {
   nobody: 'Nobody was tested',
 };
 
-export const TRUST_LABEL: Record<Trust, { label: string; what: string }> = {
-  strong: { label: 'Strong proof', what: 'Many good studies point the same way.' },
-  medium: { label: 'Fair proof', what: 'A good clue, but not the last word.' },
-  weak: { label: 'Thin proof', what: 'A first hint. The next study could say something else.' },
-  opinion: { label: 'Expert opinion', what: 'People who know the subject share their view. It was not tested.' },
-};
-
 export function describeWhy(why: Why): string {
   if ('first' in why) return 'Teaches you how to read all the others';
   if ('next' in why) return 'The easiest one you haven’t read yet';
-  if ('area' in why) return `${AREA_LABEL[why.area]}: it hurt at your last check-in`;
+  if ('area' in why) return `${AREA_LABEL[why.area]}: ${why.from === 'plan' ? 'your plan goes easy on it' : 'it hurt at your last check-in'}`;
+  if ('nights' in why) return 'Your work hours have night shifts';
   if ('tired' in why) return 'You were short of sleep or energy at your last check-in';
   return `Your plan is in its block for ${FOCUS_LABEL[why.focus].label.toLowerCase()}`;
 }

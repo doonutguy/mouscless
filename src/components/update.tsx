@@ -142,6 +142,8 @@ export function UpdateCard() {
         <T size="heading" style={styles.fill}>App version</T>
         <T tone="quiet">{`${Application.nativeApplicationVersion} (${BUILD})`}</T>
       </Row>
+      {/* Above the button, because this card is last on its screen and the answer would be out of sight below it. */}
+      {message ? <T size="small" accessibilityLiveRegion="polite">{message}</T> : null}
       {update ? (
         <>
           <T bold tone="accent">{`Version ${update.version} (${update.build}) is ready`}</T>
@@ -159,7 +161,6 @@ export function UpdateCard() {
       ) : (
         <Button label={checking ? 'Checking…' : 'Check for updates'} icon="update" disabled={checking} onPress={check} />
       )}
-      {message ? <T size="small" accessibilityLiveRegion="polite">{message}</T> : null}
     </Card>
   );
 }

@@ -7,13 +7,17 @@ import { DiaryRow } from '@/components/diary-row';
 import { DayBars, Gauge, Sparkline } from '@/components/gauges';
 import { Icon, IconTile, type IconName } from '@/components/icon';
 import { describeSet, kcal, roundTarget } from '@/components/labels';
+import { HoldCard } from '@/components/hold-card';
 import { PerformanceMap } from '@/components/performance-map';
+import { Sources } from '@/components/proof';
 import { colors, FONT } from '@/components/theme';
+import { SleepCard } from '@/components/sleep';
 import { SwipePages } from '@/components/swipe-pages';
 import { Bar, Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
 import { UpdateWhenReady } from '@/components/update';
 import { useLoad } from '@/components/use-load';
 import { minutesByDay } from '@/components/week';
+import { useAfterNewWeight } from '@/devices/sync';
 import type { Target } from '@/lib/calories';
 import { addDays, formatDay, formatLongDay, today, weekOf } from '@/lib/dates';
 import { loadDayTarget } from '@/lib/day-target';
@@ -61,6 +65,7 @@ async function load(db: Db) {
 export default function Today() {
   const router = useRouter();
   const { data, reload } = useLoad(load);
+  useAfterNewWeight(reload);
   if (!data) return <Screen top>{null}</Screen>;
   const { day, profile, weight, entries, open, target, eaten, protein, week, weights, record, planDay, predator, monthAgo } = data;
   const minutes = week.reduce((sum, d) => sum + d.minutes, 0);
@@ -112,7 +117,10 @@ export default function Today() {
         }
       />
 
+      {planDay.hold ? <HoldCard hold={planDay.hold} /> : null}
       <Predator day={day} planDay={planDay} score={predator} />
+
+      <SleepCard {...planDay.sleep} day={day} hold={planDay.hold !== null} />
 
       <T size="heading" style={styles.section}>Training today</T>
       {entries.map((e) => <DiaryRow key={`${e.source}${e.id}`} entry={e} />)}
@@ -152,8 +160,8 @@ export default function Today() {
           icon="protein"
           color={colors.text}
           value={kcal(protein)}
-          unit={weight && target ? `/ ${kcal(proteinTarget(weight))} g` : 'g'}
-          picture={weight && target ? <Bar share={protein / proteinTarget(weight)} color={colors.text} ticks={20} /> : null}
+          unit={weight && target ? `/ ${kcal(proteinTarget(weight, profile?.goal))} g` : 'g'}
+          picture={weight && target ? <Bar share={protein / proteinTarget(weight, profile?.goal)} color={colors.text} ticks={20} /> : null}
           onPress={() => router.navigate('/food')}
         />
       </Row>
@@ -209,7 +217,7 @@ function Performance({ now, before }: { now: PredatorScore | null; before: Preda
 /** The way into the scores, the check-in and today's session. */
 function Predator({ day, planDay, score }: Pick<Awaited<ReturnType<typeof load>>, 'day' | 'planDay'> & { score: Awaited<ReturnType<typeof load>>['predator'] }) {
   const router = useRouter();
-  const { plan, checkIn, ticks, diary } = planDay;
+  const { plan, checkIn, ticks, diary, hold } = planDay;
   const session = (plan && planWeek(plan, day).find((d) => d.day === day)?.session) ?? 'armor';
   const done = isDone(session, day, ticks, diary);
   const sore = sorePlaces(checkIn);
@@ -234,13 +242,16 @@ function Predator({ day, planDay, score }: Pick<Awaited<ReturnType<typeof load>>
           style={styles.fill}
         />
         <Button
-          label={!plan ? 'Set up plan' : session === 'armor' || session === 'flow' ? 'Loosen up' : done ? 'Trained' : 'Train now'}
+          label={!plan ? 'Set up plan' : session === 'armor' || session === 'flow' || (hold && !done) ? 'Loosen up' : done ? 'Trained' : 'Train now'}
           icon={plan ? (done ? 'check' : 'play') : 'plan'}
           kind={checkIn && !done ? 'main' : 'plain'}
           onPress={() => (plan ? router.push({ pathname: '/session/[key]', params: { key: session, day } }) : router.push('/plan'))}
           style={styles.fill}
         />
       </Row>
+      {plan?.easyOn.some((a) => a !== 'knee') ? (
+        <Button label="2-minute desk break" icon="flexibility" onPress={() => router.push({ pathname: '/session/[key]', params: { key: 'desk', day } })} />
+      ) : null}
       {sore.length > 0 ? <Button label="Pain and care" icon="care" onPress={() => router.push('/care')} /> : null}
     </Card>
   );
@@ -322,9 +333,13 @@ function TargetParts({ target }: { target: Target }) {
           <Part label={target.goal > 0 ? 'Extra to gain muscle' : 'Less to lose fat'} value={signed(target.goal)} />
         ) : null}
       </View>
+      {target.tooLight ? (
+        <T size="small">You are too light for your height to lose more, so nothing is taken off. Change your goal under About you.</T>
+      ) : null}
       {target.raisedToResting ? (
         <T size="small" tone="quiet">Kept at what your body burns at rest. The app does not go lower.</T>
       ) : null}
+      <Sources ids={['formula', 'burned', 'foodlog', ...(target.goal < 0 ? (['deficit'] as const) : target.goal > 0 ? (['surplus'] as const) : [])]} />
     </Card>
   );
 }

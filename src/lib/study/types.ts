@@ -1,5 +1,5 @@
-import type { SourceId } from '../library/sources.ts';
 import type { Area } from '../pain.ts';
+import type { Grade } from '../papers/sources.ts';
 import type { Quality } from '../qualities.ts';
 
 export const SHELVES = ['start', 'strength', 'engine', 'move', 'pain', 'sleep', 'food', 'women'] as const;
@@ -7,9 +7,6 @@ export type Shelf = (typeof SHELVES)[number];
 
 /** Who the study looked at. An average of men says little about a woman, and the other way round. */
 export type Who = 'men' | 'women' | 'both' | 'mostly men' | 'mostly women' | 'not said' | 'nobody';
-
-/** How much weight the main answer can carry. Our judgement, from what the paper says about itself. */
-export type Trust = 'strong' | 'medium' | 'weak' | 'opinion';
 
 /**
  * One paper with our own explanation. Every fact in it comes from the paper itself.
@@ -24,7 +21,8 @@ export type Paper = {
   /** 1 is a good first paper, 3 is heavy going. */
   level: 1 | 2 | 3;
   who: Who;
-  trust: Trust;
+  /** How sure the main answer is. Our judgement, from what the paper says about itself. */
+  trust: Grade;
   /** What to look out for while reading. */
   tip: string;
   /** Why they did it. */
@@ -40,8 +38,8 @@ export type Paper = {
   /** When the app suggests it. */
   areas?: Area[];
   qualities?: Quality[];
-  /** Its name in the list of sources behind the app's advice. */
-  source?: SourceId;
+  /** For people who work at night. */
+  nights?: true;
 };
 
 /** A paper that is free to read online, but whose licence doesn't let the app carry its text. */

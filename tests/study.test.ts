@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { SOURCES } from '../src/lib/library/sources.ts';
+import * as proof from '../src/lib/papers/sources.ts';
 import { AREAS } from '../src/lib/pain.ts';
 import { ALL, findPaper, isTired, LINKS, PAPERS, papersFor, placesOf, suggestPapers } from '../src/lib/study/papers.ts';
 import { chaptersOf, pieces, readingMinutes, wordsIn } from '../src/lib/study/text.ts';
@@ -47,9 +47,14 @@ test('explanations are complete and point to real things', () => {
     assert.ok(p.limits.length >= 2, `${p.id} needs its weak points`);
     assert.ok(p.words.length >= 4, `${p.id} needs its hard words`);
     for (const text of [p.purpose, p.method, p.found, p.use]) assert.ok(text.split(' ').length <= 85, `${p.id}: "${text.slice(0, 30)}" is too long for a card`);
-    if (p.source) assert.ok(p.source in SOURCES);
   }
   for (const s of SHELVES) assert.ok(ALL.some((p) => p.shelf === s), s);
+});
+
+test('a paper that is also in the proof list gets the same grade there', () => {
+  const shared = Object.values<proof.Paper>(proof.PAPERS).filter((p) => p.pmcid && findPaper(p.pmcid));
+  assert.ok(shared.length >= 5);
+  for (const p of shared) assert.equal(findPaper(p.pmcid!)!.trust, p.grade, p.title);
 });
 
 test('a stored paper opens with its summary and has no empty chapter', () => {
@@ -84,17 +89,19 @@ test('marks in a line become styles, and nothing is left behind', () => {
 
 test('suggestions follow what hurts and what the plan trains', () => {
   const none = () => false;
-  const all = suggestPapers({ areas: ['knee', 'back', 'neck'], tired: true, focus: 'engine', done: none });
-  assert.deepEqual(all.map((s) => s.why), [{ first: true }, { area: 'knee' }, { area: 'back' }, { tired: true }, { focus: 'engine' }]);
+  const all = suggestPapers({ places: placesOf({ day: '2026-01-05', energy: 5, sleep_hours: 5, pains: { knee: 5 } }, ['back', 'knee']), nights: true, tired: true, focus: 'engine', done: none });
+  assert.deepEqual(all.map((s) => s.why), [{ first: true }, { area: 'knee', from: 'checkin' }, { area: 'back', from: 'plan' }, { nights: true }, { tired: true }, { focus: 'engine' }]);
   assert.ok(all[1].paper.areas?.includes('knee'));
+  // Rules for night workers only go to people who work at night.
+  assert.ok(all[3].paper.nights && !all[4].paper.nights);
   assert.equal(new Set(all.map((s) => s.paper.id)).size, all.length);
   // What was read makes room for the next one.
-  const second = suggestPapers({ areas: ['knee'], tired: false, focus: null, done: (id) => id === all[0].paper.id || id === all[1].paper.id });
+  const second = suggestPapers({ places: [{ area: 'knee', from: 'plan' }], nights: false, tired: false, focus: null, done: (id) => id === all[0].paper.id || id === all[1].paper.id });
   assert.equal(second.length, 1);
   assert.ok(second[0].paper.areas?.includes('knee') && second[0].paper.id !== all[1].paper.id);
-  assert.deepEqual(suggestPapers({ areas: [...AREAS], tired: true, focus: 'power', done: () => true }), []);
-  assert.equal(suggestPapers({ areas: [], tired: false, focus: null, done: none }).length, 1);
-  const [next] = suggestPapers({ areas: [], tired: false, focus: null, done: (id) => id === all[0].paper.id });
+  assert.deepEqual(suggestPapers({ places: placesOf(null, AREAS), nights: true, tired: true, focus: 'power', done: () => true }), []);
+  assert.equal(suggestPapers({ places: [], nights: false, tired: false, focus: null, done: none }).length, 1);
+  const [next] = suggestPapers({ places: [], nights: false, tired: false, focus: null, done: (id) => id === all[0].paper.id });
   assert.deepEqual(next.why, { next: true });
   assert.equal(next.paper.level, 1);
   // The most fitting paper comes first, even if it is harder than one about many body parts.
@@ -103,7 +110,7 @@ test('suggestions follow what hurts and what the plan trains', () => {
 
 test('the last check-in decides what is sore and whether you are tired', () => {
   const day = '2026-01-05';
-  assert.deepEqual(placesOf({ day, energy: 7, sleep_hours: 8, pains: { neck: 2, knee: 5 } }), ['knee', 'neck']);
+  assert.deepEqual(placesOf({ day, energy: 7, sleep_hours: 8, pains: { neck: 2, knee: 5 } }).map((p) => p.area), ['knee', 'neck']);
   assert.deepEqual(placesOf(null), []);
   assert.equal(isTired({ day, energy: 7, sleep_hours: 8, pains: {} }), false);
   assert.equal(isTired({ day, energy: 7, sleep_hours: 5, pains: {} }), true);

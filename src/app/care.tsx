@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DrillList } from '@/components/drill-card';
+import { HoldCard } from '@/components/hold-card';
 import { AREA_LABEL } from '@/components/labels';
 import { PainNote, WarningSigns } from '@/components/pain-note';
 import { PaperRow } from '@/components/study';
@@ -11,18 +12,22 @@ import { useLoad } from '@/components/use-load';
 import { addDays, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { CARE, DRILLS } from '@/lib/drills';
+import { GENTLE_AREAS, HABITS, type GentleArea } from '@/lib/gentle';
+import { CALM } from '@/lib/plan';
 import { AREAS, PAIN_HIGH, PAIN_STOP, type Area } from '@/lib/pain';
-import { listCheckIns } from '@/lib/predator-db';
+import { holdOf } from '@/lib/signs';
+import { listCheckIns, listSigns } from '@/lib/predator-db';
 import { papersFor } from '@/lib/study/papers';
 
-const load = (db: Db) => listCheckIns(db);
+const load = async (db: Db) => ({ checkIns: await listCheckIns(db), hold: holdOf(await listSigns(db)) });
 const OPTIONS = AREAS.map((a) => ({ value: a, label: AREA_LABEL[a] }));
 
 export default function Care() {
   const router = useRouter();
-  const { data } = useLoad(load);
+  const { db, data: loaded, reload } = useLoad(load);
   const [picked, setPicked] = useState<Area | null>(null);
-  if (!data) return <Screen>{null}</Screen>;
+  if (!loaded) return <Screen>{null}</Screen>;
+  const { checkIns: data, hold } = loaded;
   const day = today();
   // An old number says nothing about today, so only the last 2 days count.
   const latest = data.filter((c) => c.day >= addDays(day, -1) && c.day <= day).at(-1);
@@ -33,6 +38,7 @@ export default function Care() {
   const papers = papersFor({ area });
   return (
     <Screen>
+      {hold ? <HoldCard hold={hold} ending={{ db, onClear: reload }} /> : <Button label="A weak or numb arm or leg?" onPress={() => router.push('/signs')} />}
       <PainNote checkIns={data} day={day} />
       <Card>
         <Choice label="Where?" options={OPTIONS} value={area} onChange={setPicked} />
@@ -48,7 +54,7 @@ export default function Care() {
           </Row>
         )}
       </Card>
-      {level === null ? null : level >= PAIN_HIGH ? (
+      {level === null || hold?.emergency ? null : level >= PAIN_HIGH ? (
         <Card>
           <T size="heading">{`Rest your ${name}`}</T>
           <T>No exercises for it now. Keep moving gently in ways that don’t hurt, and let someone look at it.</T>
@@ -61,9 +67,18 @@ export default function Care() {
               ? `Try only what doesn’t raise the pain. Use half the sets. If your ${name} is worse tomorrow morning, stop.`
               : 'Pain should stay at 3 or less while you do them, and be back to normal by the next morning. If not, do less.'}
           </T>
-          <DrillList drills={CARE[area].map((id) => DRILLS[id])} />
+          <DrillList drills={CARE[area].filter((id) => !hold || CALM.includes(id)).map((id) => DRILLS[id])} />
         </Card>
       )}
+      {(GENTLE_AREAS as readonly Area[]).includes(area) ? (
+        <Card>
+          <T size="heading">The rest of the day</T>
+          {HABITS[area as GentleArea].map((habit) => <T key={habit}>{habit}</T>)}
+          {area !== 'back' && area !== 'neck' ? null : <Button label="Take a 2-minute desk break" onPress={() => router.push({ pathname: '/session/[key]', params: { key: 'desk', day } })} />}
+          <T size="small" tone="quiet">Often sore? Set the plan to go easy on it, so it picks kinder exercises every day.</T>
+          <Button label="Open my plan" icon="plan" onPress={() => router.push('/plan')} />
+        </Card>
+      ) : null}
       {papers.length > 0 ? (
         <Card>
           <T size="heading">Read about it</T>

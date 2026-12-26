@@ -12,17 +12,22 @@ import { addDays, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { weekInfo } from '@/lib/plan';
 import { getPlan, listCheckIns } from '@/lib/predator-db';
+import { getSchedule } from '@/lib/shift-db';
+import { nightOn } from '@/lib/shifts';
 import { ALL, isTired, onShelf, placesOf, suggestPapers, type Suggestion } from '@/lib/study/papers';
 import { SHELVES } from '@/lib/study/types';
 
 /** An older check-in says little about you now. */
 const CHECK_IN_DAYS = 14;
+/** Night shifts count from this many days before the first one. */
+const NIGHTS_AHEAD = 14;
 
 async function load(db: Db) {
   const day = today();
-  const [plan, checkIns] = await Promise.all([getPlan(db), listCheckIns(db)]);
+  const [plan, checkIns, schedule] = await Promise.all([getPlan(db), listCheckIns(db), getSchedule(db)]);
   const checkIn = checkIns.filter((c) => c.day > addDays(day, -CHECK_IN_DAYS) && c.day <= day).at(-1) ?? null;
-  return { areas: placesOf(checkIn), tired: isTired(checkIn), focus: plan && weekInfo(plan, day).focus };
+  const nights = !!schedule && Array.from({ length: NIGHTS_AHEAD }, (_, i) => addDays(day, i)).some((d) => nightOn(schedule, d));
+  return { places: placesOf(checkIn, plan?.easyOn), nights, tired: isTired(checkIn), focus: plan && weekInfo(plan, day).focus };
 }
 
 const SIDES = [{ value: 'me', label: 'Training and body' }, { value: 'women', label: 'Female body' }] as const;

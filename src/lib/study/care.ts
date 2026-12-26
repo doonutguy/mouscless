@@ -3,7 +3,7 @@ import type { LinkedPaper, Paper } from './types.ts';
 
 export const CARE_PAPERS: Paper[] = [
   {
-    id: 'PMC5704377', shelf: 'pain', name: 'A warm-up that prevents soccer injuries', level: 1, who: 'both', trust: 'medium', areas: ['knee', 'ankle', 'hip'], qualities: ['joints'],
+    id: 'PMC5704377', shelf: 'pain', name: 'A warm-up that prevents soccer injuries', level: 1, who: 'both', trust: 'moderate', areas: ['knee', 'ankle', 'hip'], qualities: ['joints'],
     tip: 'Table 1 is the whole warm-up, so you can try it. In Table 3, find the study where it did not work, and look at the age of the players.',
     purpose: 'Soccer breaks ankles, knees and thighs, often without anyone touching you. FIFA made a 20-minute warm-up against that. The authors asked if it does its job.',
     method: 'They joined 6 experiments with 6,344 players, three with men and three with women. Teams did the FIFA 11+ or their usual warm-up for 4.5 to 9 months, and somebody counted the injuries.',
@@ -23,7 +23,7 @@ export const CARE_PAPERS: Paper[] = [
     words: [['Tendon', 'The rope that ties muscle to bone.'], ['Patellar tendinopathy', 'Lasting pain in the tendon below the kneecap. Also called jumper’s knee.'], ['Eccentric, concentric, isometric', 'Lowering a weight, lifting it, and holding it still.'], ['Isotonic', 'Exercise that moves, so lifting and lowering.'], ['ESWT', 'Shockwave therapy: pulses of pressure on the sore spot.'], ['Sham', 'A fake treatment that feels real, for a fair comparison.'], ['VAS and VISA-P', 'Two scores: pain from 0 to 10, and how well your knee works.'], ['GRADE', 'A system for saying how sure we can be, from very low to high.']],
   },
   {
-    id: 'PMC6093121', shelf: 'pain', name: 'Neck pain at a desk', level: 2, who: 'mostly women', trust: 'medium', areas: ['neck', 'shoulder'], qualities: ['neck'],
+    id: 'PMC6093121', shelf: 'pain', name: 'Neck pain at a desk', level: 2, who: 'mostly women', trust: 'moderate', areas: ['neck', 'shoulder'], qualities: ['neck'],
     tip: 'Compare Figure 2 with the conclusion. The text sounds very sure. How many studies are in that picture?',
     purpose: 'Many people who work at a computer have a sore neck without a clear cause. The authors asked if exercise helps them.',
     method: 'They found 8 experiments with office workers. Some groups did strength, stamina or stretching exercises, the others got advice or nothing. The training lasted 4 weeks to 12 months.',
@@ -33,7 +33,7 @@ export const CARE_PAPERS: Paper[] = [
     words: [['Non-specific', 'No clear cause was found. The pain is real all the same.'], ['PEDro score', 'A school mark for experiments, up to 10.'], ['Blinding', 'Keeping secret who gets which treatment.'], ['Quality of life (QoL)', 'How well your day goes, asked with a questionnaire.'], ['Clinically significant', 'Big enough that you would feel it.']],
   },
   {
-    id: 'PMC10684665', shelf: 'pain', name: 'Does exercise help a sore lower back?', level: 3, who: 'both', trust: 'medium', areas: ['back'], qualities: ['back'],
+    id: 'PMC10684665', shelf: 'pain', name: 'Does exercise help a sore lower back?', level: 3, who: 'both', trust: 'moderate', areas: ['back'], qualities: ['back'],
     tip: 'The results are long and repeat themselves. Read the abstract, look at Figure 2, and jump to “Pooled Analysis”.',
     purpose: 'The World Health Organization was writing advice for long-lasting back pain. It needed to know what exercise really does, good and bad.',
     method: 'Of 124 fitting experiments, they threw out 111 because the risk of bias was too high. The other 13, with 1,362 people, went into the sum. That is strict, like a chef who only cooks with fresh food and ends up with a small pot.',
@@ -53,7 +53,7 @@ export const CARE_PAPERS: Paper[] = [
     words: [['Sleep hygiene', 'Habits for good sleep: dark, cool, quiet, regular.'], ['Sleep extension', 'Sleeping longer on purpose.'], ['Sleep inertia', 'The foggy head right after waking up.'], ['Crossover trial', 'Everybody does both, one after the other, so you are compared with yourself.'], ['Actigraphy', 'Guessing sleep from movement, like a sleep watch does.'], ['Circadian rhythm', 'Your inner 24-hour clock.']],
   },
   {
-    id: 'PMC10710992', shelf: 'sleep', name: 'Sleep rules for night workers', level: 1, who: 'nobody', trust: 'opinion', qualities: ['energy'],
+    id: 'PMC10710992', shelf: 'sleep', name: 'Sleep rules for night workers', level: 1, who: 'nobody', trust: 'opinion', nights: true, qualities: ['energy'],
     tip: 'Start with Table 6 near the end. It has all 18 tips. Then read how they agreed on them.',
     purpose: '“Go to bed at the same time every night” is useless when you work at night. The authors wanted rules that fit people with shifts.',
     method: 'They wrote a draft and sent it to experts on sleep and shift work. The experts voted and commented in three rounds, until at least 70 percent agreed with each rule. 68 started and 55 did the last round. This is called a Delphi study.',
@@ -65,7 +65,7 @@ export const CARE_PAPERS: Paper[] = [
 ];
 export const CARE_LINKS: LinkedPaper[] = [
   {
-    id: 'PMC8641939', shelf: 'sleep', name: 'Night work, but food by day', level: 3, who: 'both', trust: 'weak', qualities: ['energy'],
+    id: 'PMC8641939', shelf: 'sleep', name: 'Night work, but food by day', level: 3, who: 'both', trust: 'weak', nights: true, qualities: ['energy'],
     title: 'Daytime eating prevents internal circadian misalignment and glucose intolerance in night work', authors: 'Chellappa and others', journal: 'Science Advances', year: 2021, licence: 'CC BY-NC 4.0',
     purpose: 'People who work at night get diabetes more often. The authors asked whether it helps to work at night but eat only during the day.',
     method: '19 healthy young people lived in a lab for 14 days, without daylight or clocks. They were put into two groups by lot. Both were turned round to a night rhythm. One group also ate at night, the other only by day. The food was the same.',

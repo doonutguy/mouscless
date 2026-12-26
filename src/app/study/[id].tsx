@@ -1,9 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Linking, StyleSheet, View } from 'react-native';
 
-import { LEVEL_LABEL, TRUST_LABEL, WHO_LABEL } from '@/components/study';
+import { GradeMark } from '@/components/proof';
+import { LEVEL_LABEL, WHO_LABEL } from '@/components/study';
 import { usePlaces } from '@/components/study-progress';
 import { Button, Card, Screen, T } from '@/components/ui';
+import { GRADES } from '@/lib/papers/sources';
 import { findPaper, isLinked } from '@/lib/study/papers';
 import { chaptersOf, plain, readingMinutes } from '@/lib/study/text';
 import { TEXTS } from '@/lib/study/texts';
@@ -46,7 +48,8 @@ export default function PaperScreen() {
         </View>
         <View>
           <T bold tone="accent">How sure is it?</T>
-          <T>{`${TRUST_LABEL[paper.trust].label}. ${TRUST_LABEL[paper.trust].what}`}</T>
+          <GradeMark grade={paper.trust} />
+          <T>{GRADES[paper.trust].text}</T>
         </View>
         {'tip' in paper ? (
           <View>

@@ -6,15 +6,12 @@ import type { WorkoutSet } from '@/lib/db';
 import { DRILLS } from '@/lib/drills';
 import { amountOf } from '@/lib/library/dose';
 import type { Exercise, Gear, Sport } from '@/lib/library/index';
-import { SOURCES, type SourceId } from '@/lib/library/sources';
 import { toDrill, type Reason } from '@/lib/library/swap';
 import { trim } from '@/lib/numbers';
 import { liftHint } from '@/lib/plan';
-import { paperOfSource } from '@/lib/study/papers';
 
 import { FigureThumb } from './figure';
 import { Icon, type IconName } from './icon';
-import { PaperRow } from './study';
 import { colors } from './theme';
 import { T } from './ui';
 
@@ -115,18 +112,6 @@ export function Amount({ exercise, last }: { exercise: Exercise; last?: string |
       <T>{a.stop}</T>
       <T>{a.more}</T>
     </View>
-  );
-}
-
-export function Sources({ ids }: { ids: SourceId[] }) {
-  const papers = ids.flatMap((id) => paperOfSource(id) ?? []);
-  return (
-    <>
-      <T size="small" tone="quiet">
-        {ids.length > 0 ? `Based on: ${ids.map((id) => SOURCES[id]).join('. ')}.` : 'Based on common coaching practice, not on one study.'}
-      </T>
-      {papers.map((p) => <PaperRow key={p.id} paper={p} note="Read this study" />)}
-    </>
   );
 }
 

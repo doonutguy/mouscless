@@ -13,7 +13,7 @@ export const BASICS: Paper[] = [
     words: [['Abstract', 'The short summary at the top. The trailer of the film.'], ['Methods', 'The recipe: what they did, so that somebody else could cook it again.'], ['Bias', 'A tilt that pushes the answer to one side, like a scale that doesn’t start at zero.'], ['Confounder', 'A hidden third thing that causes the result. Ice cream doesn’t cause sunburn, summer causes both.']],
   },
   {
-    id: 'PMC7927075', shelf: 'strength', name: 'Heavy or light weights', level: 2, who: 'mostly men', trust: 'medium', qualities: ['strength', 'calisthenics'],
+    id: 'PMC7927075', shelf: 'strength', name: 'Heavy or light weights', level: 2, who: 'mostly men', trust: 'moderate', qualities: ['strength', 'calisthenics'],
     tip: 'The three big tables list every study. Compare a few rows: who trained, for how long, and what was measured.',
     purpose: 'Gyms teach a ladder: 1 to 5 reps for strength, 8 to 12 for size, 15 or more for stamina in a muscle. The authors checked whether the studies really say so.',
     method: 'Four researchers read the studies and weighed them up in their own words. This is a narrative review: experts telling you what the pile of papers says, without one big sum at the end.',
@@ -23,7 +23,7 @@ export const BASICS: Paper[] = [
     words: [['1RM', 'One-repetition maximum: the most you can lift once.'], ['Hypertrophy', 'Muscles getting bigger.'], ['Volume load', 'Sets × reps × weight. All the kilos you moved.'], ['Specificity', 'You get good at what you practise.'], ['Type I and type II fibres', 'Muscle threads for lasting long, and threads for strength and speed.'], ['Effect size (ES)', 'How big a difference is, on a scale that works for any test. About 0.2 is small, 0.8 is large.']],
   },
   {
-    id: 'PMC8891239', shelf: 'strength', name: 'Does cardio eat your muscles?', level: 2, who: 'both', trust: 'medium', qualities: ['strength', 'explosiveness', 'stamina'], source: 'mix',
+    id: 'PMC8891239', shelf: 'strength', name: 'Does cardio eat your muscles?', level: 2, who: 'both', trust: 'moderate', qualities: ['strength', 'explosiveness', 'stamina'],
     tip: 'Look at the forest plots. Each square is one study, the diamond at the bottom is all of them together. Does the diamond touch the zero line?',
     purpose: 'Lifters fear that running steals their gains. The authors wanted to know if cardio and weights get in each other’s way.',
     method: 'They put 43 studies with 1,090 people into one sum. In each study, one group lifted, and the other did exactly the same lifting plus cardio, for at least 4 weeks. The only difference is the cardio, so that is a fair race.',
@@ -33,7 +33,7 @@ export const BASICS: Paper[] = [
     words: [['Concurrent training', 'Strength and cardio in the same programme.'], ['Meta-analysis', 'One big sum over many studies. Asking the whole school instead of one class.'], ['95% confidence interval (CI)', 'The range where the true answer probably lies. Narrow is sure, wide is a guess.'], ['SMD', 'Standardised mean difference. An effect size, for comparing different tests.'], ['p-value', 'How surprising the result would be if there were really no effect. Under 0.05 counts as surprising.'], ['Interference effect', 'One kind of training getting in the way of the other.']],
   },
   {
-    id: 'PMC3912323', shelf: 'engine', name: 'Easy, hard, or in the middle?', level: 2, who: 'both', trust: 'medium', qualities: ['stamina', 'endurance'],
+    id: 'PMC3912323', shelf: 'engine', name: 'Easy, hard, or in the middle?', level: 2, who: 'both', trust: 'moderate', qualities: ['stamina', 'endurance'],
     tip: 'This one is a real experiment, not a summary. In Table 1, check how differently the four groups trained. Then see Table 3.',
     purpose: 'Coaches argue about the best mix for stamina: lots of easy work, steady medium-hard work, hard intervals, or mostly easy with some very hard. The authors let the four race.',
     method: '48 trained endurance athletes were put into four groups by lot. They trained for 9 weeks with a heart rate strap, and were tested before and after. 41 finished.',
@@ -43,7 +43,7 @@ export const BASICS: Paper[] = [
     words: [['VO2peak', 'The most oxygen your body can use in a minute. The size of your engine.'], ['Polarized training (POL)', 'Mostly easy, some very hard, little in between.'], ['Lactate threshold', 'The effort where lactate starts to pile up in your blood. The point where talking gets difficult.'], ['HIIT', 'High-intensity interval training: hard pieces with easy breaks.'], ['Randomized', 'Put into groups by lot, so nobody can pick a favourite.'], ['± (standard deviation)', 'How far people were spread around the average.']],
   },
   {
-    id: 'PMC8067745', shelf: 'move', name: 'Stretch, or just lift?', level: 2, who: 'mostly women', trust: 'medium', qualities: ['mobility', 'flexibility'],
+    id: 'PMC8067745', shelf: 'move', name: 'Stretch, or just lift?', level: 2, who: 'mostly women', trust: 'moderate', qualities: ['mobility', 'flexibility'],
     tip: 'Notice the words “not statistically different”. That is not the same as “proven equal”.',
     purpose: 'Everybody stretches to get flexible. The authors asked whether strength training does the job as well.',
     method: 'They found 11 experiments with 452 people, in which one group lifted and another stretched, by lot and with a trainer watching. The training took 5 to 16 weeks. Then they compared how far the joints moved.',
@@ -53,7 +53,7 @@ export const BASICS: Paper[] = [
     words: [['Range of motion (ROM)', 'How far a joint can move. How wide the door opens.'], ['Active and passive ROM', 'How far you get on your own strength, and how far when somebody helps.'], ['PNF', 'A stretch where you first push against it, then relax and go further.'], ['Heterogeneity (I²)', 'How much the studies disagree. 0 percent is one voice, 80 percent is a noisy room.'], ['RCT', 'Randomized controlled trial. Groups are drawn by lot and compared. The fairest kind of test.']],
   },
   {
-    id: 'PMC5828430', shelf: 'food', name: 'How much protein in one meal?', level: 1, who: 'mostly men', trust: 'medium', qualities: ['strength'],
+    id: 'PMC5828430', shelf: 'food', name: 'How much protein in one meal?', level: 1, who: 'mostly men', trust: 'moderate', qualities: ['strength'],
     tip: 'Watch the difference between studies that measure a few hours after a shake and studies that measure muscle after weeks.',
     purpose: 'You often hear that the body can only use 20 to 25 grams of protein at once and wastes the rest. The authors checked if there is such a ceiling.',
     method: 'Two researchers read the studies and argued their way to an answer. Some of those studies followed the building signal in muscle for hours, others measured lean mass after weeks.',
@@ -76,7 +76,7 @@ export const BASICS: Paper[] = [
 
 export const BASIC_LINKS: LinkedPaper[] = [
   {
-    id: 'PMC12421110', shelf: 'engine', name: 'How much running is too much?', level: 2, who: 'mostly men', trust: 'medium', qualities: ['stamina', 'endurance'], areas: ['knee', 'ankle'], source: 'spike',
+    id: 'PMC12421110', shelf: 'engine', name: 'How much running is too much?', level: 2, who: 'mostly men', trust: 'moderate', qualities: ['stamina', 'endurance'], areas: ['knee', 'ankle'],
     title: 'How much running is too much? Identifying high-risk running sessions in a 5200-person cohort study', authors: 'Schuster Brandt Frandsen and others', journal: 'British Journal of Sports Medicine', year: 2025, licence: 'CC BY-NC 4.0',
     purpose: 'Running watches warn you when the whole week jumps up. The authors asked whether one single run that is too long is the real troublemaker.',
     method: 'They followed 5,205 runners for up to 18 months. The watches sent every run, 588,071 in all, and the runners reported each week whether something hurt.',
