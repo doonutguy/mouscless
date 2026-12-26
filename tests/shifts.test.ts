@@ -102,11 +102,11 @@ test('the plan never overlaps, for many kinds of work', () => {
               if (p.train) assert.ok(p.train.end <= w.start || p.train.start >= w.end, `${name}: training at work`);
             }
             if (p.train) assert.ok(p.train.start >= p.sleep.end && p.train.end <= p.next.start, `${name}: training in bed`);
-            const placed = p.blocks.flatMap((b) => (b.at ? [{ ...b.at, safe: b.block.protected }] : []));
+            const placed = p.blocks.flatMap((b) => (b.at ? [b.at] : []));
             const fixed = [p.sleep, ...p.work, p.next, ...(p.nap ? [p.nap] : [])];
             for (const [i, b] of placed.entries()) {
               assert.ok([...fixed, ...placed.slice(i + 1)].every((x) => b.end <= x.start || b.start >= x.end), `${name}: a block overlaps`);
-              if (b.safe && p.train) assert.ok(b.end <= p.train.start || b.start >= p.train.end, `${name}: training in protected time`);
+              if (p.train) assert.ok(b.end <= p.train.start || b.start >= p.train.end, `${name}: training in a block`);
             }
             const without = planDay({ ...s, blocks: [] }, day);
             assert.deepEqual([p.sleep, p.next, p.nap], [without.sleep, without.next, without.nap], `${name}: a block changed the sleep`);

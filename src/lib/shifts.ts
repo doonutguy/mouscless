@@ -176,7 +176,7 @@ function trainWindow(s: Schedule, day: Day): TrainTime | null {
   const shifts = workOn(s, day);
   if (shifts.length === 0) return until - from >= 45 ? { start: from, end: until, when: 'free' } : null;
   const nap = napAfterNights(s, day);
-  const before = { start: from, end: shifts[0].start - s.sleep.ready_min / 2, when: 'before' as const };
+  const before = { start: from, end: shifts[0].start - Math.ceil(s.sleep.ready_min / 30) * 15, when: 'before' as const };
   const after = { start: nap ? nap.end + WAKE_UP : shifts.at(-1)!.end + afterWork(s), end: until, when: 'after' as const };
   // Fresh legs first: performance drops with every hour awake.
   if (length(before) >= 75) return before;
@@ -263,9 +263,11 @@ export function planDay(s: Schedule, day: Day): DayPlan {
   let pieces: Span[] = window ? [window] : [];
   for (const b of blocks) if (b.at) pieces = cut(pieces, b.at);
   const best = pieces.find((x) => length(x) >= 75) ?? pieces.reduce<Span | null>((a, b) => (a && length(a) >= length(b) ? a : b), null);
-  const train = window && best && length(best) >= 45 ? { ...window, ...best } : null;
+  let train = window && best && length(best) >= 45 ? { ...window, ...best } : null;
   if (train) gaps = cut(gaps, { start: train.start, end: Math.min(train.end, train.start + TRAINING) });
   place(today.filter((b) => !b.protected));
+  // Shown up to where the next block begins.
+  for (const { at } of blocks) if (train && at && at.start > train.start) train = { ...train, end: Math.min(train.end, at.start) };
 
   const night = work.some((w) => w.night);
   return {

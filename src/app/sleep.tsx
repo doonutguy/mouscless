@@ -117,7 +117,7 @@ function ChangeCard({ schedule, first }: { schedule: Schedule; first: DayPlan })
   const steps = (naps ? [3, 2, 1] : [4, 3, 2, 1]).map((n) => addDays(first.day, -n)).filter((d) => d > today());
   return (
     <Card>
-      <T size="heading">{`Night shift starts ${formatDay(start)} at ${clock(shift.start)}`}</T>
+      <T size="heading">{`Night shift starts ${start === today() ? 'today' : formatDay(start)} at ${clock(shift.start)}`}</T>
       <T>Your body clock is like a big ship: it turns slowly, and later is easier than earlier. So go to bed a bit later each day before it starts.</T>
       {steps.map((d) => (
         <T key={d} tone="quiet">{`${formatDay(d)}: sleep ${span(sleepBefore(schedule, d))}${workOn(schedule, d).length > 0 ? ', then work' : ''}`}</T>
