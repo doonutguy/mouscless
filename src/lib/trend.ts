@@ -2,7 +2,7 @@ import { addDays, daysBetween, type Day } from './dates.ts';
 
 export type WeighIn = { day: Day; weight_kg: number };
 
-const WINDOW_DAYS = 28;
+export const TREND_DAYS = 28;
 const MIN_SPAN_DAYS = 14;
 const MIN_WEIGH_INS = 4;
 
@@ -11,7 +11,7 @@ const MIN_WEIGH_INS = 4;
  * through the weigh-ins. Null until there is enough data to mean anything.
  */
 export function weeklyChange(weighIns: WeighIn[], now: Day): number | null {
-  const start = addDays(now, -WINDOW_DAYS);
+  const start = addDays(now, -TREND_DAYS);
   const points = weighIns
     .filter((w) => w.day >= start && w.day <= now)
     .map((w) => ({ x: daysBetween(start, w.day), y: w.weight_kg }));

@@ -125,7 +125,7 @@ function BackupCard({ db, onRestored }: { db: Db; onRestored: () => Promise<void
       <T tone="quiet">Your diary is stored on this phone. Save a copy somewhere else, such as Google Drive, in case you lose it.</T>
       {picked ? (
         <>
-          <T>{`This backup has ${picked.tables.workouts.length} workouts and ${picked.tables.activities.length} other activities. Restoring replaces everything in the app now.`}</T>
+          <T>{`This backup has ${picked.tables.workouts.length} workouts, ${picked.tables.activities.length} other activities and ${picked.tables.food_entries.length} food entries. Restoring replaces everything in the app now.`}</T>
           <Row>
             <Button label="Cancel" onPress={() => setPicked(null)} style={styles.fill} />
             <Button label="Replace all" kind="danger" onPress={restore} style={styles.fill} />

@@ -35,6 +35,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="activity" options={{ title: 'Activity' }} />
+          <Stack.Screen name="add-food" options={{ title: 'Add food' }} />
           <Stack.Screen name="settings" options={{ title: 'About you' }} />
         </Stack>
       </SQLiteProvider>

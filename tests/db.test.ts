@@ -91,3 +91,66 @@ test('other files are refused', () => {
     assert.throws(() => store.readBackup(text), /not a Mouscless backup/);
   }
 });
+
+const rice = { name: 'Rice', per: '100g', kcal: 130, protein_g: 2.7, portion_g: null } as const;
+const eat = (day: string, food_id: number | null, kcal: number) => ({
+  day, food_id, name: 'Rice', amount: 100, unit: 'g' as const, kcal, protein_g: 3,
+});
+
+test('a phone with version one keeps its diary and gets the food log', async () => {
+  const db = await openTestDb();
+  await store.addActivity(db, { day: DAY, kind: 'run', minutes: 30, effort: 'easy', distance_km: 5 });
+  await db.execAsync('DROP TABLE full_days; DROP TABLE food_entries; DROP TABLE foods; PRAGMA user_version = 1;');
+  await store.migrate(db);
+  assert.equal((await store.listActivities(db)).length, 1);
+  assert.ok((await store.listFoods(db)).length > 50);
+});
+
+test('a version one backup still restores', async () => {
+  const old = JSON.parse(await store.exportBackup(await filledDb()));
+  old.version = 1;
+  for (const name of ['foods', 'food_entries', 'full_days']) delete old.tables[name];
+  const db = await openTestDb();
+  await store.addFoodEntry(db, eat(DAY, null, 500));
+  await store.restoreBackup(db, store.readBackup(JSON.stringify(old)));
+  assert.equal((await store.listActivities(db)).length, 1);
+  assert.equal((await store.listFoodEntries(db, DAY)).length, 0);
+  assert.ok((await store.listFoods(db)).length > 50);
+});
+
+test('a backup from a newer app is refused', () => {
+  assert.throws(() => store.readBackup('{"app":"mouscless","version":99,"tables":{}}'), /newer version/);
+});
+
+test('fixing or deleting a food leaves logged days alone', async () => {
+  const db = await openTestDb();
+  const food = (await store.saveFood(db, rice))!;
+  await store.addFoodEntry(db, eat(DAY, food.id, 130));
+  assert.equal((await store.listFoods(db))[0].id, food.id);
+  await store.saveFood(db, { ...food, kcal: 999 });
+  assert.equal((await store.listFoodEntries(db, DAY))[0].kcal, 130);
+  await store.deleteFood(db, food.id);
+  const [entry] = await store.listFoodEntries(db, DAY);
+  assert.equal(entry.kcal, 130);
+  assert.equal(entry.food_id, null);
+});
+
+test('two foods cannot share a name, but a food can keep its own', async () => {
+  const db = await openTestDb();
+  const food = (await store.saveFood(db, rice))!;
+  assert.equal(await store.saveFood(db, { ...rice, name: ' rice ' }), null);
+  assert.ok(await store.saveFood(db, { ...food, name: 'RICE' }));
+});
+
+test('only full days with food count, and a copied day is separate', async () => {
+  const db = await openTestDb();
+  await store.addFoodEntry(db, eat('2026-12-25', null, 400));
+  await store.addFoodEntry(db, eat('2026-12-25', null, 600));
+  await store.copyFoodEntries(db, '2026-12-25', DAY);
+  await store.setFullDay(db, '2026-12-25', true);
+  await store.setFullDay(db, '2026-12-24', true);
+  assert.deepEqual((await store.listFullDays(db, '2026-12-01')).map((d) => ({ ...d })), [{ day: '2026-12-25', kcal: 1000 }]);
+  assert.equal((await store.listFoodEntries(db, DAY)).length, 2);
+  await store.setFullDay(db, '2026-12-25', false);
+  assert.equal(await store.isFullDay(db, '2026-12-25'), false);
+});

@@ -96,13 +96,23 @@ export function restingCalories(profile: Profile, weightKg: number, year: number
   return 10 * weightKg + 6.25 * profile.height_cm - 5 * age + (profile.sex === 'male' ? 5 : -161);
 }
 
-export type Target = {
-  resting: number;
-  movement: number;
-  training: number;
+export type Burn = { resting: number; movement: number; training: number };
+
+export function dailyBurn(profile: Profile, weightKg: number, trainings: Training[], year: number): Burn {
+  const resting = restingCalories(profile, weightKg, year);
+  return {
+    resting,
+    movement: resting * (MOVEMENT_FACTOR[profile.movement] - 1),
+    training: trainings.reduce((sum, t) => sum + trainingCalories(t, weightKg), 0),
+  };
+}
+
+export type Target = Burn & {
+  /** Learned from the weight trend. See correction.ts. */
+  correction: number;
   goal: number;
   target: number;
-  /** True when the goal would have pushed the target below the resting burn. */
+  /** True when the sum would have pushed the target below the resting burn. */
   raisedToResting: boolean;
 };
 
@@ -112,19 +122,17 @@ export function dailyTarget(
   weightKg: number,
   trainings: Training[],
   year: number,
+  correction = 0,
 ): Target | null {
   if (year - profile.birth_year < ADULT_AGE) return null;
-  const resting = restingCalories(profile, weightKg, year);
-  const movement = resting * (MOVEMENT_FACTOR[profile.movement] - 1);
-  const training = trainings.reduce((sum, t) => sum + trainingCalories(t, weightKg), 0);
+  const burn = dailyBurn(profile, weightKg, trainings, year);
   const goal = GOAL_CALORIES[profile.goal];
-  const wanted = resting + movement + training + goal;
+  const wanted = burn.resting + burn.movement + burn.training + correction + goal;
   return {
-    resting,
-    movement,
-    training,
+    ...burn,
+    correction,
     goal,
-    target: Math.max(wanted, resting),
-    raisedToResting: wanted < resting,
+    target: Math.max(wanted, burn.resting),
+    raisedToResting: wanted < burn.resting,
   };
 }

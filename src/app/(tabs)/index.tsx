@@ -2,32 +2,30 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { DiaryRow } from '@/components/diary-row';
+import { kcal, roundTarget } from '@/components/labels';
 import { useColors } from '@/components/theme';
-import { Button, Card, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Meter, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
-import { dailyTarget, type Target } from '@/lib/calories';
+import type { Target } from '@/lib/calories';
 import { today } from '@/lib/dates';
-import { finishedTrainings, getOpenWorkout, getProfile, listDiaryForDay, listWeighIns, type Db } from '@/lib/db';
+import { loadDayTarget } from '@/lib/day-target';
+import { getOpenWorkout, listFoodEntries, type Db } from '@/lib/db';
 
 async function load(db: Db) {
   const day = today();
-  const [profile, weighIns, entries, open] = await Promise.all([
-    getProfile(db),
-    listWeighIns(db),
-    listDiaryForDay(db, day),
+  const [{ profile, weight, entries, target }, open, food] = await Promise.all([
+    loadDayTarget(db, day),
     getOpenWorkout(db),
+    listFoodEntries(db, day),
   ]);
-  const weight = weighIns.at(-1)?.weight_kg ?? null;
-  const target =
-    profile && weight ? dailyTarget(profile, weight, finishedTrainings(entries), Number(day.slice(0, 4))) : null;
-  return { day, profile, weight, entries, open, target };
+  return { profile, weight, entries, open, target, eaten: food.reduce((sum, e) => sum + e.kcal, 0) };
 }
 
 export default function Today() {
   const router = useRouter();
   const { data } = useLoad(load);
   if (!data) return <Screen top>{null}</Screen>;
-  const { profile, weight, entries, open, target } = data;
+  const { profile, weight, entries, open, target, eaten } = data;
   return (
     <Screen top>
       <Row style={styles.between}>
@@ -50,7 +48,7 @@ export default function Today() {
         ) : !target ? (
           <T>The calorie formula is made for adults, so there is no target until the year you turn 18. Training and PRs work as normal.</T>
         ) : (
-          <TargetView target={target} />
+          <TargetView target={target} eaten={eaten} />
         )}
       </Card>
 
@@ -75,9 +73,9 @@ export default function Today() {
   );
 }
 
-const kcal = (n: number) => Math.round(n).toLocaleString('en-US');
-
-function TargetView({ target }: { target: Target }) {
+function TargetView({ target, eaten }: { target: Target; eaten: number }) {
+  const router = useRouter();
+  const aim = roundTarget(target.target);
   const colors = useColors();
   const parts = [
     { label: 'Your body at rest', value: target.resting },
@@ -88,9 +86,10 @@ function TargetView({ target }: { target: Target }) {
     <>
       <View>
         <T tone="quiet">Calorie target, a close guess</T>
-        {/* Rounded to 10 because the estimate is not finer than that. */}
-        <T size="hero">{kcal(Math.round(target.target / 10) * 10)}</T>
+        <T size="hero">{kcal(aim)}</T>
       </View>
+      <Meter label="Eaten" value={eaten} goal={aim} text={`${kcal(eaten)} of ${kcal(aim)}`} />
+      <Button label="Open food log" onPress={() => router.navigate('/food')} />
       <View style={styles.bar}>
         {parts.map((p, i) => (
           <View key={p.label} style={{ flex: p.value, backgroundColor: colors.parts[i] }} />
@@ -104,11 +103,18 @@ function TargetView({ target }: { target: Target }) {
             <T bold>{kcal(p.value)}</T>
           </Row>
         ))}
+        {target.correction !== 0 ? (
+          <Row>
+            <View style={styles.dot} />
+            <T style={styles.fill}>Learned from your weight trend</T>
+            <T bold>{signed(target.correction)}</T>
+          </Row>
+        ) : null}
         {target.goal !== 0 ? (
           <Row>
             <View style={styles.dot} />
             <T style={styles.fill}>{target.goal > 0 ? 'Extra to gain muscle' : 'Less to lose fat'}</T>
-            <T bold>{`${target.goal > 0 ? '+' : '−'}${kcal(Math.abs(target.goal))}`}</T>
+            <T bold>{signed(target.goal)}</T>
           </Row>
         ) : null}
       </View>
@@ -118,6 +124,8 @@ function TargetView({ target }: { target: Target }) {
     </>
   );
 }
+
+const signed = (n: number) => `${n > 0 ? '+' : '−'}${kcal(Math.abs(n))}`;
 
 const styles = StyleSheet.create({
   between: { justifyContent: 'space-between' },
