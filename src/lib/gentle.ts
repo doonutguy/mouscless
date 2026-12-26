@@ -56,9 +56,13 @@ const KINDER: Record<GentleArea, Record<string, string[]>> = {
   },
   wrist: {
     bench: ['dbbench'],
-    pushup: ['inclinepushup'],
-    closepushup: ['inclinepushup'],
-    pike: ['inclinepushup'],
+    // A hand flat on the floor bends the wrist all the way back. A handle keeps it straight.
+    pushup: ['handlepushup', 'plank'],
+    closepushup: ['handlepushup', 'plank'],
+    inclinepushup: ['handlepushup', 'plank'],
+    pike: ['dbpress', 'handlepushup', 'plank'],
+    birddog: ['deadbug'],
+    catcow: ['openbook'],
     climbhard: ['traverse'],
   },
   ankle: {
@@ -81,6 +85,7 @@ const isGentle = (a: Area): a is GentleArea => (GENTLE_AREAS as readonly Area[])
 /** Not in the plan, but a swap could offer them: the whole body on one bent knee, or landing on it. */
 const ALSO_ROUGH: Partial<Record<GentleArea, string[]>> = {
   knee: ['pistol', 'boxpistol', 'bulgarian', 'stepup', 'walklunge', 'reverselunge', 'cossack', 'boxjump', 'bound', 'shuttle', 'burpee', 'skipping', 'pogo', 'childpose'],
+  wrist: ['kneepushup', 'declinepushup', 'handstand', 'hspu', 'frontsquat', 'bearcrawl', 'climber', 'burpee', 'downdog', 'cobra', 'getup', 'worldsgreatest'],
   ankle: ['boxjump', 'bound', 'shuttle', 'burpee', 'skipping', 'pogo'],
 };
 
@@ -102,7 +107,7 @@ export function kinder(drill: Drill, { easyOn, sore, place }: { easyOn: Area[]; 
       const ids = [...(isGentle(area) ? (KINDER[area][now.id] ?? []) : []), ...(hurts ? (WHEN_SORE[area]?.[now.id] ?? []) : [])];
       const next = ids
         .flatMap((id) => EXERCISES[id] ?? [])
-        .filter((e) => !seen.has(e.id) && possible(e, place))
+        .filter((e) => !seen.has(e.id) && possible(e, place, EXERCISES[drill.id]?.gear))
         .map(toDrill)
         .find((d) => !d.loads.some((a) => sore.includes(a)));
       if (!next) continue;
@@ -142,7 +147,9 @@ export const HABITS: Record<GentleArea, string[]> = {
   ],
   wrist: [
     'Keep your wrists straight when you type, and the mouse close to you.',
-    'Do push-ups on dumbbells or handles, so your wrists don’t bend all the way back.',
+    'Push-ups: hold two dumbbells or push-up handles, so your wrists stay straight. Fists do that too, but handles are kinder to your knuckles.',
+    'Dips and pull-ups on park bars keep your wrists straighter than anything flat on the floor.',
+    'A wrist that still hurts long after an accident deserves a proper look by a doctor.',
   ],
   ankle: [
     'Run on flat, even ground first. Sand, stones and kerbs come later.',

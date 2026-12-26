@@ -207,6 +207,18 @@ test('swaps for a sore knee never offer the whole body on one bent knee', () => 
   }
 });
 
+test('going easy on wrists takes flat hands off the floor', () => {
+  const flat = [...roughFor(['wrist']), 'pushup'];
+  for (const key of Object.keys(SESSIONS) as SessionKey[]) {
+    for (const place of ['gym', 'home'] as const) {
+      for (const hold of [false, true]) {
+        const got = buildSession(key, DAY, { place, checkIn: null, easyWeek: false, recentRuns: [], easyOn: ['wrist', 'elbow'], jointsFirst: true, hold }).drills.map((d) => d.id);
+        assert.ok(got.length > 0 && !got.some((id) => flat.includes(id)), `${key} ${place}: ${got}`);
+      }
+    }
+  }
+});
+
 test('signs are kept, added up and cleared', async () => {
   const db = await openTestDb();
   await predator.saveSigns(db, DAY, ['leg']);

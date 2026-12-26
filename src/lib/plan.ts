@@ -158,7 +158,7 @@ function grow(recent: number[], light: boolean, shortest: number, most: number):
 const EXTRAS = ['warmup', 'runwarmup', 'cooldown', 'swimwarm', 'climbwarm', 'legswings', 'openbook', 'couch', 'turnout', 'wrists', 'neckpush'];
 
 /** What is left while hard training waits: no load on the spine, no pounding, no bar, no water. Ours. */
-export const CALM = ['walk', 'catcow', 'openbook', 'birddog', 'hipbridge', 'pushup', 'turnout', 'wrists', 'chest', 'chintuck', 'neckturn', 'neckpush', 'standback'];
+export const CALM = ['walk', 'catcow', 'openbook', 'birddog', 'hipbridge', 'pushup', 'turnout', 'wrists', 'chest', 'chintuck', 'neckturn', 'neckpush', 'standback', 'deadbug', 'handlepushup'];
 const CALM_UPPER = ['walk', 'pushup', 'openbook', 'turnout', 'wrists', 'chest', 'neckturn'];
 const CALM_REST = ['walk', 'catcow', 'openbook', 'hipbridge', 'chintuck'];
 
@@ -201,6 +201,7 @@ export function buildSession(
     const planned = DRILLS[oddWeek && everyOther ? everyOther : id];
     const usual = options.place === 'home' && planned.home ? DRILLS[planned.home] : planned;
     const swap = kinder(usual, { easyOn: options.easyOn ?? [], sore, place: options.place });
+    if (options.hold && !CALM.includes(swap.id)) continue;
     if (drills.some((d) => d.id === swap.id) || ids.some((other) => other !== id && other === swap.id)) continue;
     const areas = swap.loads.filter((a) => sore.includes(a));
     if (areas.length > 0) {
