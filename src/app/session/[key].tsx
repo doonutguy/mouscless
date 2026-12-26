@@ -15,7 +15,7 @@ import { trim } from '@/lib/numbers';
 import { withSwaps } from '@/lib/library/swap';
 import { clearSwaps, listSwaps } from '@/lib/library/swap-db';
 import { PAIN_STOP, sorePlaces, type Area } from '@/lib/pain';
-import { buildSession, isDone, isLowDay, liftHint, speedNote, weekInfo, WEEKS_PER_BLOCK } from '@/lib/plan';
+import { buildSession, hasLegWork, isDone, isLowDay, liftHint, speedNote, weekInfo, WEEKS_PER_BLOCK } from '@/lib/plan';
 import { loadPlanDay, tickSession, untickSession } from '@/lib/predator-db';
 
 export default function SessionScreen() {
@@ -43,7 +43,7 @@ export default function SessionScreen() {
   const swaps = hold ? [] : data.swaps;
   const info = plan ? weekInfo(plan, day) : null;
   const place = plan?.place ?? 'gym';
-  const planned = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns, recentSwims, easyOn: plan?.easyOn, longest: plan?.longest, jointsFirst: plan?.jointsFirst, hold: hold !== null, tired: sleep.care.tired.length > 0 });
+  const planned = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns, recentSwims, easyOn: plan?.easyOn, longest: plan?.longest, jointsFirst: plan?.jointsFirst, hold: hold !== null, tired: sleep.care.tired.length > 0, legs: hasLegWork(plan, day, key) });
   const built = { ...planned, ...withSwaps(planned, safeSwaps(swaps, planned.tired), sorePlaces(checkIn)), ...(hold?.emergency ? { drills: [], leftOut: [] } : {}) };
   const twin = hold ? undefined : SWAP[key];
   const saveAs = hold ? null : session.saveAs;
@@ -148,8 +148,14 @@ export default function SessionScreen() {
           {planned.tired ? <T>Tired makes you clumsy more than weak. So no sprints, jumps, hard climbs or fast swims, and on heavy lifts stop while 3 or 4 good reps are left.</T> : null}
         </Card>
       ) : null}
-      {key === 'speed' && !hold && info && plan ? (
+      {key === 'speed' && !hold && !planned.noSpeed && info && plan ? (
         <T bold tone="accent">{planned.tired ? 'Easy pace only today. No sprints and no jumps.' : speedNote(info, daysBetween(plan.start_day, day) < WEEKS_PER_BLOCK * 7)}</T>
+      ) : null}
+      {planned.noSpeed ? (
+        <Card>
+          <T size="heading">No sprinting today</T>
+          <T>Running fast and jumping are too rough for the spots you go easy on. What is left keeps you fit, but it does not train your top speed. That waits, like a race car waiting for new tires.</T>
+        </Card>
       ) : null}
       {built.leftOut.length > 0 ? (
         <Card>

@@ -55,7 +55,7 @@ export const NOTES: Note[] = [
   {
     id: 'plan', group: 'Training', title: 'How your plan works', screens: ['plan'], open: '/plan',
     text: 'A farmer doesn’t work every field at once. Your plan gives 4 weeks to strength, 4 to speed and jumps, and 4 to heart and lungs, and the other two only get watered. Then it starts again.',
-    steps: ['Every fourth week is easy. That is when your body catches up.', 'Look ahead with “Week after”.', 'Life changed? Tap “Change my plan”.'],
+    steps: ['First come a few health questions, like the check before a flight.', 'Every fourth week is easy, so you shake off tiredness. Look ahead with “Week after”.', 'Life changed? Tap “Change my plan”.'],
   },
   {
     id: 'gentle', group: 'Training', title: 'Go easy on a sore spot', screens: ['plan'], open: '/plan', needs: 'gentle',
@@ -127,7 +127,7 @@ export const NOTES: Note[] = [
   {
     id: 'test', group: 'Scores', title: 'How to test yourself', screens: ['test/[id]'],
     text: 'A test is a photo of today, not a judgement. Do it the same way each time, or you compare apples with pears.',
-    steps: ['Warm up first, and follow the steps.', 'The easy week of your plan is the best time.', 'Something hurts? Skip the test. The score can wait.'],
+    steps: ['Answer the health questions honestly, then warm up and follow the steps.', 'The easy week of your plan is the best time.', 'Something hurts? Skip the test. The score can wait.'],
   },
 
   // Pain and recovery

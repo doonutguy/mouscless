@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { HealthAsk, type Health } from '@/components/health-ask';
 import { HoldCard } from '@/components/hold-card';
 import { AREA_LABEL, describeResult } from '@/components/labels';
 import { Button, Card, DayPicker, Field, Row, Screen, T } from '@/components/ui';
@@ -25,6 +26,7 @@ export default function TestScreen() {
   const [day, setDay] = useState(today);
   const [value, setValue] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [health, setHealth] = useState<Health>(null);
   const [saving, setSaving] = useState(false);
   if (!data || !test?.range) return <Screen>{null}</Screen>;
 
@@ -40,6 +42,9 @@ export default function TestScreen() {
     (test.allOut || test.quality === 'explosiveness') &&
     (data.sleep.care.tired.length > 0 || isLowDay(data.checkIns.find((c) => c.day === today()) ?? null));
 
+  // An earlier result is already run, so only today's effort waits for the answer.
+  const asks = test.allOut === true && day === today() && health !== 'fine' && !tired && !data.hold && sore.length === 0;
+
   const save = async () => {
     const number = parseInRange(value, low, high);
     if (number === null) return setProblem(`Type a number from ${trim(low)} to ${trim(high)}.`);
@@ -53,7 +58,7 @@ export default function TestScreen() {
   };
 
   return (
-    <Screen footer={sore.length > 0 || data.hold || (tired && day === today()) ? undefined : <Button label="Save result" kind="main" disabled={saving} onPress={save} />}>
+    <Screen footer={sore.length > 0 || data.hold || (tired && day === today()) || asks ? undefined : <Button label="Save result" kind="main" disabled={saving} onPress={save} />}>
       <Stack.Screen options={{ title: test.name }} />
       {data.hold ? <HoldCard hold={data.hold} ending={{ db, onClear: reload }} /> : null}
       {sore.length > 0 ? (
@@ -73,6 +78,11 @@ export default function TestScreen() {
           <T size="heading">{`Go easy on your ${careful.map((a) => AREA_LABEL[a].toLowerCase()).join(' and ')}`}</T>
           <T>This test asks a lot of it. Skipping is fine: the side stays a question mark, not a zero. If you do it, warm up well and stop when pain goes over 3.</T>
         </Card>
+      ) : null}
+      {asks ? (
+        <HealthAsk title="Before you go all out: do you have one of these?" health={health} onAnswer={setHealth}>
+          <T>This test pushes your heart to its limit. A doctor can tell you if that is fine for you. Until then the side stays a question mark, not a zero.</T>
+        </HealthAsk>
       ) : null}
       <Card>
         <T size="heading">How to do it</T>
