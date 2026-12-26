@@ -12,7 +12,8 @@ fail() {
   adb exec-out screencap -p > screenshots/failed.png
   crash=$(adb logcat -d -b crash | tail -25 | tr '\n' '~' | sed 's/%/%25/g; s/~/%0A/g')
   seen=$(screen | grep -oE '(text|content-desc)="[^"]+"' | tr '\n' ' ' | cut -c1-600)
-  echo "::error title=$1::On screen: $seen%0A$crash"
+  asked=$(cat server.log 2>/dev/null | tail -5 | tr '\n' '~' | sed 's/%/%25/g; s/~/%0A/g')
+  echo "::error title=$1::On screen: $seen%0A$crash%0AUpdate server: $asked"
   exit 1
 }
 
@@ -168,9 +169,12 @@ tap 'Check for updates'
 wait_for 'check right now'
 adb exec-out screencap -p > screenshots/no-internet.png
 
-python3 -m http.server 8000 --directory server > /dev/null 2>&1 &
+python3 -u -m http.server 8000 --directory server > server.log 2>&1 &
 server=$!
 trap 'kill $server' EXIT
+# The app only looks once when Today opens, so the server has to be ready first.
+curl -sf --retry 20 --retry-delay 1 --retry-connrefused http://localhost:8000/releases/latest/download/update.json ||
+  fail 'The update server did not start'
 adb shell input keyevent BACK
 wait_for 'is ready'
 wait_for 'A test note'

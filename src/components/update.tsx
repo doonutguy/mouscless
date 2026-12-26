@@ -2,8 +2,8 @@ import * as Application from 'expo-application';
 import { Directory, File, Paths } from 'expo-file-system';
 import { startActivityAsync } from 'expo-intent-launcher';
 import { useFocusEffect } from 'expo-router';
-import { useSyncExternalStore } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useCallback, useSyncExternalStore } from 'react';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 
 import { findUpdate, updateUrl, type Update } from '@/lib/update';
 
@@ -52,7 +52,7 @@ async function checkQuietly() {
     const update = await findUpdate(BUILD);
     if (update && state.progress === null) set({ update });
   } catch {
-    // Try again the next time Today is opened.
+    // Try again the next time Today or the app is opened.
     lastQuietCheck = 0;
   }
 }
@@ -112,9 +112,16 @@ async function download(update: Update): Promise<File> {
 /** On Today, and only when there is something to install. */
 export function UpdateWhenReady() {
   const { update } = useUpdate();
-  useFocusEffect(() => {
-    checkQuietly();
-  });
+  useFocusEffect(
+    useCallback(() => {
+      checkQuietly();
+      // Coming back to the app after a while doesn't count as opening the screen.
+      const watch = AppState.addEventListener('change', (now) => {
+        if (now === 'active') checkQuietly();
+      });
+      return () => watch.remove();
+    }, []),
+  );
   return update ? <UpdateCard /> : null;
 }
 
