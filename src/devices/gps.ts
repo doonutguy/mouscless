@@ -23,6 +23,24 @@ export async function gpsProblem(): Promise<string | null> {
   return null;
 }
 
+export const mayUseGps = async () => Platform.OS !== 'web' && (await Location.getForegroundPermissionsAsync()).granted;
+
+/** As exact as the recording wants it. See track.ts. */
+const READY_METRES = 25;
+
+/**
+ * Wakes up GPS before the start. Finding satellites can take half a minute, and
+ * without this the first metres of a run would be missing.
+ */
+export function warmUpGps(onReady: (ready: boolean) => void): () => void {
+  const watch = Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 }, ({ coords }) =>
+    onReady(coords.accuracy !== null && coords.accuracy <= READY_METRES),
+  );
+  // Starting for real says what is wrong, so a failure here can stay quiet.
+  watch.catch(() => {});
+  return () => void watch.then((w) => w.remove()).catch(() => {});
+}
+
 /** Keeps recording with the screen off. Android shows a notification meanwhile. */
 export async function startGps() {
   await Location.startLocationUpdatesAsync(TRACK_TASK, {

@@ -113,6 +113,21 @@ async function syncDays(db: Db, allowed: Set<ReadType>, first: Day, now: Date) {
   for (const d of days.values()) if (d.day <= today()) await saveDeviceDay(db, d);
 }
 
+/** `blocked` when Android was told not to share weight. Null when no scale has shared any. */
+export type ScaleWeight = { kg: number; at: number; source: string } | 'blocked' | null;
+
+/** The newest weigh-in another app shared, for showing that the scale gets through. */
+export async function latestWeight(): Promise<ScaleWeight> {
+  if (!(await allowedTypes()).has('Weight')) return 'blocked';
+  const { records } = await readRecords('Weight', {
+    timeRangeFilter: between(at(addDays(today(), -DAYS_BACK), 0), new Date()),
+    ascendingOrder: false,
+    pageSize: 1,
+  });
+  const r = records[0];
+  return r ? { kg: r.weight.inKilograms, at: Date.parse(r.time), source: r.metadata?.dataOrigin ?? '' } : null;
+}
+
 async function syncWeights(db: Db, range: TimeRangeFilter) {
   const { records } = await readRecords('Weight', { timeRangeFilter: range });
   for (const r of records) {

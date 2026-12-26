@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { describeGap, HOW, MEASURE_LABEL, PAIR } from '@/components/labels';
@@ -6,6 +6,7 @@ import { LineChart, type Line } from '@/components/line-chart';
 import { Button, Card, Choice, Field, PageTitle, Row, Screen, Stat, T } from '@/components/ui';
 import { colors } from '@/components/theme';
 import { useLoad } from '@/components/use-load';
+import { useAfterSync } from '@/devices/sync';
 import { formatDay, today } from '@/lib/dates';
 import { deleteMeasurement, listMeasurements, MEASURES, saveMeasurement, type Measure, type Measurement } from '@/lib/db';
 import { parseInRange, trim } from '@/lib/numbers';
@@ -37,6 +38,7 @@ const isPair = (shown: Shown): shown is Pair => (PAIRS as readonly string[]).inc
 
 export default function Body() {
   const { db, data, reload } = useLoad(listMeasurements);
+  useAfterSync(useCallback(() => void reload(), [reload]));
   const [text, setText] = useState(BLANK);
   const [message, setMessage] = useState<string | null>(null);
   const [shown, setShown] = useState<Shown>('weight_kg');
