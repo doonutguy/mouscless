@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { HealthAsk, type Health } from '@/components/health-ask';
 import { FOCUS_LABEL } from '@/components/labels';
 import { SessionRow } from '@/components/plan-card';
 import { Bar, Button, Card, Choice, Row, Screen, T, Tick } from '@/components/ui';
@@ -119,6 +120,7 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
   const [longest, setLongest] = useState<`${Longest}`>(`${plan?.longest ?? 120}`);
   const [kneeSide, setKneeSide] = useState<KneeSide>(plan?.kneeSide ?? 'both');
   const [jointsFirst, setJointsFirst] = useState(plan?.jointsFirst ?? false);
+  const [health, setHealth] = useState<Health>(null);
   const [saving, setSaving] = useState(false);
   const save = async (start_day: string) => {
     setSaving(true);
@@ -158,9 +160,19 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
           <T size="small" tone="quiet">For spots that hurt often. The plan then picks kinder exercises. It is not a treatment: pain that stays for weeks or gets worse needs a doctor or physio.</T>
         </View>
         <T size="small" tone="quiet">Pick what you can do on a bad week. Four days you do beat six days you skip. New to training? Start with 3.</T>
-        <Button label={plan ? 'Save' : 'Start my plan'} kind="main" disabled={saving} onPress={() => save(plan?.start_day ?? today())} />
-        {plan ? <Button label="Save and start again from week 1" disabled={saving} onPress={() => save(today())} /> : null}
       </Card>
+      {health === 'fine' ? null : (
+        <HealthAsk title="The plan has hard days. Do you have one of these?" health={health} onAnswer={setHealth}>
+          <T>Hard running and heavy weights may be fine for you, but a doctor should say so, not an app. Easy walks are a good start until then.</T>
+          <Button label="A doctor said hard training is fine" onPress={() => setHealth('fine')} />
+        </HealthAsk>
+      )}
+      {health === 'fine' ? (
+        <>
+          <Button label={plan ? 'Save' : 'Start my plan'} kind="main" disabled={saving} onPress={() => save(plan?.start_day ?? today())} />
+          {plan ? <Button label="Save and start again from week 1" disabled={saving} onPress={() => save(today())} /> : null}
+        </>
+      ) : null}
     </Screen>
   );
 }

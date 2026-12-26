@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { HealthAsk, type Health } from '@/components/health-ask';
 import { HoldCard } from '@/components/hold-card';
 import { AREA_LABEL, describeResult } from '@/components/labels';
 import { Button, Card, DayPicker, Field, Row, Screen, T } from '@/components/ui';
@@ -18,13 +19,6 @@ import { findTest } from '@/lib/qualities';
 
 const load = async (db: Db) => ({ results: await listResults(db), checkIns: await listCheckIns(db), plan: await getPlan(db), sleep: (await loadPlanDay(db, today())).sleep, hold: holdOf(await listSigns(db)) });
 
-const HEALTH_ASKS = [
-  'Chest pain or pressure, at rest or when you move',
-  'Fainting, or getting dizzy when you train',
-  'A known heart, lung or kidney disease',
-  'Diabetes',
-];
-
 export default function TestScreen() {
   const test = findTest(useLocalSearchParams<{ id: string }>().id);
   const router = useRouter();
@@ -32,7 +26,7 @@ export default function TestScreen() {
   const [day, setDay] = useState(today);
   const [value, setValue] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const [health, setHealth] = useState<'fine' | 'ask' | null>(null);
+  const [health, setHealth] = useState<Health>(null);
   const [saving, setSaving] = useState(false);
   if (!data || !test?.range) return <Screen>{null}</Screen>;
 
@@ -86,18 +80,9 @@ export default function TestScreen() {
         </Card>
       ) : null}
       {asks ? (
-        <Card>
-          <T size="heading">{health === 'ask' ? 'Ask a doctor first' : 'Before you go all out: do you have one of these?'}</T>
-          {health === 'ask' ? (
-            <T>This test pushes your heart to its limit. A doctor can tell you if that is fine for you. Until then the side stays a question mark, not a zero. Chest pain right now? Call emergency services.</T>
-          ) : (
-            <>
-              {HEALTH_ASKS.map((q) => <T key={q}>{`• ${q}`}</T>)}
-              <Button label="None of these" onPress={() => setHealth('fine')} />
-              <Button label="One or more" onPress={() => setHealth('ask')} />
-            </>
-          )}
-        </Card>
+        <HealthAsk title="Before you go all out: do you have one of these?" health={health} onAnswer={setHealth}>
+          <T>This test pushes your heart to its limit. A doctor can tell you if that is fine for you. Until then the side stays a question mark, not a zero.</T>
+        </HealthAsk>
       ) : null}
       <Card>
         <T size="heading">How to do it</T>
