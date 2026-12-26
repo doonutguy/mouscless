@@ -14,7 +14,7 @@ import type { Area } from './pain.ts';
 import type { Place } from './plan.ts';
 
 /** Spots the plan knows a kinder version for. */
-export const GENTLE_AREAS = ['knee', 'back', 'neck'] as const satisfies readonly Area[];
+export const GENTLE_AREAS = ['knee', 'back', 'neck', 'elbow', 'wrist', 'ankle'] as const satisfies readonly Area[];
 export type GentleArea = (typeof GENTLE_AREAS)[number];
 
 /** Best first. The first one that fits the place and today's sore spots is used. */
@@ -47,6 +47,28 @@ const KINDER: Record<GentleArea, Record<string, string[]>> = {
     hollow: ['deadbug'],
   },
   neck: { pike: ['closepushup'], curlup: ['deadbug'] },
+  elbow: {
+    pullup: ['pulldown', 'australian'],
+    dip: ['chestpress', 'inclinepushup'],
+    closepushup: ['inclinepushup'],
+    row: ['cablerow'],
+    climbhard: ['traverse'],
+  },
+  wrist: {
+    bench: ['dbbench'],
+    pushup: ['inclinepushup'],
+    closepushup: ['inclinepushup'],
+    pike: ['inclinepushup'],
+    climbhard: ['traverse'],
+  },
+  ankle: {
+    jumps: ['swing', 'hipbridge'],
+    jumpsup: ['hipthrust', 'bridge'],
+    sprints: ['bikehard', 'bike', 'inclinewalk'],
+    hillsprints: ['bikehard', 'bike', 'inclinewalk'],
+    fourbyfour: ['bikehard', 'bike', 'inclinewalk'],
+    climbhard: ['traverse'],
+  },
 };
 /** Only for a day when it hurts too much: these are fine otherwise. */
 const WHEN_SORE: Partial<Record<Area, Record<string, string[]>>> = {
@@ -102,5 +124,17 @@ export const HABITS: Record<GentleArea, string[]> = {
     'Bring the screen up to your eyes, instead of your eyes down to the screen.',
     'Your pillow should fill the gap, so your nose points straight ahead and not up or down.',
     'Sleeping on your belly keeps your neck turned all night. Your side or back is kinder.',
+  ],
+  elbow: [
+    'Grip less hard than you think you need. Bars, bags and the mouse all count.',
+    'Leave a day between two days of pulling or climbing. Tendons are slower than muscles.',
+  ],
+  wrist: [
+    'Keep your wrists straight when you type, and the mouse close to you.',
+    'Do push-ups on dumbbells or handles, so your wrists don’t bend all the way back.',
+  ],
+  ankle: [
+    'Run on flat, even ground first. Sand, stones and kerbs come later.',
+    'Swollen, or you can’t put weight on it after a twist? Let a doctor look at it before you run.',
   ],
 };

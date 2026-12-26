@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 
 import { DrillList } from '@/components/drill-card';
+import { HoldCard } from '@/components/hold-card';
 import { AREA_LABEL, QUALITY } from '@/components/labels';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
@@ -36,12 +37,15 @@ export default function SessionScreen() {
   if (!data || !isSession(key)) return <Screen>{null}</Screen>;
 
   const session = SESSIONS[key];
-  const { plan, checkIn, ticks, sets, open, recentRuns, recentSwims, diary, swaps } = data;
+  const { plan, checkIn, ticks, sets, open, recentRuns, recentSwims, diary, hold } = data;
+  // While hard training waits, a saved swap could bring it back.
+  const swaps = hold ? [] : data.swaps;
   const info = plan ? weekInfo(plan, day) : null;
   const place = plan?.place ?? 'gym';
-  const planned = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns, recentSwims, easyOn: plan?.easyOn });
-  const built = { ...planned, ...withSwaps(planned, swaps, sorePlaces(checkIn)) };
-  const twin = SWAP[key];
+  const planned = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns, recentSwims, easyOn: plan?.easyOn, longest: plan?.longest, jointsFirst: plan?.jointsFirst, hold: hold !== null });
+  const built = { ...planned, ...withSwaps(planned, swaps, sorePlaces(checkIn)), ...(hold?.emergency ? { drills: [], leftOut: [] } : {}) };
+  const twin = hold ? undefined : SWAP[key];
+  const saveAs = hold ? null : session.saveAs;
   const covered = isDone(key, day, ticks, diary);
   const tick = ticks.find((t) => t.day === day && t.session === key);
   const soreAreas = [...new Set(built.leftOut.flatMap((l) => l.areas))];
@@ -91,12 +95,12 @@ export default function SessionScreen() {
         />
       );
     }
-    if (tick && session.saveAs === null) {
+    if (tick && saveAs === null) {
       return <Button label="Done. Tap to undo" icon="check" disabled={busy} onPress={() => setTick(false)} />;
     }
     if (tick) return <T bold tone="accent">Done, and saved in your diary.</T>;
     if (built.drills.length === 0) return undefined;
-    switch (session.saveAs) {
+    switch (saveAs) {
       case null:
         return <Button label="Mark as done" icon="check" kind="main" disabled={busy} onPress={() => setTick(true)} />;
       case 'workout':
@@ -111,7 +115,7 @@ export default function SessionScreen() {
             label="Done, save it"
             icon="check"
             kind="main"
-            onPress={() => router.push({ pathname: '/activity', params: { kind: savesAs(key, session.saveAs as ActivityKind, built.drills), session: key, day } })}
+            onPress={() => router.push({ pathname: '/activity', params: { kind: savesAs(key, saveAs as ActivityKind, built.drills), session: key, day } })}
           />
         );
     }
@@ -120,16 +124,17 @@ export default function SessionScreen() {
   return (
     <Screen footer={action()}>
       <Stack.Screen options={{ title: session.name }} />
-      <T>{session.why}</T>
+      <T>{hold ? 'A gentle version while you wait for a doctor. A car with a warning light goes to the garage, not to the race.' : session.why}</T>
       <T size="small" tone="quiet">{`Trains ${session.trains.map((q) => QUALITY[q].label.toLowerCase()).join(', ')}`}</T>
       {covered && !tick ? <T bold tone="accent">You already trained for this today. It counts.</T> : null}
+      {hold ? <HoldCard hold={hold} ending={{ db, onClear: reload }} /> : null}
       {!checkIn && day === today() ? (
         <Card>
           <T>Check in first. If you are tired or something hurts, the session adjusts.</T>
           <Button label="Check in" onPress={() => router.push('/checkin')} />
         </Card>
       ) : null}
-      {built.light && key !== 'armor' ? (
+      {built.light && !hold && key !== 'armor' ? (
         <Card>
           <T bold tone="accent">Lighter today</T>
           <T>
@@ -139,7 +144,7 @@ export default function SessionScreen() {
           </T>
         </Card>
       ) : null}
-      {key === 'speed' && info && plan ? (
+      {key === 'speed' && !hold && info && plan ? (
         <T bold tone="accent">{speedNote(info, daysBetween(plan.start_day, day) < WEEKS_PER_BLOCK * 7)}</T>
       ) : null}
       {built.leftOut.length > 0 ? (
@@ -165,7 +170,7 @@ export default function SessionScreen() {
       ) : null}
       {built.drills.length > 0 ? (
         <>
-          <DrillList drills={built.drills} hint={hint} onSwap={tick ? undefined : swap} />
+          <DrillList drills={built.drills} hint={hint} onSwap={tick || hold ? undefined : swap} />
           {swaps.length > 0 && !tick ? (
             <Button
               label="Undo swaps"
@@ -179,13 +184,13 @@ export default function SessionScreen() {
             />
           ) : null}
           <T size="small" tone="quiet">
-            {session.saveAs === 'workout'
+            {saveAs === 'workout'
               ? 'Tap one to see how. Rest 2 to 3 minutes between heavy sets. Stop at any sharp pain.'
               : 'Tap one to see how. Stop at any sharp pain.'}
           </T>
         </>
       ) : (
-        <T bold>Nothing safe is left in this session today. Take a gentle walk or rest instead.</T>
+        <T bold>{hold?.emergency ? 'No training now. Get help first.' : 'Nothing safe is left in this session today. Take a gentle walk or rest instead.'}</T>
       )}
       {twin && !covered && !tick ? (
         <Button label={`Swap for: ${SESSIONS[twin].name}`} onPress={() => router.replace({ pathname: '/session/[key]', params: { key: twin, day } })} />

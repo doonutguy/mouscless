@@ -1,17 +1,16 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Icon } from '@/components/icon';
 import { FOCUS_LABEL } from '@/components/labels';
 import { SessionRow } from '@/components/plan-card';
-import { Bar, Button, Card, Choice, Row, Screen, T } from '@/components/ui';
+import { Bar, Button, Card, Choice, Row, Screen, T, Tick } from '@/components/ui';
 import { colors } from '@/components/theme';
 import { useLoad } from '@/components/use-load';
 import { addDays, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { GENTLE_AREAS, type GentleArea } from '@/lib/gentle';
 import type { Area } from '@/lib/pain';
-import { DAY_COUNTS, isDone, planWeek, SPORTS, weekInfo, type DayCount, type Place, type PlanSettings, type Sport } from '@/lib/plan';
+import { DAY_COUNTS, isDone, LONGEST, planWeek, SPORTS, weekInfo, type DayCount, type Longest, type Place, type PlanSettings, type Sport } from '@/lib/plan';
 import { loadPlanDay, savePlan } from '@/lib/predator-db';
 
 const DAYS = DAY_COUNTS.map((n) => ({ value: String(n) as `${DayCount}`, label: String(n) }));
@@ -19,10 +18,11 @@ const PLACES: { value: Place; label: string }[] = [
   { value: 'gym', label: 'Gym' },
   { value: 'home', label: 'Home' },
 ];
+const LENGTHS = LONGEST.map((n) => ({ value: `${n}` as `${Longest}`, label: `${n} min` }));
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const SPORT_LABEL: Record<Sport, string> = { run: 'Running and jogging', swim: 'Swimming', calis: 'Calisthenics', climb: 'Climbing' };
-const EASY_LABEL: Record<GentleArea, string> = { knee: 'Knees', back: 'Lower back', neck: 'Neck' };
+const EASY_LABEL: Record<GentleArea, string> = { knee: 'Knees', back: 'Lower back', neck: 'Neck', elbow: 'Elbows', wrist: 'Wrists', ankle: 'Ankles and feet' };
 /** Each pair does the same job in the plan, so one of the two has to stay. */
 const PAIR_OF: Record<Sport, Sport> = { run: 'swim', swim: 'run', calis: 'climb', climb: 'calis' };
 
@@ -95,11 +95,13 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
   const [place, setPlace] = useState<Place>(plan?.place ?? 'gym');
   const [sports, setSports] = useState<Sport[]>(plan?.sports ?? [...SPORTS]);
   const [easyOn, setEasyOn] = useState<Area[]>(plan?.easyOn ?? []);
+  const [longest, setLongest] = useState<`${Longest}`>(`${plan?.longest ?? 120}`);
+  const [jointsFirst, setJointsFirst] = useState(plan?.jointsFirst ?? false);
   const [saving, setSaving] = useState(false);
   const save = async (start_day: string) => {
     setSaving(true);
     try {
-      await onSave({ start_day, days: Number(days) as DayCount, place, sports, easyOn });
+      await onSave({ start_day, days: Number(days) as DayCount, place, sports, easyOn, longest: Number(longest) as Longest, jointsFirst });
     } finally {
       setSaving(false);
     }
@@ -118,6 +120,12 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
           })}
           <T size="small" tone="quiet">The plan needs running or swimming for your heart, and calisthenics or climbing for body control.</T>
         </View>
+        <Choice label="Your longest session" options={LENGTHS} value={longest} onChange={setLongest} />
+        <View style={styles.sports}>
+          <T size="small" tone="quiet">What matters first?</T>
+          <Tick label="Joints that don’t hurt" on={jointsFirst} onPress={() => setJointsFirst(!jointsFirst)} />
+          <T size="small" tone="quiet">Doubles the daily work for your neck, back and joints, to about 15 minutes.</T>
+        </View>
         <View style={styles.sports}>
           <T size="small" tone="quiet">Go easy on</T>
           {GENTLE_AREAS.map((a) => {
@@ -134,26 +142,10 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
   );
 }
 
-function Tick({ label, on, locked = false, onPress }: { label: string; on: boolean; locked?: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: on, disabled: locked }}
-      disabled={locked}
-      onPress={onPress}
-      style={[styles.sport, on && { backgroundColor: colors.text }]}>
-      <T bold={on} style={[styles.fill, on && { color: colors.background }]}>{label}</T>
-      {on ? <Icon name="check" color={colors.background} size={22} /> : null}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   week: { gap: 8 },
   sports: { gap: 8 },
-  sport: { flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.field },
   name: { width: 36 },
   rest: { minHeight: 40, paddingHorizontal: 14, gap: 10 },
   blocks: { flexDirection: 'row', gap: 10, alignItems: 'flex-end' },

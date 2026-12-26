@@ -54,8 +54,10 @@ export default function WorkoutScreen() {
                 recentRuns: day.recentRuns,
                 recentSwims: day.recentSwims,
                 easyOn: day.plan?.easyOn,
+                longest: day.plan?.longest,
+                hold: day.hold !== null,
               }),
-              await listSwaps(d, planned.day, planned.session),
+              day.hold ? [] : await listSwaps(d, planned.day, planned.session),
               sorePlaces(day.checkIn),
             ).drills
           : [];
