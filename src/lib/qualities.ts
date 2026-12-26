@@ -53,8 +53,10 @@ const same = (zero: number, hundred: number): Record<Sex, Marks> => ({ male: [ze
 const SPRINT_METRES = 30;
 
 export const TESTS: Test[] = [
-  // 100 is about the middle of raw powerlifting competitors in the middle
-  // weight classes (OpenPowerlifting, summarised by Fitness Volt).
+  // Our choice of 100: strong, but below the top tenth of young men and women
+  // who compete in lifting. Those squat 2.83 and 2.26, bench 1.95 and 1.35, and
+  // deadlift 3.25 and 2.66 times their weight (van den Hoek and others, Journal
+  // of Science and Medicine in Sport 2024).
   {
     id: 'squat', quality: 'strength', name: 'Back squat', unit: '× bodyweight', from: 'log', loads: ['back', 'hip', 'knee'],
     marks: { male: [0.5, 2.2], female: [0.4, 1.7] },

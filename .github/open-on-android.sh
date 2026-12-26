@@ -11,7 +11,7 @@ screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
 fail() {
   adb exec-out screencap -p > screenshots/failed.png
   crash=$(adb logcat -d -b crash | tail -25 | tr '\n' '~' | sed 's/%/%25/g; s/~/%0A/g')
-  seen=$(screen | grep -oE '(text|content-desc)="[^"]+"' | tr '\n' ' ' | cut -c1-600)
+  seen=$(screen | grep -oE '(text|content-desc)="[^"]+"' | tr '\n' ' ' | cut -c1-2500)
   asked=$(cat server.log 2>/dev/null | tail -5 | tr '\n' '~' | sed 's/%/%25/g; s/~/%0A/g')
   echo "::error title=$1::On screen: $seen%0A$crash%0AUpdate server: $asked"
   exit 1
@@ -57,20 +57,56 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb logcat -c
 open_app() { adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null; }
 installed() { adb shell dumpsys package "$APP" | grep -oE 'versionCode=[0-9]+' | head -1 | cut -d= -f2; }
+go_to() { adb shell am start -a android.intent.action.VIEW -d "mouscless://$1" "$APP" > /dev/null; }
 open_app
 
+# The how-to notes. After reading one, the rest are hidden, because they move
+# everything below them down.
+wait_for 'Today is your dashboard'
+adb exec-out screencap -p > screenshots/how-to.png
+tap 'Got it'
+wait_for 'Your performance map'
+tap 'All notes'
+wait_for 'What works without internet'
+adb exec-out screencap -p > screenshots/guide.png
+for _ in 1 2 3 4 5 6; do adb shell input swipe 500 1700 500 500 200; done
+scroll_to 'Hide them all'
+tap 'Hide them all'
+wait_for 'You have read or hidden them all'
+adb shell input keyevent BACK
+
 wait_for 'Performance'
+if screen | grep -qF 'Got it'; then fail 'A hidden note came back'; fi
 adb exec-out screencap -p > screenshots/today.png
-# The performance map waits on both sides of the calories.
+# The performance map waits on both sides of the calories. When neither page can
+# be found, the app moved without noticing it.
+# The swipes are as slow as a calm thumb. In 20 tries, all 12 swipes of 300 ms or
+# more arrived, but 2 of the 8 faster ones did nothing: the simulated phone then
+# passes on too few touch points for Android to see a swipe.
+page() {
+  for _ in 1 2 3 4; do
+    seen=$(screen)
+    grep -qF 'sides tested' <<< "$seen" && echo map && return
+    grep -qF 'How much should you eat' <<< "$seen" && echo calories && return
+    sleep 1
+  done
+  echo lost
+}
 for way in '150 900 950 900' '950 900 150 900'; do
-  adb shell input swipe $way 200
-  sleep 1
-  wait_for 'sides tested'
+  # A busy simulated phone can still lose a whole swipe. Then the calories simply
+  # stay, so swipe again. An app that lost its place fails at once.
+  for try in 1 2 3; do
+    adb shell input swipe $way 500
+    sleep 2
+    now=$(page)
+    [ "$now" = calories ] || break
+    echo "::notice title=Swipe::Swipe $try ($way) did nothing."
+  done
+  [ "$now" = map ] || fail "The swipe $way ended on: $now"
   adb exec-out screencap -p > screenshots/performance.png
-  scroll_up
-  tap 'Calories'
-  sleep 1
-  if screen | grep -qF 'sides tested'; then fail 'The map did not make room for the calories'; fi
+  tap 'Calories"'
+  sleep 2
+  [ "$(page)" = calories ] || fail "The calories did not come back after the swipe $way"
 done
 scroll_to 'Check in'
 tap 'Check in'
@@ -138,7 +174,6 @@ for p in health.READ_STEPS health.READ_SLEEP health.READ_HEART_RATE health.READ_
   ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
   adb shell pm grant "$APP" "android.permission.$p" || fail "Can't allow $p"
 done
-go_to() { adb shell am start -a android.intent.action.VIEW -d "mouscless://$1" "$APP" > /dev/null; }
 go_to exercise/deadlift
 wait_for 'Bar over the middle'
 adb exec-out screencap -p > screenshots/exercise.png
@@ -151,7 +186,8 @@ adb shell pidof "$APP" > /dev/null || fail 'The app stopped while a drawing move
 adb shell settings put global transition_animation_scale 0
 adb shell input keyevent BACK
 go_to music
-wait_for 'Find in Spotify'
+# Far enough down that the buttons above it are in view, below the how-to note.
+scroll_to 'about 165 beats'
 tap 'Paste link'
 wait_for 'No Spotify playlist was copied'
 adb exec-out screencap -p > screenshots/music.png
@@ -168,12 +204,23 @@ tap 'Connect"'
 wait_for 'Spotify app is not on this phone'
 adb exec-out screencap -p > screenshots/music-no-spotify.png
 adb shell input keyevent BACK
+# A stand-in for a scale's app puts 82.4 kg in Health Connect. It has to show up.
+adb install fake-scale.apk || fail 'The fake scale did not install'
+adb shell pm grant com.example.fakescale android.permission.health.WRITE_WEIGHT || fail "Can't allow the fake scale"
+adb shell am start -n com.example.fakescale/.MainActivity > /dev/null
+wait_for 'Weigh-in saved'
 go_to devices
 wait_for 'Read now'
 tap 'Read now'
-sleep 5
+wait_for '82.4'
 if screen | grep -qE 'did not (answer|work)'; then fail 'Health Connect could not be read'; fi
 adb exec-out screencap -p > screenshots/devices.png
+go_to body
+wait_for '82.4'
+adb exec-out screencap -p > screenshots/weight-from-scale.png
+echo '::notice title=Scale::A weigh-in from another app reached Body through Health Connect.'
+go_to devices
+wait_for 'Find a sensor'
 tap 'Find a sensor'
 sleep 4
 adb exec-out screencap -p > screenshots/find-sensor.png
@@ -192,7 +239,7 @@ move() {
 }
 move 3
 go_to 'track?kind=run'
-wait_for 'Track it with GPS'
+wait_for 'GPS is ready'
 tap 'Start'
 move 30
 adb exec-out screencap -p > screenshots/run.png
@@ -222,6 +269,9 @@ wait_for 'Performance'
 tap 'About you'
 wait_for 'Year of birth'
 scroll_to 'Check for updates'
+# It can sit half under the edge of the screen.
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
 tap 'Check for updates'
 wait_for 'check right now'
 adb exec-out screencap -p > screenshots/no-internet.png
@@ -263,6 +313,28 @@ tap 'Food'
 wait_for 'Is that everything you ate?'
 wait_for 'Almonds'
 adb exec-out screencap -p > screenshots/after-update.png
+
+# Work hours and a reminder. Last, because they move the start of the diary day.
+go_to work-hours
+wait_for 'When do you work?'
+tap 'Start'
+adb shell input text 0900
+tap 'End'
+adb shell input text 1700
+sleep 1
+tap 'Save'
+wait_for 'Your work hours'
+go_to sleep
+wait_for 'Your next sleep'
+adb exec-out screencap -p > screenshots/sleep.png
+scroll_to 'Drill sergeant'
+# It can sit half under the edge of the screen.
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
+tap 'Drill sergeant'
+sleep 5
+adb exec-out screencap -p > screenshots/reminders.png
+adb shell dumpsys alarm | grep -q "NOTIFICATION_EVENT" || fail 'No reminder was planned'
 
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped after the update'
 echo "::notice title=Opened and updated on Android::A food was saved, the app updated itself from build $before to $(installed), and the food was still there."

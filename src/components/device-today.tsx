@@ -67,7 +67,7 @@ export function DeviceToday({ onAdded }: { onAdded: () => Promise<void> }) {
         </Card>
       ) : null}
       {days.length === 0 && !sensor ? (
-        <Button label="Connect a watch or sensor" icon="watch" onPress={() => router.push('/devices')} />
+        <Button label="Connect a scale or watch" icon="watch" onPress={() => router.push('/devices')} />
       ) : null}
     </>
   );

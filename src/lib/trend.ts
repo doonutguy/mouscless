@@ -5,6 +5,19 @@ export type WeighIn = { day: Day; weight_kg: number };
 export const TREND_DAYS = 28;
 const MIN_SPAN_DAYS = 14;
 const MIN_WEIGH_INS = 4;
+/** A slower loss than this can't be told from water. Ours. */
+const MIN_LOSS_KG_PER_WEEK = 0.1;
+
+/** After this long, a pause from losing weight is a good idea. Ours. */
+const LONG_DIET_WEEKS = 12;
+
+/** True when weight went down in each of the last three 4-week stretches, by more than the scale's noise. */
+export function losingForLong(weighIns: WeighIn[], now: Day): boolean {
+  const stretches = (LONG_DIET_WEEKS * 7) / TREND_DAYS;
+  return Array.from({ length: stretches }, (_, i) => weeklyChange(weighIns, addDays(now, -i * TREND_DAYS))).every(
+    (change) => change !== null && change <= -MIN_LOSS_KG_PER_WEEK,
+  );
+}
 
 /**
  * Weight change in kg per week over the last four weeks, from a straight line

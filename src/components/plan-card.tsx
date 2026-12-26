@@ -60,6 +60,7 @@ const LOOK: Record<SessionKey, { icon: IconName; color: string }> = {
   swimeasy: { icon: 'swim', color: KIND_COLOR.swim },
   flow: { icon: 'flexibility', color: KIND_COLOR.other },
   armor: { icon: 'joints', color: KIND_COLOR.other },
+  desk: { icon: 'flexibility', color: KIND_COLOR.other },
 };
 
 export function SessionRow({ session, day, done, label }: { session: SessionKey; day: Day; done: boolean; label?: string }) {

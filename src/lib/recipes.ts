@@ -1,3 +1,4 @@
+import { MADE_OF, type Avoid } from './avoid.ts';
 import { INGREDIENTS, type Ingredient } from './ingredients.ts';
 
 /**
@@ -14,14 +15,15 @@ export type Recipe = {
   nice?: Partial<Record<Ingredient, number>>;
   /** Things most kitchens have. Not counted, because they add next to nothing. */
   also?: string;
+  /** Never name an extra that someone may avoid, such as nuts. The app leaves it out, so the text must too. */
   steps: string[];
 };
 
 export const RECIPES: Recipe[] = [
   {
-    name: 'Peanut butter banana oats', minutes: 7, meal: 'breakfast',
+    name: 'Banana oats', minutes: 7, meal: 'breakfast',
     needs: { oats: 70, milk: 250, banana: 120 }, nice: { peanutbutter: 20, whey: 25 }, also: 'cinnamon',
-    steps: ['Simmer the oats in the milk for 5 minutes, stirring.', 'Take off the heat and stir in the protein powder, if you use it.', 'Top with sliced banana and peanut butter.'],
+    steps: ['Simmer the oats in the milk for 5 minutes, stirring.', 'Take off the heat and stir in the protein powder, if you use it.', 'Top with sliced banana and the other extras.'],
   },
   {
     name: 'Overnight oats with berries', minutes: 5, meal: 'breakfast',
@@ -39,7 +41,7 @@ export const RECIPES: Recipe[] = [
     steps: ['Fry the onion and pepper in the oil for 6 minutes.', 'Add the spices and tomatoes and simmer for 10 minutes.', 'Make small wells, crack in the eggs, cover, and cook until the whites are set.', 'Crumble feta on top and eat with bread.'],
   },
   {
-    name: 'Yogurt bowl with fruit and nuts', minutes: 3, meal: 'breakfast',
+    name: 'Yogurt bowl with fruit', minutes: 3, meal: 'breakfast',
     needs: { greek: 250, banana: 120 }, nice: { berries: 80, walnuts: 20, honey: 10, oats: 30 },
     steps: ['Put the yogurt in a bowl.', 'Add the sliced banana and everything else on top.'],
   },
@@ -201,7 +203,7 @@ export const RECIPES: Recipe[] = [
   {
     name: 'Cottage cheese with fruit', minutes: 3, meal: 'snack',
     needs: { cottage: 200 }, nice: { berries: 80, apple: 100, honey: 10, walnuts: 15 },
-    steps: ['Put the cottage cheese in a bowl.', 'Add the fruit, nuts and honey.'],
+    steps: ['Put the cottage cheese in a bowl.', 'Add everything else on top.'],
   },
   {
     name: 'Apple with peanut butter', minutes: 2, meal: 'snack',
@@ -215,21 +217,37 @@ export const RECIPES: Recipe[] = [
   },
 ];
 
+/**
+ * Ingredients that usually cost a lot for one meal. Our own rough guess, because
+ * prices differ by country and shop. Eggs, lentils, canned fish and chicken are not in it.
+ */
+const PRICEY = new Set<Ingredient>([
+  'beefmince', 'steak', 'lamb', 'turkey', 'salmon', 'cod', 'shrimp', 'feta', 'mozzarella', 'quinoa', 'avocado', 'whey', 'almonds', 'walnuts',
+]);
+
 const keys = (amounts: Recipe['needs'] | undefined) => Object.keys(amounts ?? {}) as Ingredient[];
 
-export type Kitchen = { have: Set<Ingredient>; never: Set<Ingredient> };
+export type Kitchen = { have: Set<Ingredient>; never: Set<Ingredient>; avoid: Set<Avoid> };
+
+/** Left out of every recipe, by name or because it is in a group like nuts. */
+export function isOut(kitchen: Kitchen, key: Ingredient): boolean {
+  const group = MADE_OF[key];
+  return kitchen.never.has(key) || (group !== undefined && kitchen.avoid.has(group));
+}
 
 export type Idea = {
   recipe: Recipe;
   /** The needed ingredients, plus the extras that are in the kitchen. */
   uses: { key: Ingredient; grams: number }[];
   missing: Ingredient[];
+  /** How many of the needed ingredients are expensive. */
+  pricey: number;
   kcal: number;
   protein_g: number;
 };
 
 export function toIdea(recipe: Recipe, kitchen: Kitchen): Idea {
-  const extras = keys(recipe.nice).filter((k) => kitchen.have.has(k) && !kitchen.never.has(k));
+  const extras = keys(recipe.nice).filter((k) => kitchen.have.has(k) && !isOut(kitchen, k));
   const uses = [
     ...keys(recipe.needs).map((key) => ({ key, grams: recipe.needs[key]! })),
     ...extras.map((key) => ({ key, grams: recipe.nice![key]! })),
@@ -239,6 +257,7 @@ export function toIdea(recipe: Recipe, kitchen: Kitchen): Idea {
     recipe,
     uses,
     missing: keys(recipe.needs).filter((k) => !kitchen.have.has(k)),
+    pricey: keys(recipe.needs).filter((k) => PRICEY.has(k)).length,
     kcal: sum(1),
     protein_g: sum(2),
   };
@@ -246,11 +265,11 @@ export function toIdea(recipe: Recipe, kitchen: Kitchen): Idea {
 
 /**
  * Best first: fewest things to buy, then what fits in the calories left, then
- * most protein. Recipes that need something the person never eats are left out.
+ * what is cheap, then most protein. Recipes that need something the person never eats are left out.
  */
 export function suggestRecipes(kitchen: Kitchen, kcalLeft: number | null): Idea[] {
   const tooMuch = (idea: Idea) => (kcalLeft !== null && idea.kcal > kcalLeft ? 1 : 0);
-  return RECIPES.filter((r) => !keys(r.needs).some((k) => kitchen.never.has(k)))
+  return RECIPES.filter((r) => !keys(r.needs).some((k) => isOut(kitchen, k)))
     .map((r) => toIdea(r, kitchen))
-    .sort((a, b) => a.missing.length - b.missing.length || tooMuch(a) - tooMuch(b) || b.protein_g - a.protein_g);
+    .sort((a, b) => a.missing.length - b.missing.length || tooMuch(a) - tooMuch(b) || a.pricey - b.pricey || b.protein_g - a.protein_g);
 }

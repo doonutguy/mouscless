@@ -17,6 +17,8 @@ export type SwapQuery = {
   sore: Area[];
   /** Ids already in today's session. */
   taken?: string[];
+  /** Ids that ask too much of a spot the plan goes easy on. */
+  avoid?: string[];
 };
 export type Swap = {
   exercise: Exercise;
@@ -26,10 +28,10 @@ export type Swap = {
 };
 
 /** The best few replacements, best first. Empty when nothing safe fits. */
-export function findSwaps(from: Exercise, { reason, where, sore, taken = [] }: SwapQuery, limit = 3): Swap[] {
+export function findSwaps(from: Exercise, { reason, where, sore, taken = [], avoid = [] }: SwapQuery, limit = 3): Swap[] {
   const place: Where = reason === 'gear' ? 'nothing' : where;
   const fits = (x: Exercise) =>
-    x.id !== from.id && !taken.includes(x.id) && x.kind !== 'warm' && hurts(x, sore).length === 0 && possible(x, place, reason === 'gear' ? [] : from.gear);
+    x.id !== from.id && !taken.includes(x.id) && !avoid.includes(x.id) && x.kind !== 'warm' && hurts(x, sore).length === 0 && possible(x, place, reason === 'gear' ? [] : from.gear);
   const easier = easierThan(from);
   const neighbours = NEIGHBOURS[from.pattern] ?? [];
   // Pulling yourself up without a bar has no easy version, so one step up is allowed there.

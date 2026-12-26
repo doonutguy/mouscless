@@ -1,5 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import type { Db } from '@/lib/db';
@@ -10,19 +10,19 @@ const EVERY_MS = 5 * 60_000;
 
 let last = 0;
 let running: Promise<boolean> | null = null;
-const watchers = new Set<() => void>();
+const watchers = new Set<(newWeight: boolean) => void>();
 
 /** Reads new data from Health Connect. False when that failed: old data stays, and the next try comes later. */
 export function syncDevices(db: Db): Promise<boolean> {
   running ??= syncHealth(db)
     .then(
-      () => true,
-      () => false,
+      (newWeight) => ({ ok: true, newWeight }),
+      () => ({ ok: false, newWeight: false }),
     )
-    .then((ok) => {
+    .then(({ ok, newWeight }) => {
       if (ok) last = Date.now();
       running = null;
-      for (const w of watchers) w();
+      for (const w of watchers) w(newWeight);
       return ok;
     });
   return running;
@@ -45,11 +45,21 @@ export function DeviceSync() {
 }
 
 /** Calls back after each read, so a screen that is already open shows the new data. */
-export function useAfterSync(callback: () => void) {
+export function useAfterSync(callback: (newWeight: boolean) => void) {
   useEffect(() => {
     watchers.add(callback);
     return () => {
       watchers.delete(callback);
     };
   }, [callback]);
+}
+
+/**
+ * Calls back only when a scale sent something new. A whole screen that redraws
+ * for nothing can swallow a swipe.
+ */
+export function useAfterNewWeight(callback: () => void) {
+  useAfterSync(useCallback((newWeight: boolean) => {
+    if (newWeight) callback();
+  }, [callback]));
 }
