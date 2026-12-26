@@ -11,7 +11,7 @@ screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
 fail() {
   adb exec-out screencap -p > screenshots/failed.png
   crash=$(adb logcat -d -b crash | tail -25 | tr '\n' '~' | sed 's/%/%25/g; s/~/%0A/g')
-  seen=$(screen | grep -oE '(text|content-desc)="[^"]+"' | tr '\n' ' ' | cut -c1-600)
+  seen=$(screen | grep -oE '(text|content-desc)="[^"]+"' | tr '\n' ' ' | cut -c1-2500)
   asked=$(cat server.log 2>/dev/null | tail -5 | tr '\n' '~' | sed 's/%/%25/g; s/~/%0A/g')
   echo "::error title=$1::On screen: $seen%0A$crash%0AUpdate server: $asked"
   exit 1
@@ -78,16 +78,29 @@ adb shell input keyevent BACK
 wait_for 'Performance'
 if screen | grep -qF 'Got it'; then fail 'A hidden note came back'; fi
 adb exec-out screencap -p > screenshots/today.png
-# The performance map waits on both sides of the calories.
+# The performance map waits on both sides of the calories. When neither page can
+# be found, the app moved without noticing it.
+# The swipes are as slow as a calm thumb. In 20 tries, all 12 swipes of 300 ms or
+# more arrived, but 2 of the 8 faster ones did nothing: the simulated phone then
+# passes on too few touch points for Android to see a swipe.
+page() {
+  for _ in 1 2 3 4; do
+    seen=$(screen)
+    grep -qF 'sides tested' <<< "$seen" && echo map && return
+    grep -qF 'How much should you eat' <<< "$seen" && echo calories && return
+    sleep 1
+  done
+  echo lost
+}
 for way in '150 900 950 900' '950 900 150 900'; do
-  adb shell input swipe $way 200
-  sleep 1
-  wait_for 'sides tested'
+  adb shell input swipe $way 500
+  sleep 2
+  now=$(page)
+  [ "$now" = map ] || fail "The swipe $way ended on: $now"
   adb exec-out screencap -p > screenshots/performance.png
-  scroll_up
-  tap 'Calories'
-  sleep 1
-  if screen | grep -qF 'sides tested'; then fail 'The map did not make room for the calories'; fi
+  tap 'Calories"'
+  sleep 2
+  [ "$(page)" = calories ] || fail "The calories did not come back after the swipe $way"
 done
 scroll_to 'Check in'
 tap 'Check in'

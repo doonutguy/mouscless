@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { colors } from './theme';
 import { T } from './ui';
@@ -47,7 +47,9 @@ export function SwipePages({ names, first, second }: { names: [string, string]; 
         nestedScrollEnabled
         showsHorizontalScrollIndicator={false}
         contentOffset={{ x: width, y: 0 }}
-        onLayout={() => scroller.current?.scrollTo({ x: width * place, animated: false })}
+        // Only the browser needs this: it ignores contentOffset. On a phone, a late
+        // layout could pull the page back in the middle of a swipe.
+        onLayout={Platform.OS === 'web' ? () => scroller.current?.scrollTo({ x: width * place, animated: false }) : undefined}
         // No scrollEventThrottle: Android drops the last event with it, so a quick
         // swipe could show the map while the app still thinks it shows the calories.
         onScroll={settle}
