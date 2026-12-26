@@ -69,7 +69,7 @@ export async function loadReport(db: Db, day: Day): Promise<ReportData> {
     food,
     fullDay,
     kcalTarget: target && Math.round(target.target / 10) * 10,
-    proteinTarget: target && weight ? proteinTarget(weight) : null,
+    proteinTarget: target && weight ? proteinTarget(weight, profile?.goal) : null,
     measured: measurements.find((m) => m.day === day) ?? null,
     score: scoreInput && predatorScore(scoreInput, day),
     question,

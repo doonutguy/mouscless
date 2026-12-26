@@ -20,13 +20,13 @@ export default function FoodScreen() {
   const load = useCallback(
     async (d: Db) => {
       const day = picked ?? today();
-      const [{ target, correction, weight }, entries, before, full] = await Promise.all([
+      const [{ profile, target, correction, weight }, entries, before, full] = await Promise.all([
         loadDayTarget(d, day),
         listFoodEntries(d, day),
         listFoodEntries(d, addDays(day, -1)),
         isFullDay(d, day),
       ]);
-      return { day, target, correction, weight, entries, before, full };
+      return { day, profile, target, correction, weight, entries, before, full };
     },
     [picked],
   );
@@ -35,7 +35,7 @@ export default function FoodScreen() {
   const [copying, setCopying] = useState(false);
   if (!data) return <Screen top>{null}</Screen>;
 
-  const { day, target, correction, weight, entries, before, full } = data;
+  const { day, profile, target, correction, weight, entries, before, full } = data;
   const eaten = entries.reduce((sum, e) => sum + e.kcal, 0);
   const protein = entries.reduce((sum, e) => sum + e.protein_g, 0);
   const aim = target ? roundTarget(target.target) : null;
@@ -52,7 +52,7 @@ export default function FoodScreen() {
                 size={236}
                 rings={[
                   { share: eaten / aim, color: colors.accent },
-                  { share: protein / proteinTarget(weight), color: colors.text },
+                  { share: protein / proteinTarget(weight, profile?.goal), color: colors.text },
                 ]}>
                 <T size="hero" maxFontSizeMultiplier={1} style={styles.left}>{kcal(Math.abs(aim - eaten))}</T>
                 <T size="small" tone="quiet">{eaten <= aim ? 'Calories left' : 'Calories over'}</T>
@@ -60,7 +60,7 @@ export default function FoodScreen() {
             </View>
             <Row>
               <Key color={colors.accent} label="Calories" text={`${kcal(eaten)} of ${kcal(aim)}`} />
-              <Key color={colors.text} label="Protein" text={`${kcal(protein)} of about ${kcal(proteinTarget(weight))} g`} />
+              <Key color={colors.text} label="Protein" text={`${kcal(protein)} of about ${kcal(proteinTarget(weight, profile?.goal))} g`} />
             </Row>
           </>
         ) : (

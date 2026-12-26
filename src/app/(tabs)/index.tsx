@@ -152,8 +152,8 @@ export default function Today() {
           icon="protein"
           color={colors.text}
           value={kcal(protein)}
-          unit={weight && target ? `/ ${kcal(proteinTarget(weight))} g` : 'g'}
-          picture={weight && target ? <Bar share={protein / proteinTarget(weight)} color={colors.text} ticks={20} /> : null}
+          unit={weight && target ? `/ ${kcal(proteinTarget(weight, profile?.goal))} g` : 'g'}
+          picture={weight && target ? <Bar share={protein / proteinTarget(weight, profile?.goal)} color={colors.text} ticks={20} /> : null}
           onPress={() => router.navigate('/food')}
         />
       </Row>
@@ -322,6 +322,9 @@ function TargetParts({ target }: { target: Target }) {
           <Part label={target.goal > 0 ? 'Extra to gain muscle' : 'Less to lose fat'} value={signed(target.goal)} />
         ) : null}
       </View>
+      {target.tooLight ? (
+        <T size="small">You are too light for your height to lose more, so nothing is taken off. Change your goal under About you.</T>
+      ) : null}
       {target.raisedToResting ? (
         <T size="small" tone="quiet">Kept at what your body burns at rest. The app does not go lower.</T>
       ) : null}
