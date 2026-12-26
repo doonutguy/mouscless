@@ -1,0 +1,77 @@
+/** Sore spots, staying whole, and sleep. In each shelf, the easiest paper comes first. */
+import type { LinkedPaper, Paper } from './types.ts';
+
+export const CARE_PAPERS: Paper[] = [
+  {
+    id: 'PMC5704377', shelf: 'pain', name: 'A warm-up that prevents soccer injuries', level: 1, who: 'both', trust: 'medium', areas: ['knee', 'ankle', 'hip'], qualities: ['joints'],
+    tip: 'Table 1 is the whole warm-up, so you can try it. In Table 3, find the study where it did not work, and look at the age of the players.',
+    purpose: 'Soccer breaks ankles, knees and thighs, often without anyone touching you. FIFA made a 20-minute warm-up against that. The authors asked if it does its job.',
+    method: 'They joined 6 experiments with 6,344 players, three with men and three with women. Teams did the FIFA 11+ or their usual warm-up for 4.5 to 9 months, and somebody counted the injuries.',
+    found: 'Around 30 percent fewer injuries with the FIFA 11+. The true number probably lies somewhere between 7 and 48 percent fewer.',
+    limits: ['The six studies disagree a lot (I² of 91 percent), so 30 percent is an average of very different results.', 'Most players were 13 to 25. In the one study with men over 40, training once a week, it made no clear difference overall.', 'Coaches and players knew who did the special warm-up. In some teams, the coach or a parent wrote down the injuries.', 'They say no bad results were hidden in a drawer, but with six studies you can hardly check that.'],
+    use: 'Do it before soccer, at least twice a week, for 10 to 12 weeks before you judge it. It is like brushing your teeth: one time does nothing. Watch that your knee stays above your foot when you land.',
+    words: [['Relative risk (RR)', 'Your risk compared with the other group. 0.70 means 30 percent less.'], ['Eccentric', 'A muscle working while it gets longer, such as lowering yourself slowly.'], ['Plyometrics', 'Jump training.'], ['Proprioception', 'Your sense of where your body is, even with closed eyes.'], ['Control group', 'The people who carry on as usual, so you know what would have happened anyway.'], ['Publication bias', 'Good news gets printed and bad news stays in a drawer.']],
+  },
+  {
+    id: 'PMC8634001', shelf: 'pain', name: 'A sore tendon below the kneecap', level: 3, who: 'not said', trust: 'weak', areas: ['knee'], qualities: ['joints'],
+    tip: 'Read the summary of each comparison and look for the words “strength of evidence”. That is the real story of this paper.',
+    purpose: 'Jumper’s knee can last for years, and there are dozens of treatments. The authors wanted to rank them.',
+    method: 'They collected 37 experiments with 1,332 patients and 33 treatments. A network meta-analysis then compared even treatments that never met. If A beats B, and B beats C, you can guess how A does against C.',
+    found: 'There is no clear winner. Loading the tendon slowly and on purpose stays the first choice, mostly by lowering the weight slowly. Slow resistance work and holding still under load look promising. Shockwave added nothing to exercise.',
+    limits: ['Most treatments were tested in only one study.', '22 of the 37 studies had a high risk of bias, and nearly all of the ranking rests on low or very low certainty.', 'The ranking only covers 8 to 12 weeks. For later there was too little data.', 'It is only about pain in that one tendon. A sore knee can have many other causes, and this paper can’t tell you yours.', 'The number of men and women is not given in the text.'],
+    use: 'Tendons like slow, regular load more than rest, but a physio should find out what your pain is and set the weight. Don’t start the creams or injections in here on your own. Swollen, locking or giving way: see a doctor.',
+    words: [['Tendon', 'The rope that ties muscle to bone.'], ['Patellar tendinopathy', 'Lasting pain in the tendon below the kneecap. Also called jumper’s knee.'], ['Eccentric, concentric, isometric', 'Lowering a weight, lifting it, and holding it still.'], ['Isotonic', 'Exercise that moves, so lifting and lowering.'], ['ESWT', 'Shockwave therapy: pulses of pressure on the sore spot.'], ['Sham', 'A fake treatment that feels real, for a fair comparison.'], ['VAS and VISA-P', 'Two scores: pain from 0 to 10, and how well your knee works.'], ['GRADE', 'A system for saying how sure we can be, from very low to high.']],
+  },
+  {
+    id: 'PMC6093121', shelf: 'pain', name: 'Neck pain at a desk', level: 2, who: 'mostly women', trust: 'medium', areas: ['neck', 'shoulder'], qualities: ['neck'],
+    tip: 'Compare Figure 2 with the conclusion. The text sounds very sure. How many studies are in that picture?',
+    purpose: 'Many people who work at a computer have a sore neck without a clear cause. The authors asked if exercise helps them.',
+    method: 'They found 8 experiments with office workers. Some groups did strength, stamina or stretching exercises, the others got advice or nothing. The training lasted 4 weeks to 12 months.',
+    found: 'In five of the six strength studies that measured pain, necks hurt less than without exercise. Around one hour a week in total was enough. It didn’t seem to matter how you cut that hour up. For stretching and stamina work there were only one or two studies.',
+    limits: ['The big sum rests on just two studies, and those two disagree strongly: one shows a clear win and the other no difference.', 'Nobody can hide from you that you are exercising, so hope and attention may be part of the effect.', 'In three studies all the people were women, and in most others the majority were.', 'The eight studies come from only three research groups.', 'The authors write “strong evidence” in one place and “level II evidence” in another. Take the more careful one.'],
+    use: 'Three times 20 minutes a week for neck and shoulders is a good start: shoulder raises, shrugs, and pressing your head against your hand. Think of your neck as the mast of a ship. Strong ropes help more than sitting perfectly still. Numb or weak arms: see a doctor.',
+    words: [['Non-specific', 'No clear cause was found. The pain is real all the same.'], ['PEDro score', 'A school mark for experiments, up to 10.'], ['Blinding', 'Keeping secret who gets which treatment.'], ['Quality of life (QoL)', 'How well your day goes, asked with a questionnaire.'], ['Clinically significant', 'Big enough that you would feel it.']],
+  },
+  {
+    id: 'PMC10684665', shelf: 'pain', name: 'Does exercise help a sore lower back?', level: 3, who: 'both', trust: 'medium', areas: ['back'], qualities: ['back'],
+    tip: 'The results are long and repeat themselves. Read the abstract, look at Figure 2, and jump to “Pooled Analysis”.',
+    purpose: 'The World Health Organization was writing advice for long-lasting back pain. It needed to know what exercise really does, good and bad.',
+    method: 'Of 124 fitting experiments, they threw out 111 because the risk of bias was too high. The other 13, with 1,362 people, went into the sum. That is strict, like a chef who only cooks with fresh food and ends up with a small pot.',
+    found: 'All kinds of exercise together probably ease pain a little and make daily life a bit easier, about two weeks after the programme ends. No single kind was clearly the best. Some people were sore for a while.',
+    limits: ['The effect is modest, and it was no longer clear about half a year later.', 'For each kind of exercise there were only one to three good studies. So “Pilates helped” hangs on one single study.', 'Mixing yoga, running and strength training into one sum was decided afterwards, not planned.', '11 of the 13 studies had an unclear risk of bias.', 'It is about pain without a specific disease behind it, not about a fracture or a trapped nerve.'],
+    use: 'Pick the kind you will still do next month, because sticking with it beats finding the perfect one. A little soreness is normal. Numbness between the legs, trouble with the toilet, or a leg that gets weak is an emergency.',
+    words: [['Chronic primary low back pain (CPLBP)', 'Back pain for more than three months without a disease that explains it.'], ['Certainty of evidence', 'How likely it is that new studies change the answer.'], ['Pooling', 'Throwing results together into one sum.'], ['Post hoc', 'Thought up after seeing the data. Drawing the target around the arrow.'], ['Mean difference (MD)', 'The gap between two groups, in points on a scale.'], ['Motor control exercise', 'Slow practice of using the deep muscles around your spine.']],
+  },
+  {
+    id: 'PMC10354314', shelf: 'sleep', name: 'More sleep, better sport?', level: 2, who: 'mostly men', trust: 'weak', qualities: ['energy', 'speed'],
+    tip: 'Table 1 is the heart of it. Look at how few people are in most studies.',
+    purpose: 'Athletes sleep too little. The authors asked which tricks bring more sleep, and whether that makes them perform better.',
+    method: 'They read 25 studies with 9 to 31 athletes each. The tricks were longer nights, naps, sleep rules, no screens, light, cold water and mindfulness. They didn’t make one big sum, because the studies were too different.',
+    found: 'Longer nights helped in every study that tried it: 46 to 113 minutes more, for people who usually got about 7 hours. Naps helped reaction time and thinking. For strength and speed the results were mixed. Putting the phone away or sleep rules alone changed little, but only a few studies looked at that.',
+    limits: ['Not one of the 25 studies had a low risk of bias. The authors say so themselves.', 'Tiny groups, and 17 of the 25 studies had only men.', 'You know when you slept longer. That alone can make you try harder.', '“No effect of screens” rests on two studies. It is not a free pass.'],
+    use: 'If you sleep 7 hours or less, more time in bed is the cheapest training aid there is. You need about 9 hours in bed to sleep 8. Give yourself 30 minutes to wake up after a nap. Do naps turn into half a night for you? Then put that time into your main sleep.',
+    words: [['Sleep hygiene', 'Habits for good sleep: dark, cool, quiet, regular.'], ['Sleep extension', 'Sleeping longer on purpose.'], ['Sleep inertia', 'The foggy head right after waking up.'], ['Crossover trial', 'Everybody does both, one after the other, so you are compared with yourself.'], ['Actigraphy', 'Guessing sleep from movement, like a sleep watch does.'], ['Circadian rhythm', 'Your inner 24-hour clock.']],
+  },
+  {
+    id: 'PMC10710992', shelf: 'sleep', name: 'Sleep rules for night workers', level: 1, who: 'nobody', trust: 'opinion', qualities: ['energy'],
+    tip: 'Start with Table 6 near the end. It has all 18 tips. Then read how they agreed on them.',
+    purpose: '“Go to bed at the same time every night” is useless when you work at night. The authors wanted rules that fit people with shifts.',
+    method: 'They wrote a draft and sent it to experts on sleep and shift work. The experts voted and commented in three rounds, until at least 70 percent agreed with each rule. 68 started and 55 did the last round. This is called a Delphi study.',
+    found: '18 tips. Among them: aim for 7 to 9 hours in 24, if need be in more than one piece. Keep a schedule that fits your shifts, wind down before bed, use naps as a tool, make the room dark, cool and quiet, and plan the change to days off.',
+    limits: ['It is a vote, not a test. Nobody checked whether shift workers sleep better with these tips.', 'About three out of four experts came from Australia or the United States.', 'The hardest topics, such as naps, schedules and days off, needed three rounds. So experts are less sure there.', 'Shifts differ a lot, and the tips don’t say which one fits which shift.'],
+    use: 'Treat your day sleep like an important meeting: fixed, dark and with the phone on silent. Try one tip a week and keep what works. Very sleepy after a night shift? Don’t drive. If you sleep badly for weeks, ask a doctor.',
+    words: [['Delphi study', 'Experts vote in rounds until most of them agree.'], ['Consensus', 'Most agree. It doesn’t mean they are right.'], ['Circadian misalignment', 'Your inner clock says night while your work says day. Jet lag without the holiday.'], ['Shift work disorder', 'Bad sleep or strong sleepiness caused by work hours. A doctor can help.'], ['Likert scale', 'Answers from “strongly disagree” to “strongly agree”.']],
+  },
+];
+export const CARE_LINKS: LinkedPaper[] = [
+  {
+    id: 'PMC8641939', shelf: 'sleep', name: 'Night work, but food by day', level: 3, who: 'both', trust: 'weak', qualities: ['energy'],
+    title: 'Daytime eating prevents internal circadian misalignment and glucose intolerance in night work', authors: 'Chellappa and others', journal: 'Science Advances', year: 2021, licence: 'CC BY-NC 4.0',
+    purpose: 'People who work at night get diabetes more often. The authors asked whether it helps to work at night but eat only during the day.',
+    method: '19 healthy young people lived in a lab for 14 days, without daylight or clocks. They were put into two groups by lot. Both were turned round to a night rhythm. One group also ate at night, the other only by day. The food was the same.',
+    found: 'With night meals, blood sugar after the first meal rose 19 percent higher than before. With day meals it stayed as it was. The main clock in the brain didn’t move in either group, but the sugar clock had followed the food.',
+    limits: ['19 people is one small classroom, and it took only a few days.', 'They were healthy, and lived in dim light in a lab. Real night workers have families, stress and a canteen.', 'It measured blood sugar. Nobody can say from this who gets diabetes later.', 'The day eaters were woken to eat. At home that would cost sleep.', 'The group was too small to compare men and women.'],
+    use: 'If you work at night, try to have your big meals before and after the shift, in daylight hours, and keep food in the middle of the night small. If you take medicine for diabetes, ask your doctor before you move your meals.',
+    words: [['Circadian', 'Running in a rhythm of about a day.'], ['Glucose tolerance', 'How well your body clears sugar out of the blood after a meal.'], ['Constant routine', 'Staying awake in dim light with tiny snacks, so that only the inner clock shows.'], ['Forced desynchrony', 'Living days of 28 hours, so that the inner clock and the daily life come apart.']],
+  },
+];

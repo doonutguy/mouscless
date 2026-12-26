@@ -13,6 +13,7 @@ A training and food diary for your phone. It covers:
 - Recipes from what is in your kitchen, that fit the calories you have left
 - A library of 160 exercises for gym, calisthenics, running, jumping, swimming, climbing and mobility, each with a moving drawing, the common mistakes and how much to do
 - A swap button for an exercise that is too hard, hurts, or needs something you don't have
+- A study section with real research papers to read without internet, flip cards that explain each one, and suggestions from your check-ins and plan. One part is about the female body.
 - A coach on the phone that answers typed questions from that library and from your diary, with fixed rules, and says when it doesn't know
 - A daily report with your own question, to copy and paste into a coach project in the Claude app
 - A daily calorie target that follows your training and learns from your weight trend
@@ -47,6 +48,8 @@ npm test
 | `src/devices` | Health Connect, Bluetooth and GPS. The `.web.ts` files are stand-ins for the browser. |
 | `src/lib` | Storage, PR rules, calorie sums, starter foods. No screen code. |
 | `src/lib/library` | The exercise library: guides, drawings, doses, swaps, articles and their sources |
+| `src/lib/study` | The study section: our explanations, suggestions, and how a paper is cut into parts |
+| `assets/papers` | The papers themselves, made by `tools/add-paper.py` |
 | `tests` | Tests for `src/lib` |
 
 ## How the numbers work
@@ -56,6 +59,8 @@ The calorie target is resting burn (Mifflin-St Jeor), plus everyday movement, pl
 The starter foods use USDA FoodData Central values (SR Legacy, public domain).
 
 The marks for each quality score are in `src/lib/qualities.ts`, with a source or a note that they are our own. A result counts for 90 days. For neck, back and joints, pain sets the highest score you can get. The plan is in `src/lib/plan.ts` and the exercises in `src/lib/drills.ts`. The pain limits in `src/lib/pain.ts` are ours, and stricter than the ones used in rehab studies, because nobody is watching. They are not a diagnosis.
+
+The papers in the study section belong to their authors. Only papers under CC BY or CC0 are stored, taken from PubMed Central's open data set, and each one shows its authors, its licence and what was changed. The others are a link with our own explanation. To add one, run `python3 tools/add-paper.py PMC1234567`: it checks the licence, stops if it isn't free enough, and writes the text and the figures. Then read the paper and add its explanation to `src/lib/study`. The tests say what is missing. No doctor has checked the explanations.
 
 The exercise library is our own text and our own drawings. A drawing is a list of poses in `src/lib/library/moves.ts`, and `figure.ts` works out the elbows and knees. Doses and articles name the study or guideline they rest on (`sources.ts`), or say that they are common coaching practice. No coach or physio has checked them. The coach matches words (`src/lib/ask.ts`). It is not an AI model, and nothing leaves the phone.
 

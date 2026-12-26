@@ -5,6 +5,7 @@ import { DrillList } from '@/components/drill-card';
 import { describeResult, QUALITY } from '@/components/labels';
 import { SessionRow } from '@/components/plan-card';
 import { colors } from '@/components/theme';
+import { PaperRow } from '@/components/study';
 import { Bar, Button, Card, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { formatDay, today } from '@/lib/dates';
@@ -12,6 +13,7 @@ import type { Db } from '@/lib/db';
 import { ARMOR, DRILLS, SESSIONS, type SessionKey } from '@/lib/drills';
 import { loadScoreInput } from '@/lib/predator-db';
 import { FRESH_DAYS, MIN_CHECK_INS, predatorScore, testsOf, type Quality } from '@/lib/qualities';
+import { papersFor } from '@/lib/study/papers';
 
 async function load(db: Db) {
   const input = await loadScoreInput(db);
@@ -29,6 +31,7 @@ export default function QualityScreen() {
   const painBased = id === 'neck' || id === 'back' || id === 'joints';
   const sessions = (Object.keys(SESSIONS) as SessionKey[]).filter((k) => k !== 'armor' && SESSIONS[k].trains.includes(id));
   const daily = id in ARMOR ? ARMOR[id as keyof typeof ARMOR].map((d) => DRILLS[d]) : [];
+  const papers = papersFor({ quality: id });
   return (
     <Screen>
       <Stack.Screen options={{ title: label }} />
@@ -101,6 +104,12 @@ export default function QualityScreen() {
         <Card>
           <T size="heading">In your daily armor</T>
           <DrillList drills={daily} />
+        </Card>
+      ) : null}
+      {papers.length > 0 ? (
+        <Card>
+          <T size="heading">Read about it</T>
+          {papers.map((p) => <PaperRow key={p.id} paper={p} />)}
         </Card>
       ) : null}
     </Screen>

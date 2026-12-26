@@ -93,6 +93,7 @@ export default function Train() {
         <Button label="Exercise library" icon="gym" style={styles.half} onPress={() => router.push('/library')} />
         <Button label="Ask the coach" style={styles.half} onPress={() => router.push('/coach')} />
       </Row>
+      <Button label="Study" icon="study" onPress={() => router.push('/study')} />
 
       {data && minutes > 0 ? (
         <Card>

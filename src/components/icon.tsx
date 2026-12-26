@@ -49,6 +49,7 @@ const ICONS = {
   heart: both('favorite', 'heart.fill'),
   watch: both('watch', 'applewatch'),
   gps: both('my_location', 'location'),
+  study: both('menu_book', 'book'),
 };
 export type IconName = keyof typeof ICONS;
 

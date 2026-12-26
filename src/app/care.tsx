@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { DrillList } from '@/components/drill-card';
 import { AREA_LABEL } from '@/components/labels';
 import { PainNote, WarningSigns } from '@/components/pain-note';
+import { PaperRow } from '@/components/study';
 import { Button, Card, Choice, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { addDays, today } from '@/lib/dates';
@@ -12,6 +13,7 @@ import type { Db } from '@/lib/db';
 import { CARE, DRILLS } from '@/lib/drills';
 import { AREAS, PAIN_HIGH, PAIN_STOP, type Area } from '@/lib/pain';
 import { listCheckIns } from '@/lib/predator-db';
+import { papersFor } from '@/lib/study/papers';
 
 const load = (db: Db) => listCheckIns(db);
 const OPTIONS = AREAS.map((a) => ({ value: a, label: AREA_LABEL[a] }));
@@ -28,6 +30,7 @@ export default function Care() {
   const area = picked ?? worst;
   const level = latest ? (latest.pains[area] ?? 0) : null;
   const name = AREA_LABEL[area].toLowerCase();
+  const papers = papersFor({ area });
   return (
     <Screen>
       <PainNote checkIns={data} day={day} />
@@ -61,6 +64,12 @@ export default function Care() {
           <DrillList drills={CARE[area].map((id) => DRILLS[id])} />
         </Card>
       )}
+      {papers.length > 0 ? (
+        <Card>
+          <T size="heading">Read about it</T>
+          {papers.map((p) => <PaperRow key={p.id} paper={p} />)}
+        </Card>
+      ) : null}
       <WarningSigns />
       <View>
         <T size="small" tone="quiet">These exercises make healthy areas stronger and often help everyday aches. They are not a diagnosis or a cure.</T>

@@ -1,0 +1,88 @@
+/** Strength, stamina, movement and food. In each shelf, the easiest paper comes first. */
+import type { LinkedPaper, Paper } from './types.ts';
+
+export const BASICS: Paper[] = [
+  {
+    id: 'PMC7392212', shelf: 'start', name: 'How to read a paper', level: 1, who: 'nobody', trust: 'opinion',
+    tip: 'Read this one first. Rule 3 has six questions. Keep them in your head for every other paper here.',
+    purpose: 'A first paper feels like a manual in a foreign language. Three researchers wrote down how they teach beginners to read one.',
+    method: 'No experiment and no numbers. It is advice from experience, like a good driving instructor explaining how to look around at a crossing.',
+    found: 'Read with questions, not from top to bottom like a story. What did they want to know? What did they do, and why that way? What came out? What do they think it means? What should come next? And no paper is carved in stone, not even a famous one.',
+    limits: ['It is the authors’ own way of reading. They didn’t test whether people understand more with it.', 'It is written for young scientists. You can skip the parts about working in a lab.'],
+    use: 'Look at the pictures and tables first, and ask what each one shows. Then ask yourself the hard one: do I believe this because it is well shown, or because I hoped for it?',
+    words: [['Abstract', 'The short summary at the top. The trailer of the film.'], ['Methods', 'The recipe: what they did, so that somebody else could cook it again.'], ['Bias', 'A tilt that pushes the answer to one side, like a scale that doesn’t start at zero.'], ['Confounder', 'A hidden third thing that causes the result. Ice cream doesn’t cause sunburn, summer causes both.']],
+  },
+  {
+    id: 'PMC7927075', shelf: 'strength', name: 'Heavy or light weights', level: 2, who: 'mostly men', trust: 'medium', qualities: ['strength', 'calisthenics'],
+    tip: 'The three big tables list every study. Compare a few rows: who trained, for how long, and what was measured.',
+    purpose: 'Gyms teach a ladder: 1 to 5 reps for strength, 8 to 12 for size, 15 or more for stamina in a muscle. The authors checked whether the studies really say so.',
+    method: 'Four researchers read the studies and weighed them up in their own words. This is a narrative review: experts telling you what the pile of papers says, without one big sum at the end.',
+    found: 'For your heaviest single lift, heavy weights win. For muscle size, almost any weight works from about 30 percent of your best single lift, if the set gets really hard. For stamina in a muscle, the proof is mixed.',
+    limits: ['The authors chose and weighed the studies themselves, so their view colours the answer. Two of them have run many of these studies.', 'The strength test was often the same lift people had trained. On a neutral machine the gap nearly vanished. If you only practise one song, you do well when that song is the exam.', 'They say there are too few studies in women.', 'Most of the studies took 6 to 12 weeks. Nobody knows from this what happens in five years.'],
+    use: 'Want a big squat? Practise heavy ones. Want muscle? Use the weight your joints like and come close to your limit. Medium weights save time, because light sets take many reps and burn.',
+    words: [['1RM', 'One-repetition maximum: the most you can lift once.'], ['Hypertrophy', 'Muscles getting bigger.'], ['Volume load', 'Sets × reps × weight. All the kilos you moved.'], ['Specificity', 'You get good at what you practise.'], ['Type I and type II fibres', 'Muscle threads for lasting long, and threads for strength and speed.'], ['Effect size (ES)', 'How big a difference is, on a scale that works for any test. About 0.2 is small, 0.8 is large.']],
+  },
+  {
+    id: 'PMC8891239', shelf: 'strength', name: 'Does cardio eat your muscles?', level: 2, who: 'both', trust: 'medium', qualities: ['strength', 'explosiveness', 'stamina'], source: 'mix',
+    tip: 'Look at the forest plots. Each square is one study, the diamond at the bottom is all of them together. Does the diamond touch the zero line?',
+    purpose: 'Lifters fear that running steals their gains. The authors wanted to know if cardio and weights get in each other’s way.',
+    method: 'They put 43 studies with 1,090 people into one sum. In each study, one group lifted, and the other did exactly the same lifting plus cardio, for at least 4 weeks. The only difference is the cardio, so that is a fair race.',
+    found: 'Muscle size and maximal strength grew the same. Explosive strength, such as jumping, grew a little less with cardio. That showed up when both were in one session, not when there were at least 3 hours between them.',
+    limits: ['The studies scored 4.3 out of 10 for quality on average.', 'The 3-hour tip is weaker than it sounds. One group showed a clear loss and the other didn’t, but the two groups were not clearly different from each other.', 'How hard the cardio was could not be checked, because the studies reported it badly.', 'Most people were not top athletes, so it says less about someone near their limit.'],
+    use: 'Run and lift without fear. If jumping or sprinting matters most that day, do it fresh, and put cardio on another day or a few hours away.',
+    words: [['Concurrent training', 'Strength and cardio in the same programme.'], ['Meta-analysis', 'One big sum over many studies. Asking the whole school instead of one class.'], ['95% confidence interval (CI)', 'The range where the true answer probably lies. Narrow is sure, wide is a guess.'], ['SMD', 'Standardised mean difference. An effect size, for comparing different tests.'], ['p-value', 'How surprising the result would be if there were really no effect. Under 0.05 counts as surprising.'], ['Interference effect', 'One kind of training getting in the way of the other.']],
+  },
+  {
+    id: 'PMC3912323', shelf: 'engine', name: 'Easy, hard, or in the middle?', level: 2, who: 'both', trust: 'medium', qualities: ['stamina', 'endurance'],
+    tip: 'This one is a real experiment, not a summary. In Table 1, check how differently the four groups trained. Then see Table 3.',
+    purpose: 'Coaches argue about the best mix for stamina: lots of easy work, steady medium-hard work, hard intervals, or mostly easy with some very hard. The authors let the four race.',
+    method: '48 trained endurance athletes were put into four groups by lot. They trained for 9 weeks with a heart rate strap, and were tested before and after. 41 finished.',
+    found: 'The polarized group did about 68 percent of its sessions easy, 26 percent very hard and hardly anything in between. It gained the most: 11.7 percent more peak oxygen uptake. Hard intervals alone gave 4.8 percent. Only easy, or mostly medium-hard, brought these athletes almost nothing.',
+    limits: ['About ten people a group is a small team. One great or terrible result moves the average a lot.', 'They already trained 10 to 20 hours a week. A beginner improves with almost any running.', 'All of them came from lots of easy training. Part of the win may simply be the new stimulus.', 'Four of the seven who dropped out were in the medium-hard group.', 'They tested in a lab, not in a race. And in time to exhaustion the four groups were not clearly different.'],
+    use: 'Keep easy days truly easy and make one or two days really hard. Don’t copy the hours. It is like salt and water: both have their place, but you don’t want everything lukewarm and a bit salty.',
+    words: [['VO2peak', 'The most oxygen your body can use in a minute. The size of your engine.'], ['Polarized training (POL)', 'Mostly easy, some very hard, little in between.'], ['Lactate threshold', 'The effort where lactate starts to pile up in your blood. The point where talking gets difficult.'], ['HIIT', 'High-intensity interval training: hard pieces with easy breaks.'], ['Randomized', 'Put into groups by lot, so nobody can pick a favourite.'], ['± (standard deviation)', 'How far people were spread around the average.']],
+  },
+  {
+    id: 'PMC8067745', shelf: 'move', name: 'Stretch, or just lift?', level: 2, who: 'mostly women', trust: 'medium', qualities: ['mobility', 'flexibility'],
+    tip: 'Notice the words “not statistically different”. That is not the same as “proven equal”.',
+    purpose: 'Everybody stretches to get flexible. The authors asked whether strength training does the job as well.',
+    method: 'They found 11 experiments with 452 people, in which one group lifted and another stretched, by lot and with a trainer watching. The training took 5 to 16 weeks. Then they compared how far the joints moved.',
+    found: 'Both made people more flexible, and there was no clear difference between them. In 2 of the 11 studies, nobody got more flexible.',
+    limits: ['The people were very different: dancers, office workers with neck pain, people in their eighties. That is comparing apples, pears and potatoes.', '6 of the 11 studies had a high risk of bias in how the groups were drawn.', 'Most of it is about hips, then knees and shoulders. Other joints were hardly tested.', 'Many studies didn’t write down how hard people stretched or whether they lifted through the full movement.'],
+    use: 'Short on time? Slow strength exercises through a big range count as mobility work too. If you like stretching, keep it. Train at least twice a week and give it five weeks or more.',
+    words: [['Range of motion (ROM)', 'How far a joint can move. How wide the door opens.'], ['Active and passive ROM', 'How far you get on your own strength, and how far when somebody helps.'], ['PNF', 'A stretch where you first push against it, then relax and go further.'], ['Heterogeneity (I²)', 'How much the studies disagree. 0 percent is one voice, 80 percent is a noisy room.'], ['RCT', 'Randomized controlled trial. Groups are drawn by lot and compared. The fairest kind of test.']],
+  },
+  {
+    id: 'PMC5828430', shelf: 'food', name: 'How much protein in one meal?', level: 1, who: 'mostly men', trust: 'medium', qualities: ['strength'],
+    tip: 'Watch the difference between studies that measure a few hours after a shake and studies that measure muscle after weeks.',
+    purpose: 'You often hear that the body can only use 20 to 25 grams of protein at once and wastes the rest. The authors checked if there is such a ceiling.',
+    method: 'Two researchers read the studies and argued their way to an answer. Some of those studies followed the building signal in muscle for hours, others measured lean mass after weeks.',
+    found: 'Your gut takes in practically all protein. After about 20 grams of a fast one like whey, more of it is burned as fuel, but not all of it. For building muscle they suggest about 0.4 g per kilo in each of at least four meals, up to 0.55 g. That makes 1.6 to 2.2 g per kilo a day.',
+    limits: ['The advice is a calculation from averages. No study in it tested “four meals of 0.4 g” against other plans for months.', 'A higher building signal for a few hours doesn’t always mean more muscle later. A busy building site is not yet a house.', 'Many of the short studies used whey on its own. Real meals digest more slowly.', 'The longer studies contradict each other.'],
+    use: 'Get your daily total first. Then split it over about four meals. At 75 kg, that is around 30 g each, such as 4 eggs and a glass of milk. One bigger meal is not wasted.',
+    words: [['Muscle protein synthesis (MPS)', 'Your muscles laying new bricks.'], ['Amino acids (AA)', 'The bricks protein is made of.'], ['Oxidized', 'Burned as fuel instead of built in.'], ['Whey and casein', 'Two milk proteins. Whey is quick, casein is slow.'], ['Anabolic', 'Building up. Catabolic is breaking down.'], ['g/kg/day', 'Grams for each kilo you weigh, every day.']],
+  },
+  {
+    id: 'PMC6872694', shelf: 'engine', name: 'How the fastest people train', level: 3, who: 'both', trust: 'opinion', qualities: ['speed', 'explosiveness'],
+    tip: 'Go to Table 2 and look at the recovery times. They are longer than most people would ever dare to stand around.',
+    purpose: 'Science tests sprinting on young team players, for a few weeks. Top coaches have trained world-class sprinters for decades. The two hardly talk to each other, so the authors put both in one paper.',
+    method: 'They read the studies and also collected what successful sprint coaches say they do. Think of a cookbook made from lab tests and from grandmothers’ kitchens. It is not an experiment.',
+    found: 'Sprint speed is trained fresh. The coaches use nearly full speed, short distances and long breaks: 1 to 2 minutes of rest for each second of sprinting. Work is either very fast or easy, with little in between. Around it come 2 or 3 strength sessions a week. The very best gain only 0.1 to 0.2 percent a year in their early twenties.',
+    limits: ['No study followed world-class sprinters through a whole year of training. Many of the rules are coaches’ experience.', 'Coaches tell the story of the winners. We don’t see those who trained the same way and got hurt.', 'The authors say openly that doping may have played a part in some of the results they learned from.', 'There is little about women, and little about people who sprint for fun.'],
+    use: 'A sprint day is not a sweat day. Warm up long, sprint short, rest until you feel new, and stop when you get slower or your form breaks. Build up over weeks: the hamstrings of these athletes got hurt most when training turned from preparation to competition.',
+    words: [['Acceleration', 'The first part, getting from standing to fast.'], ['Maximal velocity', 'Your top speed. It lasts only a moment.'], ['Flying sprint', 'You run up first, and only the fast part in the middle counts.'], ['Speed endurance', 'Losing as little speed as possible after your fastest moment.'], ['Periodization', 'Planning the year in blocks, each with its own job.'], ['Tapering', 'Doing less before a competition, so you arrive rested.']],
+  },
+];
+
+export const BASIC_LINKS: LinkedPaper[] = [
+  {
+    id: 'PMC12421110', shelf: 'engine', name: 'How much running is too much?', level: 2, who: 'mostly men', trust: 'medium', qualities: ['stamina', 'endurance'], areas: ['knee', 'ankle'], source: 'spike',
+    title: 'How much running is too much? Identifying high-risk running sessions in a 5200-person cohort study', authors: 'Schuster Brandt Frandsen and others', journal: 'British Journal of Sports Medicine', year: 2025, licence: 'CC BY-NC 4.0',
+    purpose: 'Running watches warn you when the whole week jumps up. The authors asked whether one single run that is too long is the real troublemaker.',
+    method: 'They followed 5,205 runners for up to 18 months. The watches sent every run, 588,071 in all, and the runners reported each week whether something hurt.',
+    found: '35 percent got hurt. When one run was more than 10 percent longer than the longest run of the last 30 days, overuse injuries came about 1.6 times as often. When it was more than double, about 2.3 times as often. Jumps in the weekly total didn’t show that danger.',
+    limits: ['They only watched. Nobody was put into groups by lot, so it can’t prove that the long run caused the injury.', 'About 78 percent were men, and the average age was 46.', 'The runners judged their injuries themselves. No doctor checked.', 'Below 10 percent is not a promise. The authors say small jumps may carry some risk too.'],
+    use: 'Before a long run, look up your longest one of the last 30 days. Was it 5 km? Then stop at about 5.5 km. It is a ladder: climb one rung, not four.',
+    words: [['Cohort study', 'Following a big group for a long time and writing down what happens.'], ['Hazard rate ratio (HRR)', 'How many times as often something happens. 1 is the same, 2 is twice as often.'], ['Overuse injury', 'Pain that grows from too much of the same, not from one accident.'], ['Acute:chronic workload ratio', 'This week compared with the weeks before. Many watches use it.']],
+  },
+];
