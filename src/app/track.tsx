@@ -180,6 +180,19 @@ function Recording({ db, open, reload }: { db: Db; open: OpenTrack; reload: () =
           <T size="title" tone="quiet"> km</T>
         </T>
       </View>
+      {paused ? (
+        <Card>
+          <Choice label="How hard was it?" options={EFFORTS} value={effort} onChange={setEffort} />
+          {throwing ? (
+            <Row>
+              <Button label="Keep it" onPress={() => setThrowing(false)} style={styles.fill} />
+              <Button label="Delete for good" kind="danger" disabled={busy} onPress={discard} style={styles.fill} />
+            </Row>
+          ) : (
+            <Button label="Throw away" kind="danger" onPress={() => setThrowing(true)} />
+          )}
+        </Card>
+      ) : null}
       <Card>
         <Row style={styles.top}>
           <Stat label="Time" value={formatClock(ms)} style={styles.fill} />
@@ -198,19 +211,6 @@ function Recording({ db, open, reload }: { db: Db; open: OpenTrack; reload: () =
         </Card>
       ) : null}
       {problem ? <T tone="danger" accessibilityLiveRegion="polite">{problem}</T> : null}
-      {paused ? (
-        <Card>
-          <Choice label="How hard was it?" options={EFFORTS} value={effort} onChange={setEffort} />
-          {throwing ? (
-            <Row>
-              <Button label="Keep it" onPress={() => setThrowing(false)} style={styles.fill} />
-              <Button label="Delete for good" kind="danger" disabled={busy} onPress={discard} style={styles.fill} />
-            </Row>
-          ) : (
-            <Button label="Throw away" kind="danger" onPress={() => setThrowing(true)} />
-          )}
-        </Card>
-      ) : null}
     </Screen>
   );
 }
