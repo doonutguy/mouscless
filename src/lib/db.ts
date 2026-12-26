@@ -24,7 +24,7 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report, 11 is going easy on sore spots, 12 is work hours and sleep. */
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report, 11 is going easy on sore spots and waiting for a doctor, 12 is work hours and sleep. */
 const SCHEMA_VERSION = 12;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
@@ -181,7 +181,7 @@ async function addSides(db: Db) {
  * table, and rebuilding that table would put real diaries at risk.
  */
 async function addSports(db: Db) {
-  for (const [table, column] of [['activities', 'sport'], ['plan_settings', 'sports'], ['plan_settings', 'easy_on']]) {
+  for (const [table, column] of [['activities', 'sport'], ['plan_settings', 'sports'], ['plan_settings', 'easy_on'], ['plan_settings', 'knee_side'], ['plan_settings', 'longest'], ['plan_settings', 'joints_first']]) {
     const there = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`, []);
     if (!there.some((c) => c.name === column)) await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT;`);
   }
@@ -559,8 +559,9 @@ const TABLES = {
   full_days: ['day'],
   checkins: ['day', 'energy', 'sleep_hours'],
   pains: ['day', 'area', 'level'],
+  body_signs: ['day', 'signs', 'cleared'],
   test_results: ['id', 'day', 'test', 'value'],
-  plan_settings: ['id', 'start_day', 'days', 'place', 'sports', 'easy_on'],
+  plan_settings: ['id', 'start_day', 'days', 'place', 'sports', 'easy_on', 'knee_side', 'longest', 'joints_first'],
   plan_done: ['day', 'session', 'workout_id', 'activity_id'],
   kitchen: ['ingredient', 'state'],
   waiting_barcodes: ['barcode'],
@@ -574,7 +575,7 @@ const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /** Added in version 2. Older backups don't have them. */
 const FOOD_TABLES: TableName[] = ['foods', 'food_entries', 'full_days'];
 /** Added later. A backup without them restores them empty. */
-const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes', 'swaps', 'coach_questions',
+const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'body_signs', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes', 'swaps', 'coach_questions',
   ...(Object.keys(DEVICE_TABLES) as (keyof typeof DEVICE_TABLES)[]),
   ...(Object.keys(SHIFT_TABLES) as (keyof typeof SHIFT_TABLES)[])];
 

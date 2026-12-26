@@ -70,12 +70,15 @@ async function replan(db: Db) {
   if (!schedule || !anyReminder(want) || !(await remindersAllowed())) return;
   await addChannels();
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today(), i));
-  const { plan, ticks, diary } = await loadPlanDay(db, today());
+  const { plan, ticks, diary, hold } = await loadPlanDay(db, today());
   const trainDays = days.filter((day) => {
+    // Nobody gets sent to training while they wait for a doctor.
+    if (hold) return false;
     const session = plan && planWeek(plan, day).find((d) => d.day === day)?.session;
     return session && !isDone(session, day, ticks, diary);
   });
-  for (const r of remindersFor(schedule, want, days, trainDays, new Date())) {
+  const wanted = hold?.emergency ? { ...want, stand_min: 0 } : want;
+  for (const r of remindersFor(schedule, wanted, days, trainDays, new Date())) {
     await Notifications.scheduleNotificationAsync({
       content: { ...(want.strict ? STRICT : GENTLE)[r.kind], data: { url: URL[r.kind] } },
       trigger: {

@@ -11,6 +11,7 @@ import { addDays, today } from '@/lib/dates';
 import { loadDayTarget } from '@/lib/day-target';
 import { getKitchen, listDiarySince, listFoodSince, listSets, listWeighIns, type Db } from '@/lib/db';
 import { proteinTarget } from '@/lib/food';
+import { roughFor } from '@/lib/gentle';
 import { sorePlaces } from '@/lib/pain';
 import { loadPlanDay } from '@/lib/predator-db';
 import { suggestRecipes } from '@/lib/recipes';
@@ -39,7 +40,7 @@ async function load(db: Db) {
     { question: 'How was my training week?', answer: weekCheck(diary, now) },
     { question: 'Am I getting stronger?', answer: strengthCheck(sets, now) },
   ] satisfies { question: string; answer: Answer }[];
-  return { answers, sets, place: plan?.place ?? ('gym' as const), sore: sorePlaces(checkIn) };
+  return { answers, sets, place: plan?.place ?? ('gym' as const), sore: sorePlaces(checkIn), avoid: roughFor(plan?.easyOn ?? []) };
 }
 
 export default function Coach() {
@@ -51,7 +52,7 @@ export default function Coach() {
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Coach' }} />
-      <AskCoach sets={data.sets} place={data.place} sore={data.sore} />
+      <AskCoach sets={data.sets} place={data.place} sore={data.sore} avoid={data.avoid} />
       <T size="heading">About your diary</T>
       {open ? (
         <Card>

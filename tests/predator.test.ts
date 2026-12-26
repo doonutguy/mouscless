@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import { addDays, weekOf } from '../src/lib/dates.ts';
 import * as store from '../src/lib/db.ts';
 import { ARMOR, CARE, DRILLS, SESSIONS, type SessionKey } from '../src/lib/drills.ts';
-import { savesAs } from '../src/lib/gentle.ts';
+import { holdOf, shouldAsk, type Sign } from '../src/lib/signs.ts';
+import { GENTLE_AREAS, roughFor, savesAs } from '../src/lib/gentle.ts';
 import { EXERCISES } from '../src/lib/library/index.ts';
-import { toDrill } from '../src/lib/library/swap.ts';
+import { findSwaps, REASONS, toDrill } from '../src/lib/library/swap.ts';
 import { AREAS, painAdvice, type Area, type CheckIn } from '../src/lib/pain.ts';
 import { buildSession, DAY_COUNTS, isLowDay, liftHint, longRunMinutes, isDone, planWeek, SPORTS, swimMinutes, weekInfo, WEEKS, type Focus, type PlanSettings, type Sport } from '../src/lib/plan.ts';
 import * as predator from '../src/lib/predator-db.ts';
@@ -153,6 +154,73 @@ test('going easy on a spot picks kinder exercises instead of leaving holes', () 
   assert.ok(ids('lower', []).includes('squat'));
 });
 
+test('every mix of sore spots still leaves a session, and never a pounding one', () => {
+  for (let mix = 1; mix < 2 ** GENTLE_AREAS.length; mix++) {
+    const easyOn = GENTLE_AREAS.filter((_, i) => mix & (1 << i));
+    for (const key of Object.keys(SESSIONS) as SessionKey[]) {
+      for (const place of ['gym', 'home'] as const) {
+        const got = buildSession(key, DAY, { place, checkIn: null, easyWeek: false, recentRuns: [], easyOn }).drills.map((d) => d.id);
+        assert.ok(got.length > 0 && new Set(got).size === got.length, `${key} ${place} ${easyOn}: ${got}`);
+        if (easyOn.includes('knee') || easyOn.includes('ankle')) assert.ok(!got.some((id) => ['jumps', 'jumpsup', 'sprints', 'fourbyfour'].includes(id)), `${got}`);
+        if (easyOn.includes('ankle')) assert.ok(!got.includes('hillsprints'));
+      }
+    }
+  }
+});
+
+test('weakness or numbness pauses hard training until a doctor looked at it', () => {
+  const answer = (n: number, signs: Sign[], cleared: string | null = null) => ({ day: ago(n), signs, cleared });
+  assert.equal(holdOf([]), null);
+  assert.equal(holdOf([answer(3, [])]), null);
+  assert.deepEqual(holdOf([answer(3, ['leg']), answer(1, [])]), { since: ago(3), signs: ['leg'], emergency: false });
+  assert.equal(holdOf([answer(3, ['leg'], ago(1))]), null);
+  assert.equal(holdOf([answer(3, ['leg']), answer(1, ['toilet'])])!.emergency, true);
+  assert.ok(shouldAsk([], { back: 2 }, DAY) && !shouldAsk([], { knee: 5 }, DAY));
+  assert.ok(!shouldAsk([answer(5, [])], { back: 2 }, DAY) && shouldAsk([answer(14, [])], { back: 2 }, DAY));
+
+  for (const key of Object.keys(SESSIONS) as SessionKey[]) {
+    for (const place of ['gym', 'home'] as const) {
+      for (const easyOn of [[], [...GENTLE_AREAS]]) {
+        const { drills } = buildSession(key, DAY, { place, checkIn: null, easyWeek: false, recentRuns: [60], easyOn, jointsFirst: true, hold: true });
+        assert.ok(drills.length > 0, key);
+        for (const d of drills) assert.ok(['easy', 'body', 'care', 'move', 'stretch'].includes(EXERCISES[d.id]!.kind) && !d.log?.name.includes('Back'), `${key}: ${d.id}`);
+      }
+    }
+  }
+});
+
+test('joints first doubles the daily work, and long runs stop at the chosen length', () => {
+  const armor = (jointsFirst: boolean) => buildSession('armor', DAY, { place: 'gym', checkIn: null, easyWeek: false, recentRuns: [], jointsFirst }).drills;
+  assert.equal(armor(false).length, 5);
+  assert.equal(armor(true).length, 8);
+  const run = buildSession('long', DAY, { place: 'gym', checkIn: null, easyWeek: false, recentRuns: [90], longest: 60 }).drills[0];
+  assert.deepEqual(run.dose, { minutes: 60 });
+});
+
+test('swaps for a sore knee never offer the whole body on one bent knee', () => {
+  const avoid = roughFor(['knee']);
+  for (const id of ['splitsquat', 'pistol', 'boxpistol', 'bulgarian', 'stepup', 'jumpsup']) assert.ok(avoid.includes(id), id);
+  for (const from of ['squat', 'boxsquat', 'legpress', 'wallsit', 'hipbridge']) {
+    for (const reason of REASONS) {
+      for (const { exercise } of findSwaps(EXERCISES[from]!, { reason, where: 'gym', sore: [], avoid })) assert.ok(!avoid.includes(exercise.id));
+    }
+  }
+});
+
+test('signs are kept, added up and cleared', async () => {
+  const db = await openTestDb();
+  await predator.saveSigns(db, DAY, ['leg']);
+  await predator.saveSigns(db, DAY, []);
+  assert.deepEqual(holdOf(await predator.listSigns(db))!.signs, ['leg']);
+  const copy = await openTestDb();
+  await store.restoreBackup(copy, store.readBackup(await store.exportBackup(db)));
+  assert.deepEqual(await predator.listSigns(copy), await predator.listSigns(db));
+  await predator.removeSigns(copy);
+  assert.equal(holdOf(await predator.listSigns(copy)), null);
+  await predator.clearSigns(db);
+  assert.equal(holdOf(await predator.listSigns(db)), null);
+});
+
 test('sore knees swim their hard days, when swimming is picked', () => {
   const weeks = (sports: Sport[]) => Array.from({ length: 12 }, (_, w) => planWeek({ ...plan, days: 6, sports, easyOn: ['knee'] }, addDays(DAY, w * 7)).map((d) => d.session)).flat();
   assert.ok(!weeks([...SPORTS]).includes('intervals') && weeks([...SPORTS]).includes('long'));
@@ -161,7 +229,7 @@ test('sore knees swim their hard days, when swimming is picked', () => {
 
 // Plan
 
-const plan: PlanSettings = { start_day: DAY, days: 4, place: 'gym', sports: [...SPORTS], easyOn: [] };
+const plan: PlanSettings = { start_day: DAY, days: 4, place: 'gym', sports: [...SPORTS], easyOn: [], kneeSide: 'both', longest: 120, jointsFirst: false };
 
 test('every week has the chosen days, and speed never follows tired legs', () => {
   for (const focus of Object.keys(WEEKS) as Focus[]) {
@@ -304,8 +372,9 @@ test('a plan from before sports could be picked gets all of them', async () => {
   assert.deepEqual(await predator.getPlan(db), plan);
   await db.execAsync('UPDATE plan_settings SET sports = NULL');
   assert.deepEqual((await predator.getPlan(db))!.sports, [...SPORTS]);
-  await predator.savePlan(db, { ...plan, easyOn: ['knee', 'neck'] });
-  assert.deepEqual((await predator.getPlan(db))!.easyOn, ['knee', 'neck']);
+  await predator.savePlan(db, { ...plan, easyOn: ['knee', 'neck'], longest: 60, jointsFirst: true, kneeSide: 'left' });
+  const again = (await predator.getPlan(db))!;
+  assert.deepEqual([again.easyOn, again.kneeSide, again.longest, again.jointsFirst], [['knee', 'neck'], 'left', 60, true]);
 });
 
 async function filled() {

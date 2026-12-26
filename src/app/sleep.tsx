@@ -12,20 +12,22 @@ import { addDays, calendarDay, formatDay, formatLongDay, today } from '@/lib/dat
 import type { Db } from '@/lib/db';
 import { SOURCES, type SourceId } from '@/lib/library/sources';
 import { trim } from '@/lib/numbers';
+import { listSigns } from '@/lib/predator-db';
 import { getReminders, loadSleep, saveReminders } from '@/lib/shift-db';
+import { holdOf } from '@/lib/signs';
 import { anyReminder, clock, dayTurn, GENTLE, nightOn, NO_REMINDERS, planDay, SERGEANT, sleepBefore, workOn, type DayPlan, type ReminderSettings, type Schedule } from '@/lib/shifts';
 
 const load = async (db: Db) => {
   const day = today();
-  const [sleep, reminders] = await Promise.all([loadSleep(db, day, addDays(day, -27)), getReminders(db)]);
-  return { day, ...sleep, reminders };
+  const [sleep, reminders, signs] = await Promise.all([loadSleep(db, day, addDays(day, -27)), getReminders(db), listSigns(db)]);
+  return { day, ...sleep, reminders, hold: holdOf(signs) !== null };
 };
 
 export default function SleepScreen() {
   const router = useRouter();
   const { db, data, reload } = useLoad(load);
   if (!data) return <Screen>{null}</Screen>;
-  const { day, schedule, nights, care, reminders } = data;
+  const { day, schedule, nights, care, reminders, hold } = data;
   if (!schedule) {
     return (
       <Screen>
@@ -60,7 +62,7 @@ export default function SleepScreen() {
         {calendarDay(new Date()) !== day || dayTurn(schedule, day) < 0 ? (
           <T size="small" tone="quiet">{`Your day in this app began at ${clock(dayTurn(schedule, day))}${dayTurn(schedule, day) < 0 ? ' the evening before' : ''}, in the middle of your sleep, and not at midnight. So one shift, with its meals and training, stays on one day.`}</T>
         ) : null}
-        <DayLines plan={plan} />
+        <DayLines plan={plan} hold={hold} />
         {care.tired.length > 0 ? <T tone="accent" bold>{tiredText(care)}</T> : null}
       </Card>
 
@@ -75,7 +77,7 @@ export default function SleepScreen() {
               <T bold tone="accent">{`${p.sleep.nap ? 'Nap' : 'Sleep'} ${span(p.sleep)}`}</T>
             </Row>
             <T size="small" tone="quiet">
-              {[p.work.length > 0 ? `Work ${p.work.map(span).join(' and ')}` : 'No work', p.train ? `train ${span(p.train)}` : 'no room to train'].join(', ')}
+              {[p.work.length > 0 ? `Work ${p.work.map(span).join(' and ')}` : 'No work', ...(hold ? [] : [p.train ? `train ${span(p.train)}` : 'no room to train'])].join(', ')}
             </T>
           </View>
         ))}

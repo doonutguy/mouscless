@@ -7,6 +7,7 @@ import { DiaryRow } from '@/components/diary-row';
 import { DayBars, Gauge, Sparkline } from '@/components/gauges';
 import { Icon, IconTile, type IconName } from '@/components/icon';
 import { describeSet, kcal, roundTarget } from '@/components/labels';
+import { HoldCard } from '@/components/hold-card';
 import { PerformanceMap } from '@/components/performance-map';
 import { colors, FONT } from '@/components/theme';
 import { SleepCard } from '@/components/sleep';
@@ -113,9 +114,10 @@ export default function Today() {
         }
       />
 
+      {planDay.hold ? <HoldCard hold={planDay.hold} /> : null}
       <Predator day={day} planDay={planDay} score={predator} />
 
-      <SleepCard {...planDay.sleep} day={day} />
+      <SleepCard {...planDay.sleep} day={day} hold={planDay.hold !== null} />
 
       <T size="heading" style={styles.section}>Training today</T>
       {entries.map((e) => <DiaryRow key={`${e.source}${e.id}`} entry={e} />)}
@@ -212,7 +214,7 @@ function Performance({ now, before }: { now: PredatorScore | null; before: Preda
 /** The way into the scores, the check-in and today's session. */
 function Predator({ day, planDay, score }: Pick<Awaited<ReturnType<typeof load>>, 'day' | 'planDay'> & { score: Awaited<ReturnType<typeof load>>['predator'] }) {
   const router = useRouter();
-  const { plan, checkIn, ticks, diary } = planDay;
+  const { plan, checkIn, ticks, diary, hold } = planDay;
   const session = (plan && planWeek(plan, day).find((d) => d.day === day)?.session) ?? 'armor';
   const done = isDone(session, day, ticks, diary);
   const sore = sorePlaces(checkIn);
@@ -237,7 +239,7 @@ function Predator({ day, planDay, score }: Pick<Awaited<ReturnType<typeof load>>
           style={styles.fill}
         />
         <Button
-          label={!plan ? 'Set up plan' : session === 'armor' || session === 'flow' ? 'Loosen up' : done ? 'Trained' : 'Train now'}
+          label={!plan ? 'Set up plan' : session === 'armor' || session === 'flow' || (hold && !done) ? 'Loosen up' : done ? 'Trained' : 'Train now'}
           icon={plan ? (done ? 'check' : 'play') : 'plan'}
           kind={checkIn && !done ? 'main' : 'plain'}
           onPress={() => (plan ? router.push({ pathname: '/session/[key]', params: { key: session, day } }) : router.push('/plan'))}

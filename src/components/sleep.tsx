@@ -38,12 +38,12 @@ export function Line({ icon, label, value, color = colors.text }: { icon: IconNa
 }
 
 /** The day as a list of times: work, training, the last coffee and bed. */
-export function DayLines({ plan }: { plan: DayPlan }) {
+export function DayLines({ plan, hold }: { plan: DayPlan; /** Hard training waits for a doctor. */ hold: boolean }) {
   return (
     <>
       {plan.work.map((w) => <Line key={w.start} icon="work" label="Work" value={span(w)} />)}
       {plan.nap ? <Line icon="bed" label="Short sleep" value={span(plan.nap)} /> : null}
-      <Line icon="train" label={plan.train ? TRAIN_LABEL[plan.train.when] : 'Train'} value={trainText(plan)} color={colors.accent} />
+      <Line icon="train" label={plan.train && !hold ? TRAIN_LABEL[plan.train.when] : 'Train'} value={hold ? 'See a doctor first' : trainText(plan)} color={colors.accent} />
       {plan.coffee !== null && plan.coffee > plan.sleep.end ? <Line icon="coffee" label="Last coffee" value={clock(plan.coffee)} /> : null}
       <Line icon="bed" label={plan.next.nap ? 'Nap before work' : 'Sleep'} value={span(plan.next)} color={colors.accent} />
     </>
@@ -51,7 +51,7 @@ export function DayLines({ plan }: { plan: DayPlan }) {
 }
 
 /** On the first screen: today's times, or the way to set them up. */
-export function SleepCard({ schedule, care, day }: { schedule: Schedule | null; care: SleepCare; day: Day }) {
+export function SleepCard({ schedule, care, day, hold }: { schedule: Schedule | null; care: SleepCare; day: Day; hold: boolean }) {
   const router = useRouter();
   if (!schedule) {
     return (
@@ -65,7 +65,7 @@ export function SleepCard({ schedule, care, day }: { schedule: Schedule | null; 
   return (
     <Card>
       <T size="heading">Sleep and work</T>
-      <DayLines plan={planDay(schedule, day)} />
+      <DayLines plan={planDay(schedule, day)} hold={hold} />
       {care.tired.length > 0 ? <T size="small" tone="accent">{tiredText(care)}</T> : null}
       <Button label="Sleep plan" icon="bed" onPress={() => router.push('/sleep')} />
     </Card>

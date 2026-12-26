@@ -10,19 +10,20 @@ import { today, type Day } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { parseInRange, trim } from '@/lib/numbers';
 import { AREAS, PAIN_STOP, type Area, type CheckIn } from '@/lib/pain';
-import { listCheckIns, saveCheckIn } from '@/lib/predator-db';
+import { shouldAsk, type SignsAnswer } from '@/lib/signs';
+import { listCheckIns, listSigns, saveCheckIn } from '@/lib/predator-db';
 
-const load = (db: Db) => listCheckIns(db);
+const load = async (db: Db) => ({ checkIns: await listCheckIns(db), signs: await listSigns(db) });
 
 export default function CheckInScreen() {
   const { db, data } = useLoad(load);
   const [day, setDay] = useState(today);
   if (!data) return <Screen>{null}</Screen>;
   // Another day gets a fresh form, filled with what was saved for it.
-  return <Form key={day} db={db} day={day} setDay={setDay} saved={data.find((c) => c.day === day) ?? null} />;
+  return <Form key={day} db={db} day={day} setDay={setDay} signs={data.signs} saved={data.checkIns.find((c) => c.day === day) ?? null} />;
 }
 
-function Form({ db, day, setDay, saved }: { db: Db; day: Day; setDay: (day: Day) => void; saved: CheckIn | null }) {
+function Form({ db, day, setDay, saved, signs }: { signs: SignsAnswer[]; db: Db; day: Day; setDay: (day: Day) => void; saved: CheckIn | null }) {
   const router = useRouter();
   const [energy, setEnergy] = useState<number | null>(saved?.energy ?? null);
   const [sleep, setSleep] = useState(saved?.sleep_hours == null ? '' : trim(saved.sleep_hours, 2));
@@ -43,7 +44,8 @@ function Form({ db, day, setDay, saved }: { db: Db; day: Day; setDay: (day: Day)
     setSaving(true);
     try {
       await saveCheckIn(db, { day, energy, sleep_hours: hours, pains });
-      router.back();
+      if (day === today() && shouldAsk(signs, pains, day)) router.replace('/signs');
+      else router.back();
     } finally {
       setSaving(false);
     }

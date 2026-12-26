@@ -5,7 +5,8 @@ import type { Db } from './db.ts';
 import { getProfile, listActivities, listDiarySince, listSets, listWeighIns } from './db.ts';
 import type { SessionKey } from './drills.ts';
 import type { Area, CheckIn } from './pain.ts';
-import { SPORTS, type PlanSettings, type Sport } from './plan.ts';
+import { holdOf, type Sign, type SignsAnswer } from './signs.ts';
+import { SPORTS, type KneeSide, type Longest, type PlanSettings, type Sport } from './plan.ts';
 import type { Result, ScoreInput } from './qualities.ts';
 import { loadSleep } from './shift-db.ts';
 
@@ -22,6 +23,11 @@ export async function addPredator(db: Db) {
       area TEXT NOT NULL,
       level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 10),
       PRIMARY KEY (day, area)
+    );
+    CREATE TABLE IF NOT EXISTS body_signs (
+      day TEXT PRIMARY KEY,
+      signs TEXT NOT NULL,
+      cleared TEXT
     );
     CREATE TABLE IF NOT EXISTS test_results (
       id INTEGER PRIMARY KEY,
@@ -76,6 +82,30 @@ export async function listCheckIns(db: Db): Promise<CheckIn[]> {
   return [...byDay.values()];
 }
 
+// Weakness and numbness
+
+/** Oldest first. */
+export async function listSigns(db: Db): Promise<SignsAnswer[]> {
+  const rows = await db.getAllAsync<{ day: Day; signs: string; cleared: Day | null }>('SELECT day, signs, cleared FROM body_signs ORDER BY day', []);
+  return rows.map((r) => ({ ...r, signs: r.signs ? (r.signs.split(',') as Sign[]) : [] }));
+}
+
+/** A second answer on the same day adds to the first. "None" never wipes out a sign. */
+export async function saveSigns(db: Db, day: Day, signs: Sign[]) {
+  const before = (await listSigns(db)).find((a) => a.day === day && a.cleared === null)?.signs ?? [];
+  await db.runAsync('INSERT OR REPLACE INTO body_signs (day, signs, cleared) VALUES (?, ?, NULL)', [day, [...new Set([...before, ...signs])].join(',')]);
+}
+
+/** It was only a sore tendon or a wrong tap, so there was never a sign. */
+export async function removeSigns(db: Db) {
+  await db.runAsync("UPDATE body_signs SET signs = '' WHERE cleared IS NULL", []);
+}
+
+/** A doctor or physio looked at it and said training is fine. */
+export async function clearSigns(db: Db) {
+  await db.runAsync('UPDATE body_signs SET cleared = ? WHERE cleared IS NULL', [today()]);
+}
+
 // Tests
 
 export type SavedResult = Result & { id: number };
@@ -96,22 +126,25 @@ export function listResults(db: Db) {
 
 /** A plan from before sports could be picked gets all of them. */
 export async function getPlan(db: Db): Promise<PlanSettings | null> {
-  const row = await db.getFirstAsync<Omit<PlanSettings, 'sports' | 'easyOn'> & { sports: string | null; easy_on: string | null }>(
-    'SELECT start_day, days, place, sports, easy_on FROM plan_settings WHERE id = 1',
+  const row = await db.getFirstAsync<Pick<PlanSettings, 'start_day' | 'days' | 'place'> & Record<'sports' | 'easy_on' | 'knee_side' | 'longest' | 'joints_first', string | null>>(
+    'SELECT start_day, days, place, sports, easy_on, knee_side, longest, joints_first FROM plan_settings WHERE id = 1',
     [],
   );
   if (!row) return null;
-  const { sports, easy_on, ...rest } = row;
-  return { ...rest, sports: sports ? (sports.split(',') as Sport[]) : [...SPORTS], easyOn: easy_on ? (easy_on.split(',') as Area[]) : [] };
+  const { sports, easy_on, knee_side, longest, joints_first, ...rest } = row;
+  return { ...rest, sports: sports ? (sports.split(',') as Sport[]) : [...SPORTS], easyOn: easy_on ? (easy_on.split(',') as Area[]) : [], kneeSide: (knee_side as KneeSide | null) ?? 'both', longest: Number(longest ?? 120) as Longest, jointsFirst: joints_first === '1' };
 }
 
 export async function savePlan(db: Db, p: PlanSettings) {
-  await db.runAsync('INSERT OR REPLACE INTO plan_settings (id, start_day, days, place, sports, easy_on) VALUES (1, ?, ?, ?, ?, ?)', [
+  await db.runAsync('INSERT OR REPLACE INTO plan_settings (id, start_day, days, place, sports, easy_on, knee_side, longest, joints_first) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)', [
     p.start_day,
     p.days,
     p.place,
     p.sports.join(','),
     p.easyOn.join(','),
+    p.kneeSide,
+    `${p.longest}`,
+    p.jointsFirst ? '1' : '0',
   ]);
 }
 
@@ -174,12 +207,13 @@ export async function loadScoreInput(db: Db): Promise<ScoreInput | null> {
 
 /** What a planned session needs to know about today. */
 export async function loadPlanDay(db: Db, day: Day) {
-  const [plan, checkIns, ticks, activities, diary, sleep] = await Promise.all([
+  const [plan, checkIns, ticks, activities, diary, signs, sleep] = await Promise.all([
     getPlan(db),
     listCheckIns(db),
     listTicks(db, weekOf(day)[0]),
     listActivities(db),
     listDiarySince(db, weekOf(day)[0]),
+    listSigns(db),
     loadSleep(db, day, addDays(day, -28)),
   ]);
   const start = addDays(day, -30);
@@ -191,6 +225,7 @@ export async function loadPlanDay(db: Db, day: Day) {
     checkIn: checkIns.find((c) => c.day === day) ?? null,
     ticks,
     diary,
+    hold: holdOf(signs),
     recentRuns: recent('run'),
     recentSwims: recent('swim'),
     sleep,

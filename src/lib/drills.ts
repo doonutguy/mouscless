@@ -61,13 +61,14 @@ const LIST: Drill[] = [
   // Engine
   drill('fourbyfour', 'Hard run', x(4, '4 min, then 3 min easy'), 'Fast enough that you can say only a few words, but the same speed on all four.', ['knee', 'ankle', 'hip']),
   drill('longrun', 'Easy jog', { minutes: 30 }, 'Slow enough to talk in full sentences. If you can’t chat, slow down or walk a bit.', ['knee', 'ankle', 'hip']),
+  drill('walk', 'Easy walk', { minutes: 15 }, 'Flat ground, relaxed arms, a pace where you can talk. Turn back if a leg feels weaker or the pain grows.', []),
   drill('cooldown', 'Cool down', { minutes: 5 }, 'Walk until your breathing is normal.', []),
 
   // Swimming
   drill('swimwarm', 'Easy warm-up lengths', { minutes: 6 }, 'Swim slowly, any stroke. Swim where a lifeguard or a friend can see you.', ['shoulder']),
   drill('catchup', 'Catch-up freestyle', x(4, '25 m'), 'One hand waits in front until the other one touches it. It teaches you to glide long, like a kayak.', ['shoulder', 'neck']),
-  drill('swimset', 'Fast 50s', x(8, '50 m, then 30 s rest'), 'Fast, but the same time on every one. If they get much slower, rest longer. Always breathe when you need to.', ['shoulder', 'neck']),
-  drill('swimeasy', 'Easy swim', { minutes: 20 }, 'Slow enough that you never fight for air. Change strokes, and hold the wall for a moment when you need it.', ['shoulder', 'neck']),
+  drill('swimset', 'Fast 50s', x(8, '50 m, then 30 s rest'), 'Fast, but the same time on every one. In the sea, count 40 strokes instead, stay close to the shore, and never swim alone. If they get much slower, rest longer. Always breathe when you need to.', ['shoulder', 'neck']),
+  drill('swimeasy', 'Easy swim', { minutes: 20 }, 'Slow enough that you never fight for air. Change strokes, and rest when you need it. In the sea, stay close to the shore and never swim alone.', ['shoulder', 'neck']),
 
   // Climbing
   drill('climbwarm', 'Easy climbing', { minutes: 10 }, 'Big holds, far below your limit. Cold fingers get hurt the way cold plastic snaps.', ['shoulder', 'elbow', 'wrist']),
