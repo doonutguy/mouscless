@@ -189,7 +189,8 @@ for _ in $(seq 30); do [ "$(installed)" -gt "$before" ] && break; sleep 2; done
 [ "$(installed)" -gt "$before" ] || fail "Still on build $before"
 
 adb shell input keyevent HOME
-open_app
+# Android's "App installed" box can stay on top of the app, so start with a clean slate.
+adb shell am start --activity-clear-task -n "$APP/.MainActivity" > /dev/null
 wait_for 'Checked in'
 tap 'Food'
 wait_for 'Is that everything you ate?'
