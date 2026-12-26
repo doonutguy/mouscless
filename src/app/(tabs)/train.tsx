@@ -89,6 +89,11 @@ export default function Train() {
         ))}
       </Row>
 
+      <Row>
+        <Button label="Exercise library" icon="gym" style={styles.half} onPress={() => router.push('/library')} />
+        <Button label="Ask the coach" style={styles.half} onPress={() => router.push('/coach')} />
+      </Row>
+
       {data && minutes > 0 ? (
         <Card>
           <View>
@@ -160,6 +165,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: colors.card,
   },
+  half: { flexGrow: 1 },
   startLabel: { flex: 1, fontSize: 27, textTransform: 'uppercase' },
   startLine: { justifyContent: 'space-between', gap: 4 },
   sports: { gap: 8 },

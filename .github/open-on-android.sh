@@ -109,7 +109,9 @@ wait_for 'Is that everything you ate?'
 tap 'Today'
 scroll_to 'Ask your coach'
 tap 'Ask your coach'
-wait_for 'What should I eat now?'
+wait_for 'Ask me about training'
+tap 'How do I do a pull-up?'
+wait_for 'Hang with your hands'
 adb exec-out screencap -p > screenshots/coach.png
 adb shell input keyevent BACK
 
@@ -123,6 +125,17 @@ for p in health.READ_STEPS health.READ_SLEEP health.READ_HEART_RATE health.READ_
   adb shell pm grant "$APP" "android.permission.$p" || fail "Can't allow $p"
 done
 go_to() { adb shell am start -a android.intent.action.VIEW -d "mouscless://$1" "$APP" > /dev/null; }
+go_to exercise/deadlift
+wait_for 'Bar over the middle'
+adb exec-out screencap -p > screenshots/exercise.png
+# The drawing only moves when animations are on, and then the screen's text can't be read.
+adb shell settings put global transition_animation_scale 1
+go_to exercise/freestyle
+sleep 4
+adb exec-out screencap -p > screenshots/exercise-moving.png
+adb shell pidof "$APP" > /dev/null || fail 'The app stopped while a drawing moved'
+adb shell settings put global transition_animation_scale 0
+adb shell input keyevent BACK
 go_to devices
 wait_for 'Read now'
 tap 'Read now'

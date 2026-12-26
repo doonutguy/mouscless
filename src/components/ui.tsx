@@ -130,7 +130,7 @@ export function Choice<V extends string>({ label, options, value, onChange }: {
   );
 }
 
-export function Field({ label, unit, value, onChange, numeric = true, style, placeholder, inputStyle }: {
+export function Field({ label, unit, value, onChange, numeric = true, style, placeholder, inputStyle, onSubmit }: {
   label: string;
   unit?: string;
   value: string;
@@ -139,6 +139,8 @@ export function Field({ label, unit, value, onChange, numeric = true, style, pla
   style?: StyleProp<ViewStyle>;
   placeholder?: string;
   inputStyle?: StyleProp<TextStyle>;
+  /** The Enter key on the keyboard. */
+  onSubmit?: () => void;
 }) {
   return (
     <View style={[styles.group, style]}>
@@ -150,6 +152,7 @@ export function Field({ label, unit, value, onChange, numeric = true, style, pla
         inputMode={numeric ? 'decimal' : 'text'}
         selectTextOnFocus={numeric}
         placeholder={placeholder}
+        onSubmitEditing={onSubmit}
         placeholderTextColor={colors.quiet}
         style={[type.body, styles.input, { backgroundColor: colors.field, color: colors.text }, inputStyle]}
       />
