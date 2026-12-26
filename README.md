@@ -52,7 +52,7 @@ npm test
 
 ## How the numbers work
 
-The calorie target is resting burn (Mifflin-St Jeor), plus everyday movement, plus logged training, plus or minus the goal. Training intensity comes from the [2024 Adult Compendium of Physical Activities](https://pacompendium.com). One resting share is taken off each session so the same hour isn't counted twice. Once there are enough complete food days and weigh-ins, the target is corrected by what you really burned: calories eaten, minus the energy stored as weight. The more weigh-ins there are, the more the correction is trusted, up to 500 calories either way. The rules are in `src/lib/correction.ts`. These are estimates for adults, not medical advice. Sources and our own assumptions are marked in `src/lib/calories.ts`.
+The calorie target is resting burn (Mifflin-St Jeor), plus everyday movement, plus logged training, plus or minus the goal. Losing fat takes off 17.5% of the day's burn, 500 calories at most, and nothing below a body mass index of 18.5. Training intensity comes from the [2024 Adult Compendium of Physical Activities](https://pacompendium.com). One resting share is taken off each session so the same hour isn't counted twice. Once there are enough complete food days and weigh-ins, the target is corrected by what you really burned: calories eaten, minus the energy stored as weight. The more weigh-ins there are, the more the correction is trusted, up to 500 calories either way. The rules are in `src/lib/correction.ts`. These are estimates for adults, not medical advice. Sources and our own assumptions are marked in `src/lib/calories.ts`.
 
 The starter foods use USDA FoodData Central values (SR Legacy, public domain).
 

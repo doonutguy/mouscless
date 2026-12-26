@@ -7,8 +7,9 @@ import { dailyTarget, type Profile } from '../src/lib/calories.ts';
 import { burnCorrection } from '../src/lib/correction.ts';
 import { addDays } from '../src/lib/dates.ts';
 import * as store from '../src/lib/db.ts';
-import { nutritionOf, unitsFor } from '../src/lib/food.ts';
+import { nutritionOf, proteinTarget, unitsFor } from '../src/lib/food.ts';
 import { STARTER_FOODS } from '../src/lib/starter-foods.ts';
+import { losingForLong } from '../src/lib/trend.ts';
 import { openTestDb } from './helpers.ts';
 
 const profile: Profile = { birth_year: 1996, sex: 'male', height_cm: 180, movement: 'low', goal: 'keep' };
@@ -129,4 +130,21 @@ test('a scanned packet brings its own warnings, and keeps them', async () => {
   const [food] = (await store.listFoods(db)).filter((f) => f.id === saved!.id);
   assert.deepEqual(warningsFor(food, new Set(['pork'])), [{ what: 'pork', sure: false }]);
   assert.deepEqual(warningsFor(food, new Set(['nuts'])), []);
+});
+
+test('losing fat asks for more protein', () => {
+  assert.equal(proteinTarget(80, 'lose'), 160);
+  for (const goal of ['keep', 'gain', undefined] as const) assert.equal(proteinTarget(80, goal), 128);
+});
+
+test('a pause is due only after 12 weeks of losing in a row', () => {
+  const weights = (weeks: number, perWeek: (week: number) => number) => {
+    let kg = 90;
+    return Array.from({ length: weeks + 1 }, (_, i) => ({ day: addDays(NOW, (i - weeks) * 7), weight_kg: (kg += i === 0 ? 0 : perWeek(i)) }));
+  };
+  assert.equal(losingForLong(weights(13, () => -0.5), NOW), true);
+  assert.equal(losingForLong(weights(7, () => -0.5), NOW), false);
+  // Steady for the middle month.
+  assert.equal(losingForLong(weights(13, (w) => (w > 4 && w < 10 ? 0 : -0.5)), NOW), false);
+  assert.equal(losingForLong(weights(13, () => 0.2), NOW), false);
 });

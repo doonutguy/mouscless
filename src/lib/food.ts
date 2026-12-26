@@ -1,3 +1,5 @@
+import type { Goal } from './calories.ts';
+
 /** Foods sold by weight are per 100 g. Meals and snacks can be per portion. */
 export type Per = '100g' | 'portion';
 export type Unit = 'g' | 'portion';
@@ -36,8 +38,10 @@ export function nutritionOf(food: Pick<Food, 'per' | 'kcal' | 'protein_g' | 'por
 
 /**
  * Daily protein for people who train. 1.6 g per kg is where a review of 49
- * studies stopped seeing extra muscle (Morton and others, 2018).
+ * studies stopped seeing extra muscle (Morton and others, 2018). Eating less
+ * than you burn asks for more, so losing fat gets the top of the 1.4 to 2.0
+ * that the International Society of Sports Nutrition advises (Jäger and others, 2017).
  */
-export function proteinTarget(weightKg: number): number {
-  return 1.6 * weightKg;
+export function proteinTarget(weightKg: number, goal: Goal | undefined): number {
+  return (goal === 'lose' ? 2 : 1.6) * weightKg;
 }

@@ -101,6 +101,9 @@ test('coach: weight', () => {
   assert.match(weightCheck('keep', true, 80, 0.5).title, /too much/);
   assert.match(weightCheck('lose', false, 60, 0.5).title, /before 18/);
   assert.match(weightCheck('lose', true, 80, null).title, /more weigh-ins/);
+  assert.match(weightCheck('lose', true, 55, -0.3, { tooLight: true }).title, /too light/);
+  assert.match(weightCheck('lose', true, 80, -0.5, { longDiet: true }).text, /12 weeks.*doctor/);
+  assert.match(weightCheck('gain', true, 80, 0.3, { longDiet: true }).title, /Right on course/);
 });
 
 test('coach: training week', () => {
