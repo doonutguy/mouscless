@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Installs the app on the running simulated phone, opens it, and walks to the
-# food log. Then updates the app with its own button and checks the food is still
+# Installs the app on the running simulated phone, opens it, checks in, and walks
+# to the food log. Then updates the app with its own button and checks the food is still
 # there. Fails when a screen doesn't show up or the app stops.
 set -uo pipefail
 APP=com.doonutguy.mouscless
@@ -46,8 +46,14 @@ open_app() { adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > 
 installed() { adb shell dumpsys package "$APP" | grep -oE 'versionCode=[0-9]+' | head -1 | cut -d= -f2; }
 open_app
 
-wait_for 'Training today'
+wait_for 'Predator score'
 adb exec-out screencap -p > screenshots/today.png
+tap 'Check in'
+wait_for 'How full is your battery'
+tap 'Energy 7'
+tap 'Save'
+wait_for 'Checked in'
+adb exec-out screencap -p > screenshots/checked-in.png
 tap 'Food'
 wait_for 'Calories eaten'
 tap 'Add food'
@@ -70,7 +76,7 @@ adb shell pidof "$APP" > /dev/null || fail 'The app stopped'
 
 # The server isn't running yet, which is the same to the app as no internet.
 tap 'Today'
-wait_for 'Training today'
+wait_for 'Predator score'
 tap 'About you'
 wait_for 'Year of birth'
 for _ in 1 2 3; do adb shell input swipe 500 1600 500 500 300; done
@@ -97,7 +103,7 @@ for _ in $(seq 30); do [ "$(installed)" -gt "$before" ] && break; sleep 2; done
 
 adb shell input keyevent HOME
 open_app
-wait_for 'Training today'
+wait_for 'Checked in'
 tap 'Food'
 wait_for 'Is that everything you ate?'
 wait_for 'Almonds'

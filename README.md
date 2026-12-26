@@ -6,6 +6,9 @@ A training and food diary for your phone. It covers:
 - Swimming, running, soccer and other activities
 - Weight and body measurements, with a trend line
 - A food log with calories and protein, everyday foods built in, a barcode scanner, and your own foods and meals
+- A score from 0 to 100 for twelve qualities, from strength to top speed, that comes only from tests, logged training and check-ins
+- A 12-week training plan that takes turns between strength, speed, and heart and lungs, with a short daily routine for neck, back and joints
+- A pain check that leaves out exercises for a sore area and says when to see a professional
 - A daily calorie target that follows your training and learns from your weight trend
 
 Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
@@ -43,5 +46,7 @@ npm test
 The calorie target is resting burn (Mifflin-St Jeor), plus everyday movement, plus logged training, plus or minus the goal. Training intensity comes from the [2024 Adult Compendium of Physical Activities](https://pacompendium.com). One resting share is taken off each session so the same hour isn't counted twice. Once there are enough complete food days and weigh-ins, the target is corrected by what you really burned: calories eaten, minus the energy stored as weight. The more weigh-ins there are, the more the correction is trusted, up to 500 calories either way. The rules are in `src/lib/correction.ts`. These are estimates for adults, not medical advice. Sources and our own assumptions are marked in `src/lib/calories.ts`.
 
 The starter foods use USDA FoodData Central values (SR Legacy, public domain).
+
+The marks for each quality score are in `src/lib/qualities.ts`, with a source or a note that they are our own. A result counts for 90 days. For neck, back and joints, pain sets the highest score you can get. The plan is in `src/lib/plan.ts` and the exercises in `src/lib/drills.ts`. The pain limits in `src/lib/pain.ts` are ours, and stricter than the ones used in rehab studies, because nobody is watching. They are not a diagnosis.
 
 A PR is a heavier weight, a higher estimated one-rep max (Epley, up to 12 reps), or more bodyweight reps. The first set of an exercise is the starting point, not a PR.

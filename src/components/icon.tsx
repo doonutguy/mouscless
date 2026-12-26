@@ -31,6 +31,20 @@ const ICONS = {
   run: both('directions_run', 'figure.run'),
   soccer: both('sports_soccer', 'soccerball'),
   other: both('bolt', 'bolt'),
+  strength: both('exercise', 'dumbbell'),
+  explosiveness: both('bolt', 'bolt'),
+  speed: both('speed', 'speedometer'),
+  stamina: both('local_fire_department', 'flame'),
+  endurance: both('route', 'point.topleft.down.to.point.bottomright.curvepath'),
+  calisthenics: both('sports_gymnastics', 'figure.gymnastics'),
+  mobility: both('sync', 'arrow.triangle.2.circlepath'),
+  flexibility: both('sports_martial_arts', 'figure.flexibility'),
+  neck: both('face', 'face.smiling'),
+  spine: both('accessibility_new', 'figure.stand'),
+  joints: both('hub', 'circle.hexagongrid'),
+  energy: both('battery_charging_full', 'battery.100'),
+  plan: both('calendar_month', 'calendar'),
+  care: both('healing', 'bandage'),
 };
 export type IconName = keyof typeof ICONS;
 

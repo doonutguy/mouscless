@@ -1,0 +1,180 @@
+/** Storage for check-ins, test results and the training plan. */
+import type { Day } from './dates.ts';
+import { addDays, today, weekOf } from './dates.ts';
+import type { Db } from './db.ts';
+import { getProfile, listActivities, listSets, listWeighIns } from './db.ts';
+import type { SessionKey } from './drills.ts';
+import type { Area, CheckIn } from './pain.ts';
+import type { PlanSettings } from './plan.ts';
+import type { Result, ScoreInput } from './qualities.ts';
+
+/** Runs every time the app opens, so it never matters which version came before. */
+export async function addPredator(db: Db) {
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS checkins (
+      day TEXT PRIMARY KEY,
+      energy INTEGER NOT NULL CHECK (energy BETWEEN 0 AND 10),
+      sleep_hours REAL
+    );
+    CREATE TABLE IF NOT EXISTS pains (
+      day TEXT NOT NULL REFERENCES checkins(day) ON DELETE CASCADE,
+      area TEXT NOT NULL,
+      level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 10),
+      PRIMARY KEY (day, area)
+    );
+    CREATE TABLE IF NOT EXISTS test_results (
+      id INTEGER PRIMARY KEY,
+      day TEXT NOT NULL,
+      test TEXT NOT NULL,
+      value REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS plan_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      start_day TEXT NOT NULL,
+      days INTEGER NOT NULL,
+      place TEXT NOT NULL
+    );
+    -- Deleting the workout or activity also takes the tick away.
+    CREATE TABLE IF NOT EXISTS plan_done (
+      day TEXT NOT NULL,
+      session TEXT NOT NULL,
+      workout_id INTEGER REFERENCES workouts(id) ON DELETE CASCADE,
+      activity_id INTEGER REFERENCES activities(id) ON DELETE CASCADE,
+      PRIMARY KEY (day, session)
+    );
+  `);
+}
+
+// Check-ins
+
+export async function saveCheckIn(db: Db, c: CheckIn) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT INTO checkins (day, energy, sleep_hours) VALUES (?, ?, ?)
+       ON CONFLICT(day) DO UPDATE SET energy = excluded.energy, sleep_hours = excluded.sleep_hours`,
+      [c.day, c.energy, c.sleep_hours],
+    );
+    await db.runAsync('DELETE FROM pains WHERE day = ?', [c.day]);
+    for (const [area, level] of Object.entries(c.pains)) {
+      if (level > 0) await db.runAsync('INSERT INTO pains (day, area, level) VALUES (?, ?, ?)', [c.day, area, level]);
+    }
+  });
+}
+
+/** Oldest first. */
+export async function listCheckIns(db: Db): Promise<CheckIn[]> {
+  const [rows, pains] = await Promise.all([
+    db.getAllAsync<Omit<CheckIn, 'pains'>>('SELECT day, energy, sleep_hours FROM checkins ORDER BY day', []),
+    db.getAllAsync<{ day: Day; area: Area; level: number }>('SELECT day, area, level FROM pains', []),
+  ]);
+  const byDay = new Map(rows.map((r) => [r.day, { ...r, pains: {} } as CheckIn]));
+  for (const p of pains) {
+    const checkIn = byDay.get(p.day);
+    if (checkIn) checkIn.pains[p.area] = p.level;
+  }
+  return [...byDay.values()];
+}
+
+// Tests
+
+export type SavedResult = Result & { id: number };
+
+export async function addResult(db: Db, r: Result) {
+  await db.runAsync('INSERT INTO test_results (day, test, value) VALUES (?, ?, ?)', [r.day, r.test, r.value]);
+}
+
+export async function deleteResult(db: Db, id: number) {
+  await db.runAsync('DELETE FROM test_results WHERE id = ?', [id]);
+}
+
+export function listResults(db: Db) {
+  return db.getAllAsync<SavedResult>('SELECT id, day, test, value FROM test_results ORDER BY day, id', []);
+}
+
+// Plan
+
+export function getPlan(db: Db) {
+  return db.getFirstAsync<PlanSettings>('SELECT start_day, days, place FROM plan_settings WHERE id = 1', []);
+}
+
+export async function savePlan(db: Db, p: PlanSettings) {
+  await db.runAsync('INSERT OR REPLACE INTO plan_settings (id, start_day, days, place) VALUES (1, ?, ?, ?)', [
+    p.start_day,
+    p.days,
+    p.place,
+  ]);
+}
+
+export type PlanTick = { day: Day; session: SessionKey; workout_id: number | null; done: number };
+
+/** A session with a workout is done once that workout is finished. */
+export function listTicks(db: Db, since: Day) {
+  return db.getAllAsync<PlanTick>(
+    `SELECT p.day, p.session, p.workout_id, (p.workout_id IS NULL OR w.minutes IS NOT NULL) AS done
+     FROM plan_done p LEFT JOIN workouts w ON w.id = p.workout_id WHERE p.day >= ? ORDER BY p.day`,
+    [since],
+  );
+}
+
+export async function tickSession(
+  db: Db,
+  day: Day,
+  session: SessionKey,
+  link: { workout_id?: number; activity_id?: number } = {},
+) {
+  await db.runAsync('INSERT OR REPLACE INTO plan_done (day, session, workout_id, activity_id) VALUES (?, ?, ?, ?)', [
+    day,
+    session,
+    link.workout_id ?? null,
+    link.activity_id ?? null,
+  ]);
+}
+
+export async function untickSession(db: Db, day: Day, session: SessionKey) {
+  await db.runAsync('DELETE FROM plan_done WHERE day = ? AND session = ?', [day, session]);
+}
+
+export function getSessionOfWorkout(db: Db, workoutId: number) {
+  return db.getFirstAsync<{ day: Day; session: SessionKey }>('SELECT day, session FROM plan_done WHERE workout_id = ?', [workoutId]);
+}
+
+// Loading
+
+/** Everything the scores are worked out from. Null until the profile is filled in. */
+export async function loadScoreInput(db: Db): Promise<ScoreInput | null> {
+  const [profile, weighIns, sets, activities, typed, checkIns] = await Promise.all([
+    getProfile(db),
+    listWeighIns(db),
+    listSets(db),
+    listActivities(db),
+    listResults(db),
+    listCheckIns(db),
+  ]);
+  if (!profile) return null;
+  return {
+    sex: profile.sex,
+    weightKg: weighIns.at(-1)?.weight_kg ?? null,
+    sets,
+    runs: activities.filter((a) => a.kind === 'run'),
+    typed,
+    checkIns,
+  };
+}
+
+/** What a planned session needs to know about today. */
+export async function loadPlanDay(db: Db, day: Day) {
+  const [plan, checkIns, ticks, activities] = await Promise.all([
+    getPlan(db),
+    listCheckIns(db),
+    listTicks(db, weekOf(day)[0]),
+    listActivities(db),
+  ]);
+  const start = addDays(day, -30);
+  return {
+    plan,
+    checkIns,
+    checkIn: checkIns.find((c) => c.day === day) ?? null,
+    ticks,
+    recentRuns: activities.filter((a) => a.kind === 'run' && a.day >= start && a.day <= today()).map((a) => a.minutes),
+  };
+}

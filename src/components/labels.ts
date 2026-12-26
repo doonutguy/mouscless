@@ -1,8 +1,14 @@
 import type { Effort, TrainingKind } from '@/lib/calories';
 import type { DiaryEntry, Measure } from '@/lib/db';
+import type { Dose } from '@/lib/drills';
 import type { Per, Unit } from '@/lib/food';
-import { trim } from '@/lib/numbers';
+import { formatPace, trim } from '@/lib/numbers';
+import type { Area } from '@/lib/pain';
+import type { Focus } from '@/lib/plan';
+import type { Quality, Test } from '@/lib/qualities';
 import type { RecordKind } from '@/lib/records';
+
+import type { IconName } from './icon';
 
 export const KIND_LABEL: Record<TrainingKind, string> = {
   gym: 'Gym workout',
@@ -68,4 +74,47 @@ export function describeEntry(e: DiaryEntry): string {
 export function describeSet(weightKg: number, reps: number, bodyweight: number): string {
   if (weightKg === 0) return `${reps} reps`;
   return `${bodyweight ? '+' : ''}${trim(weightKg, 2)} kg × ${reps}`;
+}
+
+export const QUALITY: Record<Quality, { label: string; icon: IconName; what: string }> = {
+  strength: { label: 'Strength', icon: 'strength', what: 'How much you can lift for your size. Think of an ant: small, but it carries far more than itself.' },
+  explosiveness: { label: 'Explosiveness', icon: 'explosiveness', what: 'How fast you can use your strength. Strength is the size of the firework, this is how quickly it goes off.' },
+  speed: { label: 'Top speed', icon: 'speed', what: 'The fastest you can go, even for a second. The last number on the car’s speedometer.' },
+  stamina: { label: 'Stamina', icon: 'stamina', what: 'How long you can go hard before you have to slow down. Like a phone running a heavy game.' },
+  endurance: { label: 'Endurance', icon: 'endurance', what: 'How far you can go at an easy pace. The size of your fuel tank, not the speed of the car.' },
+  calisthenics: { label: 'Calisthenics', icon: 'calisthenics', what: 'How well you move your own body. A strong monkey rather than a strong forklift.' },
+  mobility: { label: 'Mobility', icon: 'mobility', what: 'How far your joints move while you are in control. Like a door that opens all the way without squeaking.' },
+  flexibility: { label: 'Flexibility', icon: 'flexibility', what: 'How far your muscles let you stretch. Like a warm rubber band, not a cold one.' },
+  neck: { label: 'Neck', icon: 'neck', what: 'A neck that doesn’t hurt and can hold your head up all day. Your head weighs about as much as a bowling ball.' },
+  back: { label: 'Back', icon: 'spine', what: 'A back that doesn’t hurt and stays steady. It is the mast that every sail hangs on.' },
+  joints: { label: 'Joints', icon: 'joints', what: 'Shoulders, elbows, wrists, hips, knees and ankles that don’t hurt. They are the hinges, so muscles are no use without them.' },
+  energy: { label: 'Energy', icon: 'energy', what: 'How charged you feel. Training empties the battery, sleep and food fill it.' },
+};
+
+export const AREA_LABEL: Record<Area, string> = {
+  neck: 'Neck',
+  back: 'Back',
+  shoulder: 'Shoulder',
+  elbow: 'Elbow',
+  wrist: 'Wrist',
+  hip: 'Hip',
+  knee: 'Knee',
+  ankle: 'Ankle',
+};
+
+export const FOCUS_LABEL: Record<Focus, { label: string; why: string }> = {
+  strength: { label: 'Strength', why: 'Build the engine first.' },
+  power: { label: 'Speed and jumps', why: 'Teach the bigger engine to rev fast.' },
+  engine: { label: 'Heart and lungs', why: 'Make the fuel tank bigger.' },
+};
+
+export function describeDose(dose: Dose): string {
+  return 'minutes' in dose ? `${dose.minutes} min` : `${dose.sets} × ${dose.each}`;
+}
+
+/** A scored value with its unit. Times over a minute and a half read as minutes. */
+export function describeResult(test: Test, value: number): string {
+  if (test.id === 'tenk') return `${formatPace(value)} min`;
+  if (test.unit === 's' && value >= 90) return `${formatPace(value / 60)} min`;
+  return `${trim(value, test.unit === '× bodyweight' ? 2 : 1)} ${test.unit}`;
 }

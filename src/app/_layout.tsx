@@ -39,6 +39,13 @@ export default function RootLayout() {
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="activity" options={{ title: 'Activity' }} />
           <Stack.Screen name="add-food" options={{ title: 'Add food' }} />
+          <Stack.Screen name="predator" options={{ title: 'Predator' }} />
+          <Stack.Screen name="quality/[id]" options={{ title: '' }} />
+          <Stack.Screen name="test/[id]" options={{ title: '' }} />
+          <Stack.Screen name="session/[key]" options={{ title: '' }} />
+          <Stack.Screen name="plan" options={{ title: 'My plan' }} />
+          <Stack.Screen name="checkin" options={{ title: 'Check in' }} />
+          <Stack.Screen name="care" options={{ title: 'Pain and care' }} />
           <Stack.Screen name="settings" options={{ title: 'About you' }} />
         </Stack>
       </SQLiteProvider>

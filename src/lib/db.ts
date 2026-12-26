@@ -2,6 +2,7 @@ import type { Effort, Profile, Training, TrainingKind } from './calories.ts';
 import type { EatenDay } from './correction.ts';
 import type { Day } from './dates.ts';
 import type { Food, Unit } from './food.ts';
+import { addPredator } from './predator-db.ts';
 import type { LoggedSet } from './records.ts';
 import { STARTER_FOODS } from './starter-foods.ts';
 import type { WeighIn } from './trend.ts';
@@ -17,7 +18,7 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -40,12 +41,12 @@ export async function migrate(db: Db): Promise<void> {
   await db.execAsync('PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
   const version = row?.user_version ?? 0;
-  if (version >= SCHEMA_VERSION) return;
   await db.withTransactionAsync(async () => {
     if (version < 1) await createDiary(db);
     if (version < 2) await createFoodLog(db);
     if (version < 3) await addBarcodes(db);
-    await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
+    await addPredator(db);
+    if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
 }
 
@@ -269,10 +270,11 @@ export type Activity = {
 };
 
 export async function addActivity(db: Db, a: Omit<Activity, 'id'>) {
-  await db.runAsync(
+  const result = await db.runAsync(
     'INSERT INTO activities (day, kind, minutes, effort, distance_km) VALUES (?, ?, ?, ?, ?)',
     [a.day, a.kind, a.minutes, a.effort, a.distance_km],
   );
+  return result.lastInsertRowId;
 }
 
 export async function deleteActivity(db: Db, id: number) {
@@ -468,11 +470,18 @@ const TABLES = {
   foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g', 'barcode'],
   food_entries: ['id', 'day', 'food_id', 'name', 'amount', 'unit', 'kcal', 'protein_g'],
   full_days: ['day'],
+  checkins: ['day', 'energy', 'sleep_hours'],
+  pains: ['day', 'area', 'level'],
+  test_results: ['id', 'day', 'test', 'value'],
+  plan_settings: ['id', 'start_day', 'days', 'place'],
+  plan_done: ['day', 'session', 'workout_id', 'activity_id'],
 } as const;
 type TableName = keyof typeof TABLES;
 const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /** Added in version 2. Older backups don't have them. */
 const FOOD_TABLES: TableName[] = ['foods', 'food_entries', 'full_days'];
+/** Added later. A backup without them restores them empty. */
+const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done'];
 
 type Row = Record<string, Value>;
 type Backup = { app: 'mouscless'; version: number; tables: Record<TableName, Row[]> };
@@ -511,6 +520,8 @@ export function readBackup(text: string): Backup {
       barcode: null,
     }));
   }
+  // A file with none of the old tables is still refused below.
+  for (const name of NEWER_TABLES) data.tables[name] ??= [];
   if (!TABLE_NAMES.every((name) => Array.isArray(data.tables?.[name]))) {
     throw new Error('This file is not a Mouscless backup.');
   }

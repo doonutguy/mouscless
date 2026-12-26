@@ -1,0 +1,151 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState, type ReactNode } from 'react';
+
+import { DrillList } from '@/components/drill-card';
+import { AREA_LABEL, QUALITY } from '@/components/labels';
+import { Button, Card, Screen, T } from '@/components/ui';
+import { useLoad } from '@/components/use-load';
+import { daysBetween, formatDay, today } from '@/lib/dates';
+import { getOpenWorkout, listSets, startWorkout, type Db } from '@/lib/db';
+import { isSession, SESSIONS, type Drill } from '@/lib/drills';
+import { trim } from '@/lib/numbers';
+import { PAIN_STOP } from '@/lib/pain';
+import { buildSession, liftHint, speedNote, weekInfo, WEEKS_PER_BLOCK } from '@/lib/plan';
+import { loadPlanDay, tickSession, untickSession } from '@/lib/predator-db';
+
+export default function SessionScreen() {
+  const { key, day = today() } = useLocalSearchParams<{ key: string; day?: string }>();
+  const router = useRouter();
+  const load = useCallback(
+    async (d: Db) => {
+      const [planDay, sets, open] = await Promise.all([loadPlanDay(d, day), listSets(d), getOpenWorkout(d)]);
+      return { ...planDay, sets, open };
+    },
+    [day],
+  );
+  const { db, data, reload } = useLoad(load);
+  const [busy, setBusy] = useState(false);
+  if (!data || !isSession(key)) return <Screen>{null}</Screen>;
+
+  const session = SESSIONS[key];
+  const { plan, checkIn, ticks, sets, open, recentRuns } = data;
+  const info = plan ? weekInfo(plan, day) : null;
+  const place = plan?.place ?? 'gym';
+  const built = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns });
+  const tick = ticks.find((t) => t.day === day && t.session === key);
+  const soreAreas = [...new Set(built.leftOut.flatMap((l) => l.areas))];
+
+  const act = async (task: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await task();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const setTick = (on: boolean) =>
+    act(async () => {
+      await (on ? tickSession(db, day, key) : untickSession(db, day, key));
+      await reload();
+    });
+  const openWorkout = (id: number) => router.push({ pathname: '/workout/[id]', params: { id } });
+  const start = () =>
+    act(async () => {
+      const id = await startWorkout(db, place, day, Date.now());
+      await tickSession(db, day, key, { workout_id: id });
+      openWorkout(id);
+    });
+
+  const hint = (d: Drill) => {
+    if (!d.log || !('sets' in d.dose)) return null;
+    const lift = liftHint(sets, d.log.name, d.log.goalReps, d.dose.sets);
+    if (!lift) return null;
+    const last = `Last time ${trim(lift.weight_kg, 2)} kg × ${lift.reps}.`;
+    return built.light ? `${last} Go lighter today.` : `${last} Try ${trim(lift.next, 2)} kg.`;
+  };
+
+  const action = (): ReactNode => {
+    if (day > today()) return <T tone="quiet">{`Planned for ${formatDay(day)}`}</T>;
+    if (tick?.workout_id) {
+      const id = tick.workout_id;
+      return (
+        <Button
+          label={tick.done ? 'See the workout' : 'Continue workout'}
+          icon={tick.done ? 'check' : 'play'}
+          kind="main"
+          onPress={() => openWorkout(id)}
+        />
+      );
+    }
+    if (tick && session.saveAs === null) {
+      return <Button label="Done. Tap to undo" icon="check" disabled={busy} onPress={() => setTick(false)} />;
+    }
+    if (tick) return <T bold tone="accent">Done, and saved in your diary.</T>;
+    if (built.drills.length === 0) return undefined;
+    switch (session.saveAs) {
+      case null:
+        return <Button label="Mark as done" icon="check" kind="main" disabled={busy} onPress={() => setTick(true)} />;
+      case 'workout':
+        return open ? (
+          <Button label="Finish your open workout first" icon="play" onPress={() => openWorkout(open.id)} />
+        ) : (
+          <Button label="Start" icon="play" kind="main" disabled={busy} onPress={start} />
+        );
+      default:
+        return (
+          <Button
+            label="Done, save it"
+            icon="check"
+            kind="main"
+            onPress={() => router.push({ pathname: '/activity', params: { kind: session.saveAs!, session: key, day } })}
+          />
+        );
+    }
+  };
+
+  return (
+    <Screen footer={action()}>
+      <Stack.Screen options={{ title: session.name }} />
+      <T>{session.why}</T>
+      <T size="small" tone="quiet">{`Trains ${session.trains.map((q) => QUALITY[q].label.toLowerCase()).join(', ')}`}</T>
+      {!checkIn && day === today() ? (
+        <Card>
+          <T>Check in first. If you are tired or something hurts, the session adjusts.</T>
+          <Button label="Check in" onPress={() => router.push('/checkin')} />
+        </Card>
+      ) : null}
+      {built.light && key !== 'armor' ? (
+        <Card>
+          <T bold tone="accent">Lighter today</T>
+          <T>
+            {info?.easy
+              ? 'This is your easy week, so there is less to do.'
+              : 'Your battery is low, so there is less to do. A tired body learns less and gets hurt more.'}
+          </T>
+        </Card>
+      ) : null}
+      {key === 'speed' && info && plan ? (
+        <T bold tone="accent">{speedNote(info, daysBetween(plan.start_day, day) < WEEKS_PER_BLOCK * 7)}</T>
+      ) : null}
+      {built.leftOut.length > 0 ? (
+        <Card>
+          <T size="heading" tone="danger">{`Protecting: ${soreAreas.map((a) => AREA_LABEL[a].toLowerCase()).join(', ')}`}</T>
+          <T>{`Left out today, because the pain is ${PAIN_STOP} or more: ${built.leftOut.map((l) => l.drill.name.toLowerCase()).join(', ')}.`}</T>
+          <Button label="Pain and care" icon="care" onPress={() => router.push('/care')} />
+        </Card>
+      ) : null}
+      {built.drills.length > 0 ? (
+        <>
+          <DrillList drills={built.drills} hint={hint} />
+          <T size="small" tone="quiet">
+            {session.saveAs === 'workout'
+              ? 'Tap one to see how. Rest 2 to 3 minutes between heavy sets. Stop at any sharp pain.'
+              : 'Tap one to see how. Stop at any sharp pain.'}
+          </T>
+        </>
+      ) : (
+        <T bold>Nothing safe is left in this session today. Take a gentle walk or rest instead.</T>
+      )}
+    </Screen>
+  );
+}

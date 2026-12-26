@@ -6,20 +6,28 @@ import { EFFORTS, KIND_LABEL } from '@/components/labels';
 import { Button, Card, Choice, DayPicker, Field, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import type { Effort } from '@/lib/calories';
-import { formatDay, today } from '@/lib/dates';
+import { formatDay, today, type Day } from '@/lib/dates';
 import { addActivity, deleteActivity, listActivities, type ActivityKind, type Db } from '@/lib/db';
+import type { SessionKey } from '@/lib/drills';
 import { formatPace, parseInRange, trim } from '@/lib/numbers';
+import { tickSession } from '@/lib/predator-db';
 
 /** With an id this shows a saved activity. With a kind it adds a new one. */
 export default function ActivityScreen() {
-  const { id, kind } = useLocalSearchParams<{ id?: string; kind?: ActivityKind }>();
-  return id ? <Saved id={Number(id)} /> : <Add kind={kind ?? 'other'} />;
+  const { id, kind, session, day } = useLocalSearchParams<{
+    id?: string;
+    kind?: ActivityKind;
+    /** The planned session this completes, with its day. */
+    session?: SessionKey;
+    day?: Day;
+  }>();
+  return id ? <Saved id={Number(id)} /> : <Add kind={kind ?? 'other'} session={session} plannedDay={day} />;
 }
 
-function Add({ kind }: { kind: ActivityKind }) {
+function Add({ kind, session, plannedDay }: { kind: ActivityKind; session?: SessionKey; plannedDay?: Day }) {
   const router = useRouter();
   const { db } = useLoad(noLoad);
-  const [day, setDay] = useState(today);
+  const [day, setDay] = useState(plannedDay ?? today());
   const [minutes, setMinutes] = useState('');
   const [distance, setDistance] = useState('');
   const [effort, setEffort] = useState<Effort>('moderate');
@@ -38,13 +46,14 @@ function Add({ kind }: { kind: ActivityKind }) {
     }
     setSaving(true);
     try {
-      await addActivity(db, {
+      const id = await addActivity(db, {
         day,
         kind,
         minutes: time,
         effort,
         distance_km: typed === null ? null : swim ? typed / 1000 : typed,
       });
+      if (session) await tickSession(db, plannedDay ?? day, session, { activity_id: id });
       router.back();
     } finally {
       setSaving(false);
