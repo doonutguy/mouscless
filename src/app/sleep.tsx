@@ -74,7 +74,7 @@ export default function SleepScreen() {
           <View key={p.day} style={styles.day}>
             <Row>
               <T bold style={styles.fill}>{formatDay(p.day)}</T>
-              <T bold tone="accent">{`${p.sleep.nap ? 'Nap' : 'Sleep'} ${span(p.sleep)}`}</T>
+              <T bold tone="accent">{p.sleep.end === p.sleep.start ? 'Straight to work' : `${p.sleep.nap ? 'Nap' : 'Sleep'} ${span(p.sleep)}`}</T>
             </Row>
             <T size="small" tone="quiet">
               {[p.work.length > 0 ? `Work ${p.work.map(span).join(' and ')}` : 'No work', ...(hold ? [] : [p.train ? `train ${span(p.train)}` : 'no room to train'])].join(', ')}
@@ -103,6 +103,7 @@ export default function SleepScreen() {
 
       <ReminderCard db={db} saved={reminders} onSaved={reload} />
       {nightsNow ? <NightCard /> : null}
+      <Button label="My daily blocks" icon="timer" onPress={() => router.push('/blocks')} />
       <Button label="Change work and sleep hours" onPress={() => router.push('/work-hours')} />
     </Screen>
   );
@@ -112,7 +113,8 @@ export default function SleepScreen() {
 function ChangeCard({ schedule, first }: { schedule: Schedule; first: DayPlan }) {
   const shift = first.work.find((w) => w.night)!;
   const start = addDays(first.day, shift.start < 0 ? -1 : 0);
-  const steps = [3, 2, 1].map((n) => addDays(first.day, -n)).filter((d) => d > today());
+  const { naps } = schedule.sleep;
+  const steps = (naps ? [3, 2, 1] : [4, 3, 2, 1]).map((n) => addDays(first.day, -n)).filter((d) => d > today());
   return (
     <Card>
       <T size="heading">{`Night shift starts ${formatDay(start)} at ${clock(shift.start)}`}</T>
@@ -120,7 +122,11 @@ function ChangeCard({ schedule, first }: { schedule: Schedule; first: DayPlan })
       {steps.map((d) => (
         <T key={d} tone="quiet">{`${formatDay(d)}: sleep ${span(sleepBefore(schedule, d))}${workOn(schedule, d).length > 0 ? ', then work' : ''}`}</T>
       ))}
-      <T>{`Then lie down from ${span(first.sleep)}, just before the first shift, even if you only doze. Keep training light around that night.`}</T>
+      <T>
+        {naps
+          ? `Then lie down from ${span(first.sleep)}, just before the first shift, even if you only doze. Keep training light around that night.`
+          : `The last sleep is late on purpose, so you start the shift with a fuller battery and need no nap. After the shift, don’t wait: sleep ${span(first.next)}. Keep training light around that night.`}
+      </T>
     </Card>
   );
 }
@@ -137,11 +143,12 @@ const MODES = [
   { value: 'strict', label: 'Drill sergeant' },
 ] as const;
 const PRESET = { off: NO_REMINDERS, gentle: GENTLE, strict: SERGEANT };
-const SWITCHES: { key: 'up' | 'train' | 'coffee' | 'bed'; label: string }[] = [
+const SWITCHES: { key: 'up' | 'train' | 'coffee' | 'bed' | 'blocks'; label: string }[] = [
   { key: 'up', label: 'Wake up and check in' },
   { key: 'train', label: 'Train, on days in your plan' },
   { key: 'coffee', label: 'Last coffee' },
   { key: 'bed', label: 'Bedtime' },
+  { key: 'blocks', label: 'Protected time' },
 ];
 
 function ReminderCard({ db, saved, onSaved }: { db: Db; saved: ReminderSettings; onSaved: () => Promise<void> }) {

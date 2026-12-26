@@ -55,19 +55,46 @@ test('bedtime moves later before the first night, and the first night starts wit
   assert.equal(text(planDay(worker, '2026-06-22').sleep), '22:45-06:45');
 });
 
+const BLOCKS: Schedule['blocks'] = [
+  { id: 1, name: 'Side project', minutes: 240, start_min: null, weekdays: [0, 1, 2, 3, 4, 5, 6], protected: false },
+  { id: 2, name: 'Choir', minutes: 60, start_min: 19 * 60, weekdays: [0, 1, 2, 3, 4, 5, 6], protected: true },
+];
+
+test('without naps, the last sleep before the first night ends late, and the next one starts soon after work', () => {
+  const s: Schedule = { ...worker, sleep: { ...USUAL_SLEEP, naps: false } };
+  assert.deepEqual(['2026-06-05', '2026-06-06', '2026-06-07', '2026-06-08'].map((d) => text(planDay(s, d).sleep)), ['01:00-09:00', '03:00-11:00', '05:00-13:00', '07:00-15:00']);
+  const before = planDay(s, '2026-06-08');
+  assert.equal(before.until, 23 * 60);
+  assert.equal(text(before.next), '08:00-17:00');
+  assert.equal(planDay(s, '2026-06-09').sleep.start, planDay(s, '2026-06-09').sleep.end);
+  // The bed reminder of the evening before the shift would be a whole night early.
+  assert.deepEqual(remindersFor(s, { ...NO_REMINDERS, bed: true }, ['2026-06-08'], [], timeOn('2026-06-08', 0)), []);
+  assert.equal(text(planDay(s, '2026-06-13').nap), '08:00-14:00');
+});
+
+test('protected time keeps its spot, and the rest moves', () => {
+  const p = planDay({ ...worker, blocks: BLOCKS }, '2026-05-13');
+  assert.deepEqual(p.blocks.map((b) => [b.block.name, text(b.at)]), [['Choir', '21:30-22:30'], ['Side project', '09:30-12:30']]);
+  const free = planDay({ ...worker, blocks: BLOCKS }, '2026-05-16');
+  assert.equal(text(free.blocks[0].at), '19:00-20:00');
+  const list = remindersFor({ ...worker, blocks: BLOCKS }, SERGEANT, ['2026-05-16'], ['2026-05-16'], timeOn('2026-05-16', 0));
+  assert.deepEqual(list.find((r) => r.kind === 'block'), { at: timeOn('2026-05-16', 18 * 60 + 55), kind: 'block', name: 'Choir' });
+});
+
 test('the plan never overlaps, for many kinds of work', () => {
   const hours = [[0, 480], [180, 720], [300, 840], [540, 1020], [870, 1350], [1080, 120], [1140, 420], [1320, 360], [1410, 450], [1200, 480]];
   for (const [start_min, end_min] of hours) {
     for (const weekdays of [WEEKDAYS, [0, 1, 2, 3, 4, 5, 6], [1, 4], [5, 6]]) {
       for (const nights of ['before', 'after'] as const) {
-        for (const bed_min of [21 * 60, 60, 11 * 60]) {
+        for (const bed_min of [21 * 60, 60, 11 * 60]) for (const naps of [true, false]) {
           const s: Schedule = {
+            blocks: BLOCKS,
             work: [WORK[0], { from_day: '2026-06-10', start_min, end_min, weekdays }, WORK[2]],
-            sleep: { ...USUAL_SLEEP, nights, bed_min },
+            sleep: { ...USUAL_SLEEP, nights, bed_min, naps },
           };
           for (let day = '2026-06-01'; day < '2026-06-30'; day = addDays(day, 1)) {
             const p = planDay(s, day);
-            const name = `${day} ${text({ start: start_min, end: end_min })} ${weekdays} ${nights} ${clock(bed_min)}`;
+            const name = `${day} ${text({ start: start_min, end: end_min })} ${weekdays} ${nights} ${clock(bed_min)} naps ${naps}`;
             assert.ok(p.sleep.end >= p.sleep.start, `${name}: sleep runs backwards`);
             for (const w of p.work) {
               assert.ok(p.sleep.end <= w.start, `${name}: asleep at work`);
@@ -75,6 +102,14 @@ test('the plan never overlaps, for many kinds of work', () => {
               if (p.train) assert.ok(p.train.end <= w.start || p.train.start >= w.end, `${name}: training at work`);
             }
             if (p.train) assert.ok(p.train.start >= p.sleep.end && p.train.end <= p.next.start, `${name}: training in bed`);
+            const placed = p.blocks.flatMap((b) => (b.at ? [{ ...b.at, safe: b.block.protected }] : []));
+            const fixed = [p.sleep, ...p.work, p.next, ...(p.nap ? [p.nap] : [])];
+            for (const [i, b] of placed.entries()) {
+              assert.ok([...fixed, ...placed.slice(i + 1)].every((x) => b.end <= x.start || b.start >= x.end), `${name}: a block overlaps`);
+              if (b.safe && p.train) assert.ok(b.end <= p.train.start || b.start >= p.train.end, `${name}: training in protected time`);
+            }
+            const without = planDay({ ...s, blocks: [] }, day);
+            assert.deepEqual([p.sleep, p.next, p.nap], [without.sleep, without.next, without.nap], `${name}: a block changed the sleep`);
             const { from, to } = sleepWindow(s, day);
             assert.ok(from < to, `${name}: empty window`);
           }
@@ -150,7 +185,8 @@ test('reminders follow the shift', () => {
 test('work hours survive a backup, and restoring one sets the day again', async () => {
   const db = await openTestDb();
   for (const w of WORK) await shiftDb.saveWorkHours(db, w);
-  await shiftDb.saveSleepSettings(db, { need_min: 510, bed_min: 60, ready_min: 60, home_min: 0, nights: 'after' });
+  await shiftDb.saveSleepSettings(db, { need_min: 510, bed_min: 60, ready_min: 60, home_min: 0, nights: 'after', naps: false });
+  await shiftDb.saveBlock(db, { id: null, name: 'Course', minutes: 60, start_min: null, weekdays: [1, 3], protected: true });
   await shiftDb.saveReminders(db, { ...SERGEANT, stand_min: 45 });
   const saved = await shiftDb.getSchedule(db);
   const file = await store.exportBackup(db);

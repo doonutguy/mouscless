@@ -18,6 +18,7 @@ A training and food diary for your phone. It covers:
 - A coach on the phone that answers typed questions from that library and from your diary, with fixed rules, and says when it doesn't know
 - A daily report with your own question, to copy and paste into a coach project in the Claude app
 - A sleep plan around your work hours, also for night shifts and changes of shift: when to sleep, train and have the last coffee, with optional reminders, from gentle to drill sergeant
+- Daily blocks, such as a side job or a call: they get a spot around sleep, work and training, and a protected one is never moved for training
 - A day that follows your sleep instead of midnight, so one night shift with its meals and training stays on one day
 - A daily calorie target that follows your training and learns from your weight trend
 

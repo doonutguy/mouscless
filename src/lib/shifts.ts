@@ -25,8 +25,10 @@ export type SleepSettings = {
   home_min: number;
   /** Between two night shifts: sleep right after work, or just before the next one. */
   nights: 'before' | 'after';
+  /** False for someone whose naps turn into hours. The plan then uses longer sleeps only. */
+  naps: boolean;
 };
-export const USUAL_SLEEP: SleepSettings = { need_min: 480, bed_min: 23 * 60, ready_min: 75, home_min: 30, nights: 'before' };
+export const USUAL_SLEEP: SleepSettings = { need_min: 480, bed_min: 23 * 60, ready_min: 75, home_min: 30, nights: 'before', naps: true };
 
 /** Minutes from the midnight a day starts with. Negative is the day before. */
 export type Span = { start: number; end: number };
@@ -42,8 +44,26 @@ const NAP = 90;
 const MIDDLE = 4 * 60;
 /** Bedtime moves an hour a day, before nights and after them. */
 const STEP = 60;
+/** Without naps the first night needs a much later sleep before it, so bedtime moves faster and starts sooner. */
+const BIG_STEP = 120;
+const BIG_STEP_DAYS = 4;
+/** Without naps: up this long before the first night shift. */
+const UP_BEFORE_NIGHT = 5 * 60;
+const LONGEST_AWAKE = 17 * 60;
 
-export type Schedule = { work: WorkHours[]; sleep: SleepSettings };
+/** Something that comes back on certain days and takes time: a side job, a call. */
+export type Block = {
+  id: number;
+  name: string;
+  minutes: number;
+  /** Minutes after midnight, or null when any time is fine. */
+  start_min: number | null;
+  weekdays: number[];
+  /** Training and reminders move around it. */
+  protected: boolean;
+};
+
+export type Schedule = { work: WorkHours[]; sleep: SleepSettings; blocks?: Block[] };
 
 /** From the end of work until ready for bed or training. */
 const afterWork = (s: Schedule) => s.sleep.home_min + SETTLE;
@@ -75,17 +95,23 @@ function daysToNight(s: Schedule, day: Day, step: 1 | -1): number | null {
   return null;
 }
 
+/** Without naps, the first night begins with no sleep of its own: start and end are the same. */
 export type Sleep = Span & { nap: boolean };
 
 /** The sleep this diary day begins with. */
 export function sleepBefore(s: Schedule, day: Day): Sleep {
-  const { need_min: need, bed_min, ready_min: ready, nights } = s.sleep;
+  const { need_min: need, bed_min, ready_min: ready, nights, naps } = s.sleep;
   const yesterday = workOn(s, addDays(day, -1));
   const free = yesterday.length > 0 ? Math.max(...yesterday.map((w) => w.end)) - DAY + afterWork(s) : -Infinity;
   const night = nightOn(s, day);
   if (night) {
     const up = night.start - ready;
-    if (!yesterday.some((w) => w.night)) return { start: Math.min(up, Math.max(up - NAP, free)), end: up, nap: true };
+    if (!yesterday.some((w) => w.night)) return !naps ? { start: night.start, end: night.start, nap: false } : { start: Math.min(up, Math.max(up - NAP, free)), end: up, nap: true };
+    if (!naps && !nightOn(s, addDays(day, -2))) {
+      // The first night came without a nap, so this sleep can't wait until the afternoon.
+      const bed = Math.min(up, Math.max(free, Math.min(up - need, sleepBefore(s, addDays(day, -2)).end - 2 * DAY + LONGEST_AWAKE)));
+      return { start: bed, end: Math.min(up, bed + need + 60), nap: false };
+    }
     const length = Math.max(0, Math.min(need, up - free));
     return nights === 'before' ? { start: up - length, end: up, nap: false } : { start: free, end: free + length, nap: false };
   }
@@ -94,7 +120,14 @@ export function sleepBefore(s: Schedule, day: Day): Sleep {
   const since = daysToNight(s, day, -1);
   const until = daysToNight(s, day, 1);
   let bed = usual;
-  if (since !== null && until !== null && since + until <= 4) bed = Math.max(bed, MIDDLE);
+  if (!naps) {
+    // Two sleeps can't be squeezed in around a change, so each one goes later until it reaches the first shift.
+    const latest = until === null ? Infinity : nightOn(s, addDays(day, until))!.start + DAY - UP_BEFORE_NIGHT - need;
+    const short = since !== null && until !== null && since + until <= 4;
+    if (since !== null) bed = Math.max(bed, MIDDLE + BIG_STEP + (short ? BIG_STEP : -STEP) * (since - 1));
+    if (!short && until !== null && until <= BIG_STEP_DAYS) bed = Math.max(bed, usual + BIG_STEP * (BIG_STEP_DAYS + 1 - until));
+    if (until !== null) bed = Math.max(usual, Math.min(bed, latest));
+  } else if (since !== null && until !== null && since + until <= 4) bed = Math.max(bed, MIDDLE);
   else {
     if (since !== null) bed = Math.max(bed, MIDDLE - STEP * (since - 1));
     if (until !== null && until <= 3) bed = Math.max(bed, Math.min(MIDDLE, usual + STEP * (4 - until)));
@@ -105,13 +138,13 @@ export function sleepBefore(s: Schedule, day: Day): Sleep {
   return { start: bed, end: Math.max(bed, Math.min(bed + need, up)), nap: false };
 }
 
-/** After the last night shift, a short sleep to reach the evening. */
+/** After the last night shift, a short sleep to reach the evening. Longer for someone who can't keep it short. */
 export function napAfterNights(s: Schedule, day: Day): Span | null {
   const night = nightOn(s, day);
   if (!night || nightOn(s, addDays(day, 1))) return null;
   const start = night.end + afterWork(s);
   const later = workOn(s, day).find((w) => !w.night);
-  const end = Math.min(start + 2 * NAP, later ? later.start - s.sleep.ready_min : Infinity);
+  const end = Math.min(start + (s.sleep.naps ? 2 * NAP : s.sleep.need_min - 120), later ? later.start - s.sleep.ready_min : Infinity);
   return end - start >= 20 ? { start, end } : null;
 }
 
@@ -127,32 +160,62 @@ export function sleepWindow(s: Schedule, day: Day): { from: Date; to: Date } {
   return { from: middle(day), to: middle(addDays(day, 1)) };
 }
 
+const length = (t: Span) => t.end - t.start;
+
 /** Hard training needs time to wear off before bed. */
 const CALM = 120;
 const WAKE_UP = 60;
 
 export type TrainTime = Span & { when: 'before' | 'after' | 'free' };
 
-/** The best stretch of the day to train in, or null when work and sleep leave no room. */
-export function trainTime(s: Schedule, day: Day): TrainTime | null {
+/** The best stretch of the day to train in, or null when work and sleep leave no room. Blocks come later, in planDay. */
+function trainWindow(s: Schedule, day: Day): TrainTime | null {
   const from = sleepBefore(s, day).end + WAKE_UP;
-  const until = sleepBefore(s, addDays(day, 1)).start + DAY - CALM;
+  const next = sleepBefore(s, addDays(day, 1));
+  const until = next.start + DAY - (length(next) > 0 ? CALM : SETTLE);
   const shifts = workOn(s, day);
   if (shifts.length === 0) return until - from >= 45 ? { start: from, end: until, when: 'free' } : null;
   const nap = napAfterNights(s, day);
   const before = { start: from, end: shifts[0].start - s.sleep.ready_min / 2, when: 'before' as const };
   const after = { start: nap ? nap.end + WAKE_UP : shifts.at(-1)!.end + afterWork(s), end: until, when: 'after' as const };
-  const long = (t: Span) => t.end - t.start;
   // Fresh legs first: performance drops with every hour awake.
-  if (long(before) >= 75) return before;
-  if (long(after) >= 45) return after;
-  return long(before) >= 45 ? before : null;
+  if (length(before) >= 75) return before;
+  if (length(after) >= 45) return after;
+  return length(before) >= 45 ? before : null;
 }
 
 /** One coffee needs about 9 hours before it stops costing sleep (Gardiner and others 2023). */
 export function lastCoffee(s: Schedule, day: Day): number | null {
   const next = sleepBefore(s, addDays(day, 1));
-  return next.nap ? null : next.start + DAY - 9 * 60;
+  return next.nap || length(next) === 0 ? null : next.start + DAY - 9 * 60;
+}
+
+/** A block with its time on one day. Null when nothing is left for it. */
+export type Placed = { block: Block; at: Span | null };
+
+/** Part of the training window that other blocks stay out of. */
+const TRAINING = 90;
+/** Around sleep, to get up and to wind down. */
+const EDGE = 15;
+/** Less than this is not worth starting a block for. */
+const LEAST = 30;
+
+const cut = (spans: Span[], out: Span): Span[] =>
+  spans.flatMap((x) => [{ start: x.start, end: Math.min(x.end, out.start) }, { start: Math.max(x.start, out.end), end: x.end }].filter((y) => y.end > y.start));
+
+/** The spot nearest to the wished time, or the first one. A block that is too long gets the biggest gap left. */
+function fit(block: Block, gaps: Span[], awake: Span): Span | null {
+  const middle = (awake.start + awake.end) / 2;
+  const wish = block.start_min === null ? null : [-DAY, 0, DAY].map((d) => block.start_min! + d).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))[0];
+  const spots = gaps
+    .filter((g) => length(g) >= block.minutes)
+    .map((g) => (wish === null ? g.start : Math.max(g.start, Math.min(wish, g.end - block.minutes))));
+  if (spots.length > 0) {
+    const start = spots.reduce((a, b) => (Math.abs(b - (wish ?? awake.start)) < Math.abs(a - (wish ?? awake.start)) ? b : a));
+    return { start, end: start + block.minutes };
+  }
+  const biggest = gaps.reduce<Span | null>((a, b) => (a && length(a) >= length(b) ? a : b), null);
+  return biggest && length(biggest) >= LEAST ? biggest : null;
 }
 
 export type DayPlan = {
@@ -162,23 +225,59 @@ export type DayPlan = {
   nap: Span | null;
   train: TrainTime | null;
   coffee: number | null;
-  /** The sleep after this day, in minutes from this day's midnight. */
+  /** The first real sleep after this day begins, in minutes from this day's midnight. */
   next: Sleep;
+  /** When this diary day's waking hours end: at `next`, or at the first night shift. */
+  until: number;
+  blocks: Placed[];
   /** The first night shift after days without one, or the first day without one after nights. */
   change: 'first night' | 'last night' | null;
 };
 
+/** Sleep and work are fixed. Protected blocks come first, then training, then the other blocks. */
 export function planDay(s: Schedule, day: Day): DayPlan {
-  const next = sleepBefore(s, addDays(day, 1));
-  const night = nightOn(s, day);
+  const sleep = sleepBefore(s, day);
+  const work = workOn(s, day);
+  const nap = napAfterNights(s, day);
+  const tomorrow = sleepBefore(s, addDays(day, 1));
+  const until = tomorrow.start + DAY;
+  const skip = length(tomorrow) > 0 ? 1 : 2;
+  const next = skip === 1 ? tomorrow : sleepBefore(s, addDays(day, 2));
+
+  const awake = { start: sleep.end + EDGE, end: until - EDGE };
+  let gaps = [awake].filter((x) => length(x) > 0);
+  for (const w of work) gaps = cut(gaps, { start: w.start - s.sleep.home_min, end: w.end + s.sleep.home_min });
+  if (nap) gaps = cut(gaps, nap);
+
+  const today = (s.blocks ?? []).filter((b) => b.weekdays.includes(weekOf(day).indexOf(day)));
+  const blocks: Placed[] = [];
+  const place = (list: Block[]) => {
+    for (const block of list) {
+      const at = fit(block, gaps, awake);
+      if (at) gaps = cut(gaps, at);
+      blocks.push({ block, at });
+    }
+  };
+  place(today.filter((b) => b.protected));
+  const window = trainWindow(s, day);
+  let pieces: Span[] = window ? [window] : [];
+  for (const b of blocks) if (b.at) pieces = cut(pieces, b.at);
+  const best = pieces.find((x) => length(x) >= 75) ?? pieces.reduce<Span | null>((a, b) => (a && length(a) >= length(b) ? a : b), null);
+  const train = window && best && length(best) >= 45 ? { ...window, ...best } : null;
+  if (train) gaps = cut(gaps, { start: train.start, end: Math.min(train.end, train.start + TRAINING) });
+  place(today.filter((b) => !b.protected));
+
+  const night = work.some((w) => w.night);
   return {
     day,
-    sleep: sleepBefore(s, day),
-    work: workOn(s, day),
-    nap: napAfterNights(s, day),
-    train: trainTime(s, day),
+    sleep,
+    work,
+    nap,
+    train,
     coffee: lastCoffee(s, day),
-    next: { ...next, start: next.start + DAY, end: next.end + DAY },
+    next: { ...next, start: next.start + skip * DAY, end: next.end + skip * DAY },
+    until,
+    blocks,
     change: night && !nightOn(s, addDays(day, -1)) ? 'first night' : night && !nightOn(s, addDays(day, 1)) ? 'last night' : null,
   };
 }
@@ -244,35 +343,46 @@ export type ReminderSettings = {
   train: boolean;
   coffee: boolean;
   bed: boolean;
+  /** Protected blocks. */
+  blocks: boolean;
   /** Minutes between two at work, or 0 for none. */
   stand_min: number;
   /** Shorter words and a banner on top of other apps. */
   strict: boolean;
 };
-export const NO_REMINDERS: ReminderSettings = { up: false, train: false, coffee: false, bed: false, stand_min: 0, strict: false };
-export const GENTLE: ReminderSettings = { ...NO_REMINDERS, coffee: true, bed: true };
-export const SERGEANT: ReminderSettings = { up: true, train: true, coffee: true, bed: true, stand_min: 30, strict: true };
-export const anyReminder = (r: ReminderSettings) => r.up || r.train || r.coffee || r.bed || r.stand_min > 0;
+export const NO_REMINDERS: ReminderSettings = { up: false, train: false, coffee: false, bed: false, blocks: false, stand_min: 0, strict: false };
+export const GENTLE: ReminderSettings = { ...NO_REMINDERS, coffee: true, bed: true, blocks: true };
+export const SERGEANT: ReminderSettings = { up: true, train: true, coffee: true, bed: true, blocks: true, stand_min: 30, strict: true };
+export const anyReminder = (r: ReminderSettings) => r.up || r.train || r.coffee || r.bed || r.blocks || r.stand_min > 0;
 
-export type Reminder = { at: Date; kind: 'up' | 'train' | 'coffee' | 'bed' | 'lights' | 'stand' };
+export type Reminder = { at: Date; kind: 'up' | 'train' | 'coffee' | 'bed' | 'lights' | 'stand' | 'block'; /** The block's own name. */ name?: string };
 
-/** `trainDays` are the days with training that isn't done yet. Nothing ever rings during planned sleep. */
+/** `trainDays` are the days with training that isn't done yet. Nothing ever rings during planned sleep or protected time. */
 export function remindersFor(s: Schedule, want: ReminderSettings, days: Day[], trainDays: Day[], now: Date): Reminder[] {
   const list: Reminder[] = [];
   for (const day of days) {
     const plan = planDay(s, day);
-    const add = (minutes: number, kind: Reminder['kind']) => {
+    const own = plan.blocks.flatMap((b) => (b.block.protected && b.at ? [{ ...b.at, name: b.block.name }] : []));
+    const add = (wanted: number, kind: Reminder['kind'], name?: string) => {
+      const during = own.find((x) => wanted > x.start && wanted < x.end);
+      // A stand-up can be missed. The others wait until the protected time is over.
+      if (during && kind === 'stand') return;
+      const minutes = during ? during.end : wanted;
       const asleep = [plan.sleep, plan.nap, plan.next].some((x) => x && minutes > x.start && minutes < x.end);
-      if (!asleep) list.push({ at: timeOn(day, minutes), kind });
+      if (!asleep) list.push({ at: timeOn(day, minutes), kind, ...(name ? { name } : {}) });
     };
-    if (want.up) add(plan.sleep.end, 'up');
+    if (want.up && length(plan.sleep) > 0) add(plan.sleep.end, 'up');
+    if (want.blocks) for (const b of own) add(b.start - 5, 'block', b.name);
     if (want.train && plan.train && trainDays.includes(day)) add(plan.train.start, 'train');
     if (want.coffee && plan.coffee !== null && plan.coffee > plan.sleep.end) add(plan.coffee - 15, 'coffee');
     if (want.stand_min > 0) {
       for (const w of plan.work) for (let t = w.start + want.stand_min; t < w.end - 15; t += want.stand_min) add(t, 'stand');
     }
-    if (want.bed) add(plan.next.start - 45, 'bed');
-    if (want.bed && want.strict) add(plan.next.start, 'lights');
+    // Before a first night without a nap, bed comes a day later.
+    if (want.bed && plan.next.start === plan.until) {
+      add(plan.next.start - 45, 'bed');
+      if (want.strict) add(plan.next.start, 'lights');
+    }
   }
   return list.filter((r) => r.at > now).sort((a, b) => a.at.getTime() - b.at.getTime());
 }

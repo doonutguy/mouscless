@@ -59,6 +59,7 @@ export default function RootLayout() {
           <Stack.Screen name="swap/[id]" options={{ title: 'Swap' }} />
           <Stack.Screen name="report" options={{ title: 'Daily report' }} />
           <Stack.Screen name="sleep" options={{ title: 'Sleep and work' }} />
+          <Stack.Screen name="blocks" options={{ title: 'Daily blocks' }} />
           <Stack.Screen name="work-hours" options={{ title: 'Work hours' }} />
           <Stack.Screen name="settings" options={{ title: 'About you' }} />
         </Stack>

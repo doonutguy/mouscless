@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { span } from '@/components/sleep';
+import { daysText, WeekdayPicker } from '@/components/weekdays';
 import { colors } from '@/components/theme';
 import { Button, Card, Choice, Field, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
@@ -13,11 +14,7 @@ import { parseInRange, trim } from '@/lib/numbers';
 import { deleteWorkHours, getSchedule, saveSleepSettings, saveWorkHours } from '@/lib/shift-db';
 import { clock, parseClock, USUAL_SLEEP, type SleepSettings, type WorkHours } from '@/lib/shifts';
 
-const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
 const load = async (db: Db) => ({ schedule: await getSchedule(db) });
-
-const daysText = (days: number[]) => (days.length === 7 ? 'every day' : days.map((d) => NAMES[d]).join(', '));
 
 export default function WorkHoursScreen() {
   const router = useRouter();
@@ -124,22 +121,7 @@ function AddHours({ now, last, onSave, onCancel }: { now: Day; last: WorkHours |
         {from_min !== null && to_min !== null && to_min < from_min ? <T size="small" tone="accent">Ends the next morning.</T> : null}
         <View style={styles.group}>
           <T size="small" tone="quiet">Days a shift starts</T>
-          <Row style={styles.week}>
-            {NAMES.map((name, i) => {
-              const on = days.includes(i);
-              return (
-                <Pressable
-                  key={name}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={name}
-                  accessibilityState={{ checked: on }}
-                  onPress={() => setDays(on ? days.filter((d) => d !== i) : [...days, i].sort((a, b) => a - b))}
-                  style={[styles.weekday, on && { backgroundColor: colors.text }]}>
-                  <T size="small" bold={on} maxFontSizeMultiplier={1.15} style={on && { color: colors.background }}>{name}</T>
-                </Pressable>
-              );
-            })}
-          </Row>
+          <WeekdayPicker days={days} onChange={setDays} />
         </View>
         {days.length === 0 ? <T size="small" tone="quiet">No days means no work from that date on.</T> : null}
         {problem ? <T tone="danger" accessibilityLiveRegion="polite">{problem}</T> : null}
@@ -154,12 +136,18 @@ const NIGHTS = [
   { value: 'after', label: 'In the morning, right after work' },
 ] as const;
 
+const NAPS = [
+  { value: 'yes', label: 'I can nap' },
+  { value: 'no', label: 'Naps don’t work for me' },
+] as const;
+
 function SleepForm({ saved, onSave }: { saved: SleepSettings; onSave: (s: SleepSettings) => Promise<void> }) {
   const [need, setNeed] = useState(trim(saved.need_min / 60, 2));
   const [bed, setBed] = useState(clock(saved.bed_min));
   const [ready, setReady] = useState(String(saved.ready_min));
   const [home, setHome] = useState(String(saved.home_min));
   const [nights, setNights] = useState(saved.nights);
+  const [naps, setNaps] = useState(saved.naps);
   const [problem, setProblem] = useState<string | null>(null);
   const save = async () => {
     const hours = parseInRange(need, 6, 10);
@@ -170,7 +158,7 @@ function SleepForm({ saved, onSave }: { saved: SleepSettings; onSave: (s: SleepS
     if (bed_min === null) return setProblem('Type the bedtime like 23:00 or 1:30.');
     if (ready_min === null) return setProblem('Getting ready should be from 15 to 240 minutes.');
     if (home_min === null) return setProblem('The trip home should be from 0 to 180 minutes.');
-    await onSave({ need_min: Math.round(hours * 60), bed_min, ready_min: Math.round(ready_min), home_min: Math.round(home_min), nights });
+    await onSave({ need_min: Math.round(hours * 60), bed_min, ready_min: Math.round(ready_min), home_min: Math.round(home_min), nights, naps });
   };
   return (
     <Card>
@@ -181,6 +169,8 @@ function SleepForm({ saved, onSave }: { saved: SleepSettings; onSave: (s: SleepS
       <Field label="Trip home from work, 0 if you work at home" unit="minutes" value={home} onChange={setHome} />
       <Choice label="Between two night shifts, sleep" options={NIGHTS} value={nights} onChange={setNights} />
       <T size="small" tone="quiet">Studies found both can work. The full 8 hours in bed matter most, so pick the one you can keep up. Night owls often do better in the afternoon.</T>
+      <Choice label="Naps" options={NAPS} value={naps ? 'yes' : 'no'} onChange={(v) => setNaps(v === 'yes')} />
+      {naps ? null : <T size="small" tone="quiet">Then there is no nap before a first night. The sleeps before it move later faster, and the last one ends about 5 hours before work.</T>}
       {problem ? <T tone="danger" accessibilityLiveRegion="polite">{problem}</T> : null}
       <Button label="Save" kind="main" onPress={save} />
     </Card>
@@ -192,6 +182,4 @@ const styles = StyleSheet.create({
   group: { gap: 6 },
   entry: { gap: 6, paddingBottom: 12, borderBottomWidth: 1, borderColor: colors.line },
   date: { flex: 1, textAlign: 'center' },
-  week: { gap: 5 },
-  weekday: { flex: 1, minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.field },
 });

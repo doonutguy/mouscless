@@ -30,24 +30,41 @@ export function Line({ icon, label, value, color = colors.text }: { icon: IconNa
     <View accessible accessibilityLabel={`${label}: ${value}`}>
       <Row>
         <Icon name={icon} color={color} size={22} />
-        <T tone="quiet" style={styles.label}>{label}</T>
+        <T tone="quiet" numberOfLines={2} style={styles.label}>{label}</T>
         <T bold style={styles.value}>{value}</T>
       </Row>
     </View>
   );
 }
 
-/** The day as a list of times: work, training, the last coffee and bed. */
+/** The day as a list of times, in the order they happen. */
 export function DayLines({ plan, hold }: { plan: DayPlan; /** Hard training waits for a doctor. */ hold: boolean }) {
-  return (
-    <>
-      {plan.work.map((w) => <Line key={w.start} icon="work" label="Work" value={span(w)} />)}
-      {plan.nap ? <Line icon="bed" label="Short sleep" value={span(plan.nap)} /> : null}
-      <Line icon="train" label={plan.train && !hold ? TRAIN_LABEL[plan.train.when] : 'Train'} value={hold ? 'See a doctor first' : trainText(plan)} color={colors.accent} />
-      {plan.coffee !== null && plan.coffee > plan.sleep.end ? <Line icon="coffee" label="Last coffee" value={clock(plan.coffee)} /> : null}
-      <Line icon="bed" label={plan.next.nap ? 'Nap before work' : 'Sleep'} value={span(plan.next)} color={colors.accent} />
-    </>
-  );
+  const straightOn = plan.until < plan.next.start;
+  const lines: { at: number; line: Parameters<typeof Line>[0] }[] = [
+    ...plan.work.map((w) => ({ at: w.start, line: { icon: 'work' as const, label: 'Work', value: span(w) } })),
+    ...(plan.nap ? [{ at: plan.nap.start, line: { icon: 'bed' as const, label: 'Short sleep', value: span(plan.nap), color: colors.accent } }] : []),
+    {
+      at: plan.train?.start ?? plan.sleep.end,
+      line: {
+        icon: 'train',
+        label: plan.train && !hold ? TRAIN_LABEL[plan.train.when] : 'Train',
+        value: hold ? 'See a doctor first' : trainText(plan),
+        color: colors.accent,
+      },
+    },
+    ...plan.blocks.map(({ block, at }) => ({
+      at: at?.start ?? plan.until - 1,
+      line: {
+        icon: block.protected ? ('lock' as const) : ('timer' as const),
+        label: block.name,
+        value: !at ? 'No room today' : at.end - at.start < block.minutes ? `${span(at)}, shorter` : span(at),
+      },
+    })),
+    ...(plan.coffee !== null && plan.coffee > plan.sleep.end ? [{ at: plan.coffee, line: { icon: 'coffee' as const, label: 'Last coffee', value: clock(plan.coffee) } }] : []),
+    ...(straightOn ? [{ at: plan.until, line: { icon: 'work' as const, label: 'First night shift', value: clock(plan.until) } }] : []),
+    { at: plan.next.start, line: { icon: 'bed', label: plan.next.nap ? 'Nap before work' : 'Sleep', value: span(plan.next), color: colors.accent } },
+  ];
+  return <>{lines.sort((a, b) => a.at - b.at).map(({ line }, i) => <Line key={i} {...line} />)}</>;
 }
 
 /** On the first screen: today's times, or the way to set them up. */

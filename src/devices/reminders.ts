@@ -19,7 +19,7 @@ import { anyReminder, remindersFor, type Reminder } from '@/lib/shifts';
 const DAYS_AHEAD = 7;
 
 type Words = { title: string; body: string };
-const URL: Record<Reminder['kind'], Href> = { up: '/checkin', train: '/', coffee: '/sleep', bed: '/sleep', lights: '/sleep', stand: '/session/desk' };
+const URL: Record<Reminder['kind'], Href> = { up: '/checkin', train: '/', coffee: '/sleep', bed: '/sleep', lights: '/sleep', stand: '/session/desk', block: '/sleep' };
 const GENTLE: Record<Reminder['kind'], Words> = {
   up: { title: 'Good morning, whatever the clock says', body: 'Check in, so today’s training fits how you feel.' },
   train: { title: 'A good time to train', body: 'Your session is ready. If something hurts, check in first and it adjusts.' },
@@ -27,6 +27,7 @@ const GENTLE: Record<Reminder['kind'], Words> = {
   bed: { title: 'Time to slow down', body: 'Bed in about 45 minutes. Dim the lights and make the room dark and cool.' },
   lights: { title: 'Bedtime', body: 'Put the phone away. See you after your sleep.' },
   stand: { title: 'Stand up for 2 minutes', body: 'Your back and neck like a change. Tap for the moves.' },
+  block: { title: 'Starts in 5 minutes', body: 'This time is protected. Training and reminders wait.' },
 };
 /** Strict about showing up, never about pushing through pain. */
 const STRICT: Record<Reminder['kind'], Words> = {
@@ -36,6 +37,7 @@ const STRICT: Record<Reminder['kind'], Words> = {
   bed: { title: '45 minutes to bed. Wrap it up.', body: 'Log your food, dim the lights, screens down.' },
   lights: { title: 'Lights out. Now.', body: 'Phone away. Sleep is part of the training.' },
   stand: { title: 'On your feet. 2 minutes.', body: 'That chair is not your friend. Tap for the moves.' },
+  block: { title: 'In 5 minutes. Be there.', body: 'This time is protected. Everything else waits.' },
 };
 
 export async function remindersAllowed(): Promise<boolean> {
@@ -79,8 +81,9 @@ async function replan(db: Db) {
   });
   const wanted = hold?.emergency ? { ...want, stand_min: 0 } : want;
   for (const r of remindersFor(schedule, wanted, days, trainDays, new Date())) {
+    const words = (want.strict ? STRICT : GENTLE)[r.kind];
     await Notifications.scheduleNotificationAsync({
-      content: { ...(want.strict ? STRICT : GENTLE)[r.kind], data: { url: URL[r.kind] } },
+      content: { ...words, title: r.name ? `${r.name}: ${words.title.toLowerCase()}` : words.title, data: { url: URL[r.kind] } },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: r.at,
