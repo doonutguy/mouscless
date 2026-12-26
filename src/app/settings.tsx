@@ -32,11 +32,13 @@ const load = async (db: Db) => ({ profile: await getProfile(db) });
 
 export default function Settings() {
   const { db, data, reload } = useLoad(load);
+  const router = useRouter();
   const [restored, setRestored] = useState(0);
   if (!data) return <Screen>{null}</Screen>;
   return (
     <Screen>
       <ProfileForm key={restored} db={db} profile={data.profile} />
+      <Button label="Devices" icon="watch" onPress={() => router.push('/devices')} />
       <BackupCard
         db={db}
         onRestored={async () => {

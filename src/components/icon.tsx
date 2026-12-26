@@ -45,6 +45,9 @@ const ICONS = {
   energy: both('battery_charging_full', 'battery.100'),
   plan: both('calendar_month', 'calendar'),
   care: both('healing', 'bandage'),
+  heart: both('favorite', 'heart.fill'),
+  watch: both('watch', 'applewatch'),
+  gps: both('my_location', 'location'),
 };
 export type IconName = keyof typeof ICONS;
 

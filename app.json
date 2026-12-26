@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mouscless",
     "slug": "mouscless",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mouscless",
@@ -12,7 +12,16 @@
     "android": {
       "package": "com.doonutguy.mouscless",
       "versionCode": 4,
-      "permissions": ["android.permission.REQUEST_INSTALL_PACKAGES"],
+      "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_HEART_RATE",
+        "android.permission.health.READ_RESTING_HEART_RATE",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_EXERCISE",
+        "android.permission.health.READ_DISTANCE"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#101210",
         "foregroundImage": "./assets/images/icon-foreground.png",
@@ -24,6 +33,16 @@
       "expo-router",
       "expo-sqlite",
       "expo-sharing",
+      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Measure your distance, pace and top speed while you train.",
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      ["react-native-ble-manager", { "neverForLocation": true }],
+      "react-native-health-connect",
       [
         "expo-camera",
         { "cameraPermission": "Scan the barcode on a food packet.", "microphonePermission": false, "recordAudioAndroid": false }

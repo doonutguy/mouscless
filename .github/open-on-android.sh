@@ -24,6 +24,18 @@ wait_for() {
   fail "Never saw '$1'"
 }
 
+# Like wait_for, but looks further down the screen too.
+scroll_to() {
+  for _ in $(seq 8); do
+    if screen | grep -qF "$1"; then echo "Found: $1"; return; fi
+    adb shell input swipe 500 1500 500 900 400
+    sleep 1
+  done
+  fail "Never saw '$1', even after scrolling"
+}
+
+scroll_up() { for _ in 1 2 3; do adb shell input swipe 500 700 500 1700 200; done; sleep 1; }
+
 # Taps the middle of the last thing on screen with this text or description.
 tap() {
   read -r x1 y1 x2 y2 < <(screen | grep -oE '<node [^>]*>' | grep -E "(text|content-desc)=\"[^\"]*$1" | tail -1 |
@@ -81,7 +93,8 @@ adb exec-out screencap -p > screenshots/recipes.png
 adb shell input keyevent BACK
 wait_for 'Is that everything you ate?'
 tap 'Today'
-wait_for 'Ask your coach'
+wait_for 'Predator score'
+scroll_to 'Ask your coach'
 tap 'Ask your coach'
 wait_for 'What should I eat now?'
 adb exec-out screencap -p > screenshots/coach.png
@@ -89,13 +102,68 @@ adb shell input keyevent BACK
 
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped'
 
+# Devices. The simulated phone has no watch, so this checks that Health Connect
+# answers and that Bluetooth can search without a crash.
+for p in health.READ_STEPS health.READ_SLEEP health.READ_HEART_RATE health.READ_RESTING_HEART_RATE \
+  health.READ_WEIGHT health.READ_EXERCISE health.READ_DISTANCE BLUETOOTH_SCAN BLUETOOTH_CONNECT \
+  ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
+  adb shell pm grant "$APP" "android.permission.$p" || fail "Can't allow $p"
+done
+go_to() { adb shell am start -a android.intent.action.VIEW -d "mouscless://$1" "$APP" > /dev/null; }
+go_to devices
+wait_for 'Read now'
+tap 'Read now'
+sleep 5
+if screen | grep -qE 'did not (answer|work)'; then fail 'Health Connect could not be read'; fi
+adb exec-out screencap -p > screenshots/devices.png
+tap 'Find a sensor'
+sleep 4
+adb exec-out screencap -p > screenshots/find-sensor.png
+adb shell pidof "$APP" > /dev/null || fail 'The app stopped while looking for sensors'
+adb shell am force-stop "$APP"
+
+# A run of about 330 metres. The screen is off for the second half.
+adb shell cmd location set-location-enabled true
+step=0
+move() {
+  for _ in $(seq "$1"); do
+    step=$((step + 1))
+    adb emu geo fix 2.35 "$(awk "BEGIN { print 48.85 + $step * 0.00005 }")" 35 12 10 > /dev/null
+    sleep 1
+  done
+}
+move 3
+go_to 'track?kind=run'
+wait_for 'Track it with GPS'
+tap 'Start'
+move 30
+adb exec-out screencap -p > screenshots/run.png
+adb shell input keyevent SLEEP
+move 30
+adb shell input keyevent WAKEUP
+adb shell wm dismiss-keyguard
+sleep 3
+# The running clock keeps the screen busy, so its text can't be read until the pause.
+read -r wide high < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+adb shell input tap $((wide / 2)) $((high * 925 / 1000))
+wait_for 'How hard was it?'
+adb exec-out screencap -p > screenshots/run-paused.png
+metres=$(screen | grep -oE '"[0-9]+\.[0-9]{2} km"' | head -1 | tr -d '". km')
+[ "$((10#${metres:-0}))" -ge 25 ] && [ "$((10#$metres))" -le 45 ] || fail "The run should be about 0.33 km, not '$metres' hundredths"
+tap 'Save'
+wait_for 'Today'
+scroll_to 'Training today'
+scroll_to 'text="Run'
+adb exec-out screencap -p > screenshots/today-with-run.png
+echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$metres km."
+
 # The server isn't running yet, which is the same to the app as no internet.
 tap 'Today'
+scroll_up
 wait_for 'Predator score'
 tap 'About you'
 wait_for 'Year of birth'
-for _ in 1 2 3; do adb shell input swipe 500 1600 500 500 300; done
-wait_for 'Check for updates'
+scroll_to 'Check for updates'
 tap 'Check for updates'
 wait_for 'check right now'
 adb exec-out screencap -p > screenshots/no-internet.png

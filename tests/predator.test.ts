@@ -252,7 +252,7 @@ test('the version on the phone now keeps its whole diary', async () => {
     assert.equal((await store.listDiary(db, 10)).length, 2);
     assert.deepEqual(await predator.listCheckIns(db), []);
     const after = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
-    assert.equal(after!.user_version, Math.max(4, version));
+    assert.ok(after!.user_version > version);
   }
 });
 

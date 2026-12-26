@@ -1,6 +1,7 @@
 import type { Effort, Profile, Training, TrainingKind } from './calories.ts';
 import type { EatenDay } from './correction.ts';
 import type { Day } from './dates.ts';
+import { createDeviceTables, DEVICE_TABLES } from './device-db.ts';
 import type { Food, Unit } from './food.ts';
 import { addPredator } from './predator-db.ts';
 import type { Ingredient } from './ingredients.ts';
@@ -21,7 +22,7 @@ export type Db = {
 };
 
 /** 4 is the predator training system, 5 is recipes and offline use, 6 is devices. */
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -52,6 +53,7 @@ export async function migrate(db: Db): Promise<void> {
     // These run on every start, so it doesn't matter which build was here before.
     await addPredator(db);
     await addKitchen(db);
+    await createDeviceTables(db);
     if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
 }
@@ -530,13 +532,15 @@ const TABLES = {
   plan_done: ['day', 'session', 'workout_id', 'activity_id'],
   kitchen: ['ingredient', 'state'],
   waiting_barcodes: ['barcode'],
+  ...DEVICE_TABLES,
 } as const;
 type TableName = keyof typeof TABLES;
 const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /** Added in version 2. Older backups don't have them. */
 const FOOD_TABLES: TableName[] = ['foods', 'food_entries', 'full_days'];
 /** Added later. A backup without them restores them empty. */
-const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes'];
+const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes',
+  ...(Object.keys(DEVICE_TABLES) as (keyof typeof DEVICE_TABLES)[])];
 
 type Row = Record<string, Value>;
 type Backup = { app: 'mouscless'; version: number; tables: Record<TableName, Row[]> };

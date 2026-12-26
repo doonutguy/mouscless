@@ -40,6 +40,7 @@ npm test
 | --- | --- |
 | `src/app` | Screens. Each file is one screen. |
 | `src/components` | Shared buttons, fields, colours and the chart |
+| `src/devices` | Health Connect, Bluetooth and GPS. The `.web.ts` files are stand-ins for the browser. |
 | `src/lib` | Storage, PR rules, calorie sums, starter foods. No screen code. |
 | `tests` | Tests for `src/lib` |
 
@@ -52,3 +53,5 @@ The starter foods use USDA FoodData Central values (SR Legacy, public domain).
 The marks for each quality score are in `src/lib/qualities.ts`, with a source or a note that they are our own. A result counts for 90 days. For neck, back and joints, pain sets the highest score you can get. The plan is in `src/lib/plan.ts` and the exercises in `src/lib/drills.ts`. The pain limits in `src/lib/pain.ts` are ours, and stricter than the ones used in rehab studies, because nobody is watching. They are not a diagnosis.
 
 A PR is a heavier weight, a higher estimated one-rep max (Epley, up to 12 reps), or more bodyweight reps. The first set of an exercise is the starting point, not a PR.
+
+GPS distance leaves out readings vaguer than 25 metres, moves under 5 metres and impossible jumps. A top speed must hold for three readings in a row, about 3 seconds. The limits are our own, in `src/lib/track.ts`. The percentage of your likely highest heart rate uses Tanaka's formula, which can be off by 10 beats or more.
