@@ -7,21 +7,23 @@ import { DiaryRow } from '@/components/diary-row';
 import { DayBars, Gauge, Sparkline } from '@/components/gauges';
 import { Icon, IconTile, type IconName } from '@/components/icon';
 import { describeSet, kcal, roundTarget } from '@/components/labels';
+import { PerformanceMap } from '@/components/performance-map';
 import { colors, FONT } from '@/components/theme';
+import { SwipePages } from '@/components/swipe-pages';
 import { Bar, Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
 import { UpdateWhenReady } from '@/components/update';
 import { useLoad } from '@/components/use-load';
 import { minutesByDay } from '@/components/week';
 import type { Target } from '@/lib/calories';
-import { formatDay, formatLongDay, today, weekOf } from '@/lib/dates';
+import { addDays, formatDay, formatLongDay, today, weekOf } from '@/lib/dates';
 import { loadDayTarget } from '@/lib/day-target';
 import { getOpenWorkout, listDiarySince, listFoodEntries, listSets, listWeighIns, type Db } from '@/lib/db';
 import { proteinTarget } from '@/lib/food';
 import { trim } from '@/lib/numbers';
 import { sorePlaces } from '@/lib/pain';
-import { planWeek } from '@/lib/plan';
+import { isDone, planWeek } from '@/lib/plan';
 import { loadPlanDay, loadScoreInput } from '@/lib/predator-db';
-import { predatorScore, QUALITIES } from '@/lib/qualities';
+import { predatorScore, QUALITIES, SIDES, sideScores, type PredatorScore } from '@/lib/qualities';
 import { findRecords } from '@/lib/records';
 
 async function load(db: Db) {
@@ -51,6 +53,7 @@ async function load(db: Db) {
     weights: weighIns.slice(-8).map((w) => w.weight_kg),
     planDay,
     predator: scoreInput && predatorScore(scoreInput, day),
+    monthAgo: scoreInput && predatorScore(scoreInput, addDays(day, -30)),
     record: sets.findLast((s) => recordSets.has(s.id)) ?? null,
   };
 }
@@ -59,7 +62,7 @@ export default function Today() {
   const router = useRouter();
   const { data, reload } = useLoad(load);
   if (!data) return <Screen top>{null}</Screen>;
-  const { day, profile, weight, entries, open, target, eaten, protein, week, weights, record, planDay, predator } = data;
+  const { day, profile, weight, entries, open, target, eaten, protein, week, weights, record, planDay, predator, monthAgo } = data;
   const minutes = week.reduce((sum, d) => sum + d.minutes, 0);
   return (
     <Screen top>
@@ -82,28 +85,34 @@ export default function Today() {
         })}
       </Row>
 
-      <Predator day={day} planDay={planDay} score={predator} />
-
-      {target ? (
-        <Fuel aim={roundTarget(target.target)} eaten={eaten} />
-      ) : (
-        <Card>
-          {!profile ? (
-            <>
-              <T size="title">How much should you eat today?</T>
-              <T tone="quiet">Add your age, height and goal, and the app works out a calorie target.</T>
-              <Button label="Add my details" kind="main" onPress={() => router.push('/settings')} />
-            </>
-          ) : !weight ? (
-            <>
-              <T size="title">One thing missing: your weight</T>
-              <Button label="Add my weight" kind="main" onPress={() => router.navigate('/body')} />
-            </>
+      <SwipePages
+        names={['Calories', 'Performance']}
+        second={<Performance now={predator} before={monthAgo} />}
+        first={
+          target ? (
+            <Fuel aim={roundTarget(target.target)} eaten={eaten} />
           ) : (
-            <T>The calorie formula is made for adults, so there is no target until the year you turn 18. Training and PRs work as normal.</T>
-          )}
-        </Card>
-      )}
+            <Card>
+              {!profile ? (
+                <>
+                  <T size="title">How much should you eat today?</T>
+                  <T tone="quiet">Add your age, height and goal, and the app works out a calorie target.</T>
+                  <Button label="Add my details" kind="main" onPress={() => router.push('/settings')} />
+                </>
+              ) : !weight ? (
+                <>
+                  <T size="title">One thing missing: your weight</T>
+                  <Button label="Add my weight" kind="main" onPress={() => router.navigate('/body')} />
+                </>
+              ) : (
+                <T>The calorie formula is made for adults, so there is no target until the year you turn 18. Training and PRs work as normal.</T>
+              )}
+            </Card>
+          )
+        }
+      />
+
+      <Predator day={day} planDay={planDay} score={predator} />
 
       <T size="heading" style={styles.section}>Training today</T>
       {entries.map((e) => <DiaryRow key={`${e.source}${e.id}`} entry={e} />)}
@@ -174,12 +183,34 @@ export default function Today() {
   );
 }
 
+/** The twelve scores as one shape. Tapping it opens the full list. */
+function Performance({ now, before }: { now: PredatorScore | null; before: PredatorScore | null }) {
+  const router = useRouter();
+  const size = Math.min(useWindowDimensions().width - 32, 380);
+  const measured = now ? sideScores(now).filter((s) => s !== null).length : 0;
+  const compared = before !== null && sideScores(before).some((s) => s !== null);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push('/predator')}
+      style={({ pressed }) => [styles.map, pressed && { opacity: 0.8 }]}>
+      <PerformanceMap now={now} before={before} size={size} />
+      <T size="small" tone="quiet" style={styles.mapNote}>
+        {measured < SIDES.length
+          ? `${measured} of ${SIDES.length} sides tested. A ? is not a zero. Tap to test more.`
+          : 'The full shape is 100 on every side.'}
+        {compared ? ' The dashed line is you 30 days ago.' : ''}
+      </T>
+    </Pressable>
+  );
+}
+
 /** The way into the scores, the check-in and today's session. */
 function Predator({ day, planDay, score }: Pick<Awaited<ReturnType<typeof load>>, 'day' | 'planDay'> & { score: Awaited<ReturnType<typeof load>>['predator'] }) {
   const router = useRouter();
-  const { plan, checkIn, ticks } = planDay;
+  const { plan, checkIn, ticks, diary } = planDay;
   const session = (plan && planWeek(plan, day).find((d) => d.day === day)?.session) ?? 'armor';
-  const done = ticks.some((t) => t.day === day && t.session === session && t.done);
+  const done = isDone(session, day, ticks, diary);
   const sore = sorePlaces(checkIn);
   return (
     <Card>
@@ -192,7 +223,6 @@ function Predator({ day, planDay, score }: Pick<Awaited<ReturnType<typeof load>>
           <T size="page">{score?.overall == null ? '–' : Math.round(score.overall)}</T>
           <Icon name="next" color={colors.quiet} />
         </Row>
-        <Bar share={(score?.overall ?? 0) / 100} color={colors.accent} ticks={40} />
       </Pressable>
       <Row>
         <Button
@@ -203,7 +233,7 @@ function Predator({ day, planDay, score }: Pick<Awaited<ReturnType<typeof load>>
           style={styles.fill}
         />
         <Button
-          label={!plan ? 'Set up plan' : session === 'armor' ? 'Armor' : done ? 'Trained' : 'Train now'}
+          label={!plan ? 'Set up plan' : session === 'armor' || session === 'flow' ? 'Loosen up' : done ? 'Trained' : 'Train now'}
           icon={plan ? (done ? 'check' : 'play') : 'plan'}
           kind={checkIn && !done ? 'main' : 'plain'}
           onPress={() => (plan ? router.push({ pathname: '/session/[key]', params: { key: session, day } }) : router.push('/plan'))}
@@ -313,6 +343,8 @@ const signed = (n: number) => `${n > 0 ? '+' : '−'}${kcal(Math.abs(n))}`;
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   predator: { gap: 12 },
+  map: { alignItems: 'center', gap: 2 },
+  mapNote: { textAlign: 'center' },
   section: { marginTop: 10 },
   week: { gap: 6 },
   weekDay: {

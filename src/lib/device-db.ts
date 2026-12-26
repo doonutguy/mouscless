@@ -177,8 +177,10 @@ export async function addSessionToDiary(db: Db, s: FoundSession, effort: Effort)
         day, s.kind, s.started_at, s.minutes, effort,
       ]);
     } else {
-      await db.runAsync('INSERT INTO activities (day, kind, minutes, effort, distance_km) VALUES (?, ?, ?, ?, ?)', [
-        day, s.kind, s.minutes, effort, s.distance_km,
+      // Climbing is stored the same way as in addActivity.
+      const climb = s.kind === 'climb';
+      await db.runAsync('INSERT INTO activities (day, kind, sport, minutes, effort, distance_km) VALUES (?, ?, ?, ?, ?, ?)', [
+        day, climb ? 'other' : s.kind, climb ? 'climb' : null, s.minutes, effort, s.distance_km,
       ]);
     }
   });

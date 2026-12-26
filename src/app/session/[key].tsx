@@ -7,10 +7,10 @@ import { Button, Card, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { daysBetween, formatDay, today } from '@/lib/dates';
 import { getOpenWorkout, listSets, startWorkout, type Db } from '@/lib/db';
-import { isSession, SESSIONS, type Drill } from '@/lib/drills';
+import { isSession, SESSIONS, SWAP, type Drill } from '@/lib/drills';
 import { trim } from '@/lib/numbers';
 import { PAIN_STOP } from '@/lib/pain';
-import { buildSession, liftHint, speedNote, weekInfo, WEEKS_PER_BLOCK } from '@/lib/plan';
+import { buildSession, isDone, liftHint, speedNote, weekInfo, WEEKS_PER_BLOCK } from '@/lib/plan';
 import { loadPlanDay, tickSession, untickSession } from '@/lib/predator-db';
 
 export default function SessionScreen() {
@@ -28,10 +28,12 @@ export default function SessionScreen() {
   if (!data || !isSession(key)) return <Screen>{null}</Screen>;
 
   const session = SESSIONS[key];
-  const { plan, checkIn, ticks, sets, open, recentRuns } = data;
+  const { plan, checkIn, ticks, sets, open, recentRuns, recentSwims, diary } = data;
   const info = plan ? weekInfo(plan, day) : null;
   const place = plan?.place ?? 'gym';
-  const built = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns });
+  const built = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns, recentSwims });
+  const swap = SWAP[key];
+  const covered = isDone(key, day, ticks, diary);
   const tick = ticks.find((t) => t.day === day && t.session === key);
   const soreAreas = [...new Set(built.leftOut.flatMap((l) => l.areas))];
 
@@ -108,6 +110,7 @@ export default function SessionScreen() {
       <Stack.Screen options={{ title: session.name }} />
       <T>{session.why}</T>
       <T size="small" tone="quiet">{`Trains ${session.trains.map((q) => QUALITY[q].label.toLowerCase()).join(', ')}`}</T>
+      {covered && !tick ? <T bold tone="accent">You already trained for this today. It counts.</T> : null}
       {!checkIn && day === today() ? (
         <Card>
           <T>Check in first. If you are tired or something hurts, the session adjusts.</T>
@@ -146,6 +149,9 @@ export default function SessionScreen() {
       ) : (
         <T bold>Nothing safe is left in this session today. Take a gentle walk or rest instead.</T>
       )}
+      {swap && !covered && !tick ? (
+        <Button label={`Swap for: ${SESSIONS[swap].name}`} onPress={() => router.replace({ pathname: '/session/[key]', params: { key: swap, day } })} />
+      ) : null}
     </Screen>
   );
 }

@@ -45,6 +45,7 @@ export default function WorkoutScreen() {
               checkIn: day.checkIn,
               easyWeek: day.plan !== null && weekInfo(day.plan, planned.day).easy,
               recentRuns: day.recentRuns,
+              recentSwims: day.recentSwims,
             }).drills
           : [];
       return { workout, sets, exercises, drills, title: planned && SESSIONS[planned.session].name, recordSets: findRecords(sets).recordSets };

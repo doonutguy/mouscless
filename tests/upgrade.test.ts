@@ -36,6 +36,9 @@ for (const version of ['0.1.0', '0.2.0', '0.6.0']) {
     for (const row of before.measurements) {
       for (const pair of PAIRS) Object.assign(row, { [sideOf(pair, 'left')]: null, [sideOf(pair, 'right')]: null });
     }
+    // New in 0.8.0. Empty for everything logged before.
+    for (const row of before.activities) Object.assign(row, { sport: null });
+    for (const row of before.plan_settings ?? []) Object.assign(row, { sports: null });
     assert.deepEqual(after, before);
     assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), []);
 

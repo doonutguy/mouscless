@@ -19,6 +19,7 @@ const PAGE = 30;
 const SPORTS = [
   { kind: 'swim', label: 'Swim' },
   { kind: 'run', label: 'Run' },
+  { kind: 'climb', label: 'Climb' },
   { kind: 'soccer', label: 'Soccer' },
   { kind: 'other', label: 'Other' },
 ] as const;
@@ -161,7 +162,7 @@ const styles = StyleSheet.create({
   },
   startLabel: { flex: 1, fontSize: 27, textTransform: 'uppercase' },
   startLine: { justifyContent: 'space-between', gap: 4 },
-  sports: { gap: 10 },
+  sports: { gap: 8 },
   sport: {
     flex: 1,
     alignItems: 'center',
