@@ -95,19 +95,22 @@ export function listResults(db: Db) {
 
 /** A plan from before sports could be picked gets all of them. */
 export async function getPlan(db: Db): Promise<PlanSettings | null> {
-  const row = await db.getFirstAsync<Omit<PlanSettings, 'sports'> & { sports: string | null }>(
-    'SELECT start_day, days, place, sports FROM plan_settings WHERE id = 1',
+  const row = await db.getFirstAsync<Omit<PlanSettings, 'sports' | 'easyOn'> & { sports: string | null; easy_on: string | null }>(
+    'SELECT start_day, days, place, sports, easy_on FROM plan_settings WHERE id = 1',
     [],
   );
-  return row && { ...row, sports: row.sports ? (row.sports.split(',') as Sport[]) : [...SPORTS] };
+  if (!row) return null;
+  const { sports, easy_on, ...rest } = row;
+  return { ...rest, sports: sports ? (sports.split(',') as Sport[]) : [...SPORTS], easyOn: easy_on ? (easy_on.split(',') as Area[]) : [] };
 }
 
 export async function savePlan(db: Db, p: PlanSettings) {
-  await db.runAsync('INSERT OR REPLACE INTO plan_settings (id, start_day, days, place, sports) VALUES (1, ?, ?, ?, ?)', [
+  await db.runAsync('INSERT OR REPLACE INTO plan_settings (id, start_day, days, place, sports, easy_on) VALUES (1, ?, ?, ?, ?, ?)', [
     p.start_day,
     p.days,
     p.place,
     p.sports.join(','),
+    p.easyOn.join(','),
   ]);
 }
 

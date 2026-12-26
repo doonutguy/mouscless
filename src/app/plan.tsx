@@ -9,6 +9,8 @@ import { colors } from '@/components/theme';
 import { useLoad } from '@/components/use-load';
 import { addDays, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
+import { GENTLE_AREAS, type GentleArea } from '@/lib/gentle';
+import type { Area } from '@/lib/pain';
 import { DAY_COUNTS, isDone, planWeek, SPORTS, weekInfo, type DayCount, type Place, type PlanSettings, type Sport } from '@/lib/plan';
 import { loadPlanDay, savePlan } from '@/lib/predator-db';
 
@@ -20,6 +22,7 @@ const PLACES: { value: Place; label: string }[] = [
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const SPORT_LABEL: Record<Sport, string> = { run: 'Running and jogging', swim: 'Swimming', calis: 'Calisthenics', climb: 'Climbing' };
+const EASY_LABEL: Record<GentleArea, string> = { knee: 'Knees', back: 'Lower back', neck: 'Neck' };
 /** Each pair does the same job in the plan, so one of the two has to stay. */
 const PAIR_OF: Record<Sport, Sport> = { run: 'swim', swim: 'run', calis: 'climb', climb: 'calis' };
 
@@ -91,11 +94,12 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
   const [days, setDays] = useState<`${DayCount}`>(plan ? `${plan.days}` : '4');
   const [place, setPlace] = useState<Place>(plan?.place ?? 'gym');
   const [sports, setSports] = useState<Sport[]>(plan?.sports ?? [...SPORTS]);
+  const [easyOn, setEasyOn] = useState<Area[]>(plan?.easyOn ?? []);
   const [saving, setSaving] = useState(false);
   const save = async (start_day: string) => {
     setSaving(true);
     try {
-      await onSave({ start_day, days: Number(days) as DayCount, place, sports });
+      await onSave({ start_day, days: Number(days) as DayCount, place, sports, easyOn });
     } finally {
       setSaving(false);
     }
@@ -110,26 +114,38 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
           {SPORTS.map((s) => {
             const on = sports.includes(s);
             const needed = on && !sports.includes(PAIR_OF[s]);
-            return (
-              <Pressable
-                key={s}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on, disabled: needed }}
-                disabled={needed}
-                onPress={() => setSports(SPORTS.filter((x) => (x === s ? !on : sports.includes(x))))}
-                style={[styles.sport, on && { backgroundColor: colors.text }]}>
-                <T bold={on} style={[styles.fill, on && { color: colors.background }]}>{SPORT_LABEL[s]}</T>
-                {on ? <Icon name="check" color={colors.background} size={22} /> : null}
-              </Pressable>
-            );
+            return <Tick key={s} label={SPORT_LABEL[s]} on={on} locked={needed} onPress={() => setSports(SPORTS.filter((x) => (x === s ? !on : sports.includes(x))))} />;
           })}
           <T size="small" tone="quiet">The plan needs running or swimming for your heart, and calisthenics or climbing for body control.</T>
+        </View>
+        <View style={styles.sports}>
+          <T size="small" tone="quiet">Go easy on</T>
+          {GENTLE_AREAS.map((a) => {
+            const on = easyOn.includes(a);
+            return <Tick key={a} label={EASY_LABEL[a]} on={on} onPress={() => setEasyOn(on ? easyOn.filter((x) => x !== a) : [...easyOn, a])} />;
+          })}
+          <T size="small" tone="quiet">For spots that hurt often. The plan then picks kinder exercises. It is not a treatment: pain that stays for weeks or gets worse needs a doctor or physio.</T>
         </View>
         <T size="small" tone="quiet">Pick what you can do on a bad week. Four days you do beat six days you skip. New to training? Start with 3.</T>
         <Button label={plan ? 'Save' : 'Start my plan'} kind="main" disabled={saving} onPress={() => save(plan?.start_day ?? today())} />
         {plan ? <Button label="Save and start again from week 1" disabled={saving} onPress={() => save(today())} /> : null}
       </Card>
     </Screen>
+  );
+}
+
+function Tick({ label, on, locked = false, onPress }: { label: string; on: boolean; locked?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: on, disabled: locked }}
+      disabled={locked}
+      onPress={onPress}
+      style={[styles.sport, on && { backgroundColor: colors.text }]}>
+      <T bold={on} style={[styles.fill, on && { color: colors.background }]}>{label}</T>
+      {on ? <Icon name="check" color={colors.background} size={22} /> : null}
+    </Pressable>
   );
 }
 

@@ -38,7 +38,7 @@ for (const version of ['0.1.0', '0.2.0', '0.6.0']) {
     }
     // New in 0.8.0. Empty for everything logged before.
     for (const row of before.activities) Object.assign(row, { sport: null });
-    for (const row of before.plan_settings ?? []) Object.assign(row, { sports: null });
+    for (const row of before.plan_settings ?? []) Object.assign(row, { sports: null, easy_on: null });
     assert.deepEqual(after, before);
     assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), []);
 

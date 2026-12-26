@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import { addDays, weekOf } from '../src/lib/dates.ts';
 import * as store from '../src/lib/db.ts';
 import { ARMOR, CARE, DRILLS, SESSIONS, type SessionKey } from '../src/lib/drills.ts';
-import { AREAS, painAdvice, type CheckIn } from '../src/lib/pain.ts';
+import { savesAs } from '../src/lib/gentle.ts';
+import { EXERCISES } from '../src/lib/library/index.ts';
+import { toDrill } from '../src/lib/library/swap.ts';
+import { AREAS, painAdvice, type Area, type CheckIn } from '../src/lib/pain.ts';
 import { buildSession, DAY_COUNTS, isLowDay, liftHint, longRunMinutes, isDone, planWeek, SPORTS, swimMinutes, weekInfo, WEEKS, type Focus, type PlanSettings, type Sport } from '../src/lib/plan.ts';
 import * as predator from '../src/lib/predator-db.ts';
 import { findTest, predatorScore, QUALITIES, scoreOf, SIDES, sideScores, TESTS, testsOf, type Quality, type ScoreInput } from '../src/lib/qualities.ts';
@@ -129,9 +132,36 @@ test('a sore area takes everything that loads it out of every session', () => {
   }
 });
 
+test('going easy on a spot picks kinder exercises instead of leaving holes', () => {
+  const ids = (key: SessionKey, easyOn: Area[], place: 'gym' | 'home' = 'gym', pains = {}) =>
+    buildSession(key, DAY, { place, checkIn: checkIn(DAY, pains), easyWeek: false, recentRuns: [], easyOn }).drills.map((d) => d.id);
+  const rough = ['squat', 'splitsquat', 'couch', 'jumps', 'jumpsup', 'sprints', 'nordic', 'fourbyfour', 'squathold', 'stepdown'];
+  for (const key of Object.keys(SESSIONS) as SessionKey[]) {
+    for (const place of ['gym', 'home'] as const) {
+      const got = ids(key, ['knee'], place);
+      assert.ok(got.length > 0 && !got.some((id) => rough.includes(id)), `${key} ${place}: ${got}`);
+      assert.equal(new Set(got).size, got.length);
+      const all = ids(key, ['knee', 'back', 'neck'], place);
+      assert.ok(all.length > 0 && !all.some((id) => ['deadlift', 'rdl', 'squat', 'row', 'swing'].includes(id)), `${key} ${place}: ${all}`);
+    }
+  }
+  // Even on a bad day there is something left to do.
+  for (const key of ['lower', 'long', 'intervals', 'speed'] as const) assert.ok(ids(key, [], 'gym', { knee: 5 }).length > 0, key);
+  assert.ok(ids('long', [], 'gym', { knee: 5 }).includes('bike'));
+  assert.equal(savesAs('long', 'run', [DRILLS.cooldown]), 'run');
+  assert.equal(savesAs('long', 'run', [toDrill(EXERCISES.bike!)]), 'other');
+  assert.ok(ids('lower', []).includes('squat'));
+});
+
+test('sore knees swim their hard days, when swimming is picked', () => {
+  const weeks = (sports: Sport[]) => Array.from({ length: 12 }, (_, w) => planWeek({ ...plan, days: 6, sports, easyOn: ['knee'] }, addDays(DAY, w * 7)).map((d) => d.session)).flat();
+  assert.ok(!weeks([...SPORTS]).includes('intervals') && weeks([...SPORTS]).includes('long'));
+  assert.ok(weeks(['run', 'calis']).includes('intervals'));
+});
+
 // Plan
 
-const plan: PlanSettings = { start_day: DAY, days: 4, place: 'gym', sports: [...SPORTS] };
+const plan: PlanSettings = { start_day: DAY, days: 4, place: 'gym', sports: [...SPORTS], easyOn: [] };
 
 test('every week has the chosen days, and speed never follows tired legs', () => {
   for (const focus of Object.keys(WEEKS) as Focus[]) {
@@ -274,6 +304,8 @@ test('a plan from before sports could be picked gets all of them', async () => {
   assert.deepEqual(await predator.getPlan(db), plan);
   await db.execAsync('UPDATE plan_settings SET sports = NULL');
   assert.deepEqual((await predator.getPlan(db))!.sports, [...SPORTS]);
+  await predator.savePlan(db, { ...plan, easyOn: ['knee', 'neck'] });
+  assert.deepEqual((await predator.getPlan(db))!.easyOn, ['knee', 'neck']);
 });
 
 async function filled() {

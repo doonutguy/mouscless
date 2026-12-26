@@ -84,8 +84,11 @@ const LIST: Drill[] = [
   drill('birddog', 'Bird dog', x(2, '6 each side, 8 s'), 'On hands and knees, reach out one arm and the other leg. Keep your back still enough to carry a cup of tea.', ['back']),
   drill('sideplank', 'Side plank', x(3, '20 s each side'), 'Up on one elbow, body in one line. Easier: bend your knees.', ['back', 'shoulder']),
   drill('curlup', 'Small curl-up', x(2, '6 reps, 8 s'), 'One knee bent, hands under your lower back. Lift only your head and shoulders a little.', ['back', 'neck']),
+  drill('standback', 'Standing back bend', x(1, '8 slow reps'), 'Hands on your lower back, knees straight. Lean back a little, look up at the ceiling, come back. It is the opposite of slouching.', ['back']),
   // Joints
   drill('calf', 'Slow calf raise', x(3, '12 each side'), 'On one leg, 2 seconds up and 3 seconds down.', ['ankle']),
+  drill('wallsit', 'Wall sit', x(3, '30 to 45 s'), 'Back against a wall, slide down as far as your knees like it and hold still. Higher is easier. It works your thighs without moving the knee.', ['knee']),
+  drill('hipbridge', 'Hip bridge', x(3, '12 reps'), 'Lie on your back, feet flat. Push your hips up, squeeze for 2 seconds, lower slowly.', ['hip']),
   drill('stepdown', 'Slow step-down', x(2, '8 each side'), 'Stand on a stair. Lower the other heel to the floor in 3 seconds. Keep your knee over your toes.', ['knee', 'hip']),
   drill('turnout', 'Shoulder turn-out', x(2, '12 each side'), 'Elbow at your side, bent. Turn your hand outward against a band, or lying on your side with a light weight.', ['shoulder']),
   drill('wrists', 'Wrist and elbow care', x(2, '12 reps'), 'Forearm on your knee, holding something light. Lift with your wrist, lower for 3 seconds. Palm up, then palm down.', ['wrist', 'elbow']),
@@ -106,7 +109,7 @@ export const DRILLS: Record<string, Drill> = Object.fromEntries(LIST.map((d) => 
 
 export type SessionKey =
   | 'lower' | 'upper' | 'calis' | 'climb' | 'speed'
-  | 'intervals' | 'swimhard' | 'long' | 'swimeasy' | 'flow' | 'armor';
+  | 'intervals' | 'swimhard' | 'long' | 'swimeasy' | 'flow' | 'armor' | 'desk';
 
 export type Session = {
   name: string;
@@ -128,6 +131,7 @@ export const SESSIONS: Record<SessionKey, Session> = {
   long: { name: 'Easy jog', why: 'Builds the big fuel tank. Slow is the point.', trains: ['endurance'], saveAs: 'run', drills: ['longrun', 'cooldown'] },
   swimeasy: { name: 'Easy swim', why: 'Builds the fuel tank while the water carries your joints.', trains: ['endurance', 'joints'], saveAs: 'swim', drills: ['catchup', 'swimeasy'] },
   flow: { name: 'Loosen up', why: 'About 20 minutes of oil for the hinges. Easy enough for a rest day.', trains: ['mobility', 'flexibility', 'back', 'joints', 'neck'], saveAs: null, drills: ['catcow', 'openbook', 'hipswitch', 'squathold', 'anklerock', 'turnout', 'neckturn', 'hamstretch', 'chest'] },
+  desk: { name: 'Desk break', why: 'Two minutes to undo sitting. A door that never moves gets rusty hinges.', trains: ['neck', 'back', 'mobility'], saveAs: null, drills: ['standback', 'chest', 'chintuck', 'neckturn'] },
   armor: { name: 'Daily armor', why: 'About 10 minutes for your neck, back, joints and movement. Like brushing your teeth, small and every day.', trains: ['neck', 'back', 'joints', 'mobility', 'flexibility'], saveAs: null, drills: [] },
 };
 
@@ -161,6 +165,6 @@ export const CARE: Record<Area, string[]> = {
   elbow: ['wrists'],
   wrist: ['wrists'],
   hip: ['hipswitch', 'bridge', 'couch'],
-  knee: ['stepdown', 'splitsquat', 'calf'],
+  knee: ['wallsit', 'hipbridge', 'calf', 'stepdown'],
   ankle: ['calf', 'anklerock'],
 };

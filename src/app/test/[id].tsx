@@ -10,10 +10,10 @@ import { formatDay, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { formatPace, parseInRange, trim } from '@/lib/numbers';
 import { sorePlaces } from '@/lib/pain';
-import { addResult, deleteResult, listCheckIns, listResults } from '@/lib/predator-db';
+import { addResult, deleteResult, getPlan, listCheckIns, listResults } from '@/lib/predator-db';
 import { findTest } from '@/lib/qualities';
 
-const load = async (db: Db) => ({ results: await listResults(db), checkIns: await listCheckIns(db) });
+const load = async (db: Db) => ({ results: await listResults(db), checkIns: await listCheckIns(db), plan: await getPlan(db) });
 
 export default function TestScreen() {
   const test = findTest(useLocalSearchParams<{ id: string }>().id);
@@ -30,6 +30,8 @@ export default function TestScreen() {
   const convert = test.convert ?? ((v: number) => v);
   const mine = data.results.filter((r) => r.test === test.id).reverse();
   const sore = sorePlaces(data.checkIns.find((c) => c.day === today()) ?? null).filter((a) => test.loads.includes(a));
+
+  const careful = (data.plan?.easyOn ?? []).filter((a) => test.loads.includes(a));
 
   const save = async () => {
     const number = parseInRange(value, low, high);
@@ -50,6 +52,12 @@ export default function TestScreen() {
         <Card>
           <T size="heading" tone="danger">Not today</T>
           <T>{`This test loads a place that hurts: ${sore.map((a) => AREA_LABEL[a].toLowerCase()).join(', ')}. You don’t race a car with a flat tire. Come back when the pain is 3 or less.`}</T>
+        </Card>
+      ) : null}
+      {careful.length > 0 && sore.length === 0 ? (
+        <Card>
+          <T size="heading">{`Go easy on your ${careful.map((a) => AREA_LABEL[a].toLowerCase()).join(' and ')}`}</T>
+          <T>This test asks a lot of it. Skipping is fine: the side stays a question mark, not a zero. If you do it, warm up well and stop when pain goes over 3.</T>
         </Card>
       ) : null}
       <Card>

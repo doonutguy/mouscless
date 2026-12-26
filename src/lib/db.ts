@@ -22,8 +22,8 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan. */
-const SCHEMA_VERSION = 9;
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 11 is going easy on sore spots. */
+const SCHEMA_VERSION = 11;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -176,7 +176,7 @@ async function addSides(db: Db) {
  * table, and rebuilding that table would put real diaries at risk.
  */
 async function addSports(db: Db) {
-  for (const [table, column] of [['activities', 'sport'], ['plan_settings', 'sports']]) {
+  for (const [table, column] of [['activities', 'sport'], ['plan_settings', 'sports'], ['plan_settings', 'easy_on']]) {
     const there = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`, []);
     if (!there.some((c) => c.name === column)) await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT;`);
   }
@@ -555,7 +555,7 @@ const TABLES = {
   checkins: ['day', 'energy', 'sleep_hours'],
   pains: ['day', 'area', 'level'],
   test_results: ['id', 'day', 'test', 'value'],
-  plan_settings: ['id', 'start_day', 'days', 'place', 'sports'],
+  plan_settings: ['id', 'start_day', 'days', 'place', 'sports', 'easy_on'],
   plan_done: ['day', 'session', 'workout_id', 'activity_id'],
   kitchen: ['ingredient', 'state'],
   waiting_barcodes: ['barcode'],

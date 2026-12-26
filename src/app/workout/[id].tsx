@@ -53,6 +53,7 @@ export default function WorkoutScreen() {
                 easyWeek: day.plan !== null && weekInfo(day.plan, planned.day).easy,
                 recentRuns: day.recentRuns,
                 recentSwims: day.recentSwims,
+                easyOn: day.plan?.easyOn,
               }),
               await listSwaps(d, planned.day, planned.session),
               sorePlaces(day.checkIn),

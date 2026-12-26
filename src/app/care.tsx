@@ -10,6 +10,7 @@ import { useLoad } from '@/components/use-load';
 import { addDays, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { CARE, DRILLS } from '@/lib/drills';
+import { GENTLE_AREAS, HABITS, type GentleArea } from '@/lib/gentle';
 import { AREAS, PAIN_HIGH, PAIN_STOP, type Area } from '@/lib/pain';
 import { listCheckIns } from '@/lib/predator-db';
 
@@ -61,6 +62,15 @@ export default function Care() {
           <DrillList drills={CARE[area].map((id) => DRILLS[id])} />
         </Card>
       )}
+      {(GENTLE_AREAS as readonly Area[]).includes(area) ? (
+        <Card>
+          <T size="heading">The rest of the day</T>
+          {HABITS[area as GentleArea].map((habit) => <T key={habit}>{habit}</T>)}
+          {area === 'knee' ? null : <Button label="Take a 2-minute desk break" onPress={() => router.push({ pathname: '/session/[key]', params: { key: 'desk', day } })} />}
+          <T size="small" tone="quiet">Often sore? Set the plan to go easy on it, so it picks kinder exercises every day.</T>
+          <Button label="Open my plan" icon="plan" onPress={() => router.push('/plan')} />
+        </Card>
+      ) : null}
       <WarningSigns />
       <View>
         <T size="small" tone="quiet">These exercises make healthy areas stronger and often help everyday aches. They are not a diagnosis or a cure.</T>

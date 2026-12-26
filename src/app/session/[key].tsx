@@ -6,8 +6,9 @@ import { AREA_LABEL, QUALITY } from '@/components/labels';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { daysBetween, formatDay, today } from '@/lib/dates';
-import { getOpenWorkout, listSets, startWorkout, type Db } from '@/lib/db';
+import { getOpenWorkout, listSets, startWorkout, type ActivityKind, type Db } from '@/lib/db';
 import { isSession, SESSIONS, SWAP, type Drill } from '@/lib/drills';
+import { savesAs } from '@/lib/gentle';
 import { trim } from '@/lib/numbers';
 import { withSwaps } from '@/lib/library/swap';
 import { clearSwaps, listSwaps } from '@/lib/library/swap-db';
@@ -38,7 +39,7 @@ export default function SessionScreen() {
   const { plan, checkIn, ticks, sets, open, recentRuns, recentSwims, diary, swaps } = data;
   const info = plan ? weekInfo(plan, day) : null;
   const place = plan?.place ?? 'gym';
-  const planned = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns, recentSwims });
+  const planned = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns, recentSwims, easyOn: plan?.easyOn });
   const built = { ...planned, ...withSwaps(planned, swaps, sorePlaces(checkIn)) };
   const twin = SWAP[key];
   const covered = isDone(key, day, ticks, diary);
@@ -110,7 +111,7 @@ export default function SessionScreen() {
             label="Done, save it"
             icon="check"
             kind="main"
-            onPress={() => router.push({ pathname: '/activity', params: { kind: session.saveAs!, session: key, day } })}
+            onPress={() => router.push({ pathname: '/activity', params: { kind: savesAs(key, session.saveAs as ActivityKind, built.drills), session: key, day } })}
           />
         );
     }
@@ -151,6 +152,15 @@ export default function SessionScreen() {
                 <Button key={l.drill.id} label={`Swap ${l.drill.name.toLowerCase()}`} onPress={() => swap(l.drill, { reason: 'pain', area: l.areas[0] })} />
               ))}
           <Button label="Pain and care" icon="care" onPress={() => router.push('/care')} />
+        </Card>
+      ) : null}
+      {planned.kinder.length > 0 ? (
+        <Card>
+          <T size="heading">Kinder choices</T>
+          {planned.kinder.map(({ from, to }) => (
+            <T key={from.id}>{`${to.name} instead of ${from.name.toLowerCase()}`}</T>
+          ))}
+          <T size="small" tone="quiet">Pain up to 3 is fine while you train, if it is back to normal the next morning. If not, do less next time.</T>
         </Card>
       ) : null}
       {built.drills.length > 0 ? (

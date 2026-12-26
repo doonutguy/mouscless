@@ -240,6 +240,9 @@ function Predator({ day, planDay, score }: Pick<Awaited<ReturnType<typeof load>>
           style={styles.fill}
         />
       </Row>
+      {plan?.easyOn.some((a) => a !== 'knee') ? (
+        <Button label="2-minute desk break" icon="flexibility" onPress={() => router.push({ pathname: '/session/[key]', params: { key: 'desk', day } })} />
+      ) : null}
       {sore.length > 0 ? <Button label="Pain and care" icon="care" onPress={() => router.push('/care')} /> : null}
     </Card>
   );

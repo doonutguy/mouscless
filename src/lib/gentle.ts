@@ -1,0 +1,106 @@
+/**
+ * Going easy on a spot that is often sore. The exercises that ask most of it
+ * make room for kinder ones that train nearly the same thing, instead of
+ * leaving a hole in the session. The choices are ours. The knee ones follow
+ * what tendon and front-of-knee programmes do: still holds and shallow, slow
+ * strength work first, and less jumping, kneeling and pounding. They don't
+ * treat anything.
+ */
+import type { ActivityKind } from './db.ts';
+import { DRILLS, type Drill, type SessionKey } from './drills.ts';
+import { EXERCISES, possible } from './library/index.ts';
+import { toDrill } from './library/swap.ts';
+import type { Area } from './pain.ts';
+import type { Place } from './plan.ts';
+
+/** Spots the plan knows a kinder version for. */
+export const GENTLE_AREAS = ['knee', 'back', 'neck'] as const satisfies readonly Area[];
+export type GentleArea = (typeof GENTLE_AREAS)[number];
+
+/** Best first. The first one that fits the place and today's sore spots is used. */
+const KINDER: Record<GentleArea, Record<string, string[]>> = {
+  knee: {
+    squat: ['boxsquat', 'hipthrust', 'hipbridge'],
+    splitsquat: ['wallsit', 'hipbridge'],
+    couch: ['standhip'],
+    jumps: ['swing', 'hipbridge'],
+    jumpsup: ['hipthrust', 'bridge'],
+    sprints: ['hillsprints', 'bike'],
+    nordic: ['legcurl', 'bridge'],
+    fourbyfour: ['bikehard', 'bike', 'inclinewalk'],
+    // Easy jogging grows slowly on its own, so it stays until the knee really hurts.
+    longrun: [],
+    squathold: ['anklerock'],
+    stepdown: ['wallsit', 'hipbridge'],
+    birddog: ['deadbug'],
+    catcow: ['openbook'],
+  },
+  back: {
+    squat: ['legpress', 'splitsquat'],
+    boxsquat: ['legpress', 'wallsit', 'hipbridge'],
+    deadlift: ['hipthrust', 'bridge'],
+    rdl: ['hipthrust', 'bridge'],
+    row: ['cablerow', 'towelrow'],
+    ohp: ['dbpress', 'pike'],
+    jumps: ['jumpsup'],
+    swing: ['hipthrust', 'bridge'],
+    hollow: ['deadbug'],
+  },
+  neck: { pike: ['closepushup'], curlup: ['deadbug'] },
+};
+/** Only for a day when it hurts too much: these are fine otherwise. */
+const WHEN_SORE: Partial<Record<Area, Record<string, string[]>>> = {
+  knee: { longrun: ['bike'] },
+  neck: { swimeasy: ['backstroke'], swimset: ['backstroke'], catchup: ['backstroke'] },
+};
+
+const isGentle = (a: Area): a is GentleArea => (GENTLE_AREAS as readonly Area[]).includes(a);
+
+/** The kinder version of an exercise, or the exercise itself when it is fine or nothing fits. */
+export function kinder(drill: Drill, { easyOn, sore, place }: { easyOn: Area[]; sore: Area[]; place: Place }): Drill {
+  let now = drill;
+  const seen = new Set([drill.id]);
+  // A kind choice for the knee can be a hard one for the back, so look again after each change.
+  for (let again = true; again; ) {
+    again = false;
+    for (const area of new Set([...sore, ...easyOn])) {
+      const hurts = sore.includes(area);
+      if (hurts && !now.loads.includes(area)) continue;
+      const ids = [...(isGentle(area) ? (KINDER[area][now.id] ?? []) : []), ...(hurts ? (WHEN_SORE[area]?.[now.id] ?? []) : [])];
+      const next = ids
+        .flatMap((id) => EXERCISES[id] ?? [])
+        .filter((e) => !seen.has(e.id) && possible(e, place))
+        .map(toDrill)
+        .find((d) => !d.loads.some((a) => sore.includes(a)));
+      if (!next) continue;
+      now = next;
+      seen.add(next.id);
+      again = true;
+    }
+  }
+  return now;
+}
+
+/** A bike ride in place of a run must not be saved as a run: it has other distances and calories. */
+export const savesAs = (key: SessionKey, saveAs: ActivityKind, drills: Drill[]): ActivityKind =>
+  (key === 'long' || key === 'intervals') && drills.some((d) => d.id === 'bike' || d.id === 'bikehard') ? 'other' : saveAs;
+
+/** Small habits for the other 23 hours. Common advice, with thin proof. */
+export const HABITS: Record<GentleArea, string[]> = {
+  knee: [
+    'Kneel on something soft, or sit instead. Direct pressure on a sore spot keeps it sore.',
+    'After a long time sitting with bent knees, stretch your legs out before you stand up.',
+    'Add running, jumping and stairs slowly. One thing at a time, so you know what your knees think of it.',
+    'Judge a session the next morning. No worse than before means the amount was right.',
+  ],
+  back: [
+    'No single posture is perfect. The best one is the next one, so change how you sit every half hour.',
+    'Stand up and walk for a minute or two whenever you can. In one study with office workers, short breaks made new back pain less common. They didn’t cure pain that was already there.',
+    'Sleeping on your side? Try a pillow between your knees. On your back? Try one under your knees.',
+  ],
+  neck: [
+    'Bring the screen up to your eyes, instead of your eyes down to the screen.',
+    'Your pillow should fill the gap, so your nose points straight ahead and not up or down.',
+    'Sleeping on your belly keeps your neck turned all night. Your side or back is kinder.',
+  ],
+};

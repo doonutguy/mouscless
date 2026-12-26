@@ -8,6 +8,7 @@
 import { addDays, daysBetween, weekOf, type Day } from './dates.ts';
 import type { TrainingKind } from './calories.ts';
 import { ARMOR, DRILLS, SESSIONS, SWAP, type Dose, type Drill, type SessionKey } from './drills.ts';
+import { kinder } from './gentle.ts';
 import { sorePlaces, type Area, type CheckIn } from './pain.ts';
 
 export const DAY_COUNTS = [3, 4, 5, 6] as const;
@@ -16,7 +17,14 @@ export type Place = 'gym' | 'home';
 export const SPORTS = ['run', 'swim', 'calis', 'climb'] as const;
 /** Besides strength work, which happens at the gym or at home. */
 export type Sport = (typeof SPORTS)[number];
-export type PlanSettings = { start_day: Day; days: DayCount; place: Place; sports: Sport[] };
+export type PlanSettings = {
+  start_day: Day;
+  days: DayCount;
+  place: Place;
+  sports: Sport[];
+  /** Spots that are often sore. They get kinder exercises every day, not only on bad ones. */
+  easyOn: Area[];
+};
 
 export type Focus = 'strength' | 'power' | 'engine';
 const ORDER: Focus[] = ['strength', 'power', 'engine'];
@@ -74,7 +82,9 @@ export function planWeek(settings: PlanSettings, day: Day): PlannedDay[] {
     if (slots[i] === '.') return { day: d, session: null };
     const slot = slots[i] as Slot;
     const liked = FILL[slot].filter((f) => !f.sport || settings.sports.includes(f.sport));
-    const options = liked.length > 0 ? liked : FILL[slot];
+    // Hard running pounds the knees, and the water does the same work without it.
+    const soft = slot === 'N' && settings.easyOn.includes('knee') ? liked.filter((f) => f.sport === 'swim') : [];
+    const options = soft.length > 0 ? soft : liked.length > 0 ? liked : FILL[slot];
     const turn = weeksIn(settings, day) + (used[slot] ?? 0);
     used[slot] = (used[slot] ?? 0) + 1;
     return { day: d, session: options[turn % options.length].session };
@@ -140,13 +150,15 @@ export type SessionPlan = {
   drills: Drill[];
   /** Left out today because the area hurts too much. */
   leftOut: { drill: Drill; areas: Area[] }[];
+  /** Kinder exercises that took the place of others. */
+  kinder: { from: Drill; to: Drill }[];
   light: boolean;
 };
 
 export function buildSession(
   key: SessionKey,
   day: Day,
-  options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[] },
+  options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[]; easyOn?: Area[] },
 ): SessionPlan {
   const light = options.easyWeek || isLowDay(options.checkIn);
   const sore = sorePlaces(options.checkIn);
@@ -156,12 +168,14 @@ export function buildSession(
 
   const drills: Drill[] = [];
   const leftOut: SessionPlan['leftOut'] = [];
+  const changed: SessionPlan['kinder'] = [];
   const oddWeek = Math.floor(daysBetween('2026-01-05', day) / 7) % 2 !== 0;
   for (const id of ids) {
     const { everyOther } = DRILLS[id];
     const planned = DRILLS[oddWeek && everyOther ? everyOther : id];
-    const swap = options.place === 'home' && planned.home ? DRILLS[planned.home] : planned;
-    if (drills.includes(swap) || ids.some((other) => other !== id && other === swap.id)) continue;
+    const usual = options.place === 'home' && planned.home ? DRILLS[planned.home] : planned;
+    const swap = kinder(usual, { easyOn: options.easyOn ?? [], sore, place: options.place });
+    if (drills.some((d) => d.id === swap.id) || ids.some((other) => other !== id && other === swap.id)) continue;
     const areas = swap.loads.filter((a) => sore.includes(a));
     if (areas.length > 0) {
       leftOut.push({ drill: swap, areas });
@@ -173,11 +187,13 @@ export function buildSession(
         : swap.id === 'swimeasy'
           ? { minutes: swimMinutes(options.recentSwims ?? [], light) }
           : swap.dose;
-    drills.push({ ...swap, dose: light && key !== 'armor' && key !== 'flow' ? lighter(dose) : dose });
+    if (swap.id !== usual.id) changed.push({ from: usual, to: swap });
+    if (key === 'desk' && 'sets' in dose) drills.push({ ...swap, dose: { ...dose, sets: 1 } });
+    else drills.push({ ...swap, dose: light && key !== 'armor' && key !== 'flow' ? lighter(dose) : dose });
   }
   // A warm-up with nothing after it is not a session, and neither is a stretch alone.
-  const real = drills.some((d) => key === 'flow' || !EXTRAS.includes(d.id));
-  return { drills: real ? drills : [], leftOut, light };
+  const real = drills.some((d) => key === 'flow' || key === 'desk' || !EXTRAS.includes(d.id));
+  return { drills: real ? drills : [], leftOut, kinder: changed, light };
 }
 
 /** Speed grows over the block, so hamstrings can get used to it. */
