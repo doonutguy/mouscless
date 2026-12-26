@@ -217,6 +217,9 @@ wait_for 'Performance'
 tap 'About you'
 wait_for 'Year of birth'
 scroll_to 'Check for updates'
+# It can sit half under the edge of the screen.
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
 tap 'Check for updates'
 wait_for 'check right now'
 adb exec-out screencap -p > screenshots/no-internet.png
