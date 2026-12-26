@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the app on the running simulated phone, opens it, and walks to the
-# food log. Fails when a screen doesn't show up or the app stops.
+# food log. Then updates the app with its own button and checks the food is still
+# there. Fails when a screen doesn't show up or the app stops.
 set -uo pipefail
 APP=com.doonutguy.mouscless
 mkdir -p screenshots
@@ -31,15 +32,19 @@ tap() {
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
-adb install android/app/build/outputs/apk/release/app-release.apk || fail 'Install failed'
+adb install mouscless.apk || fail 'Install failed'
 adb shell pm grant "$APP" android.permission.CAMERA
+# On a real phone Android asks for this once, with a switch in its settings.
+adb shell appops set "$APP" REQUEST_INSTALL_PACKAGES allow
 # On a busy build machine the simulated phone's own home screen can hang, and its
 # "isn't responding" box would cover the app. If our app hangs or crashes, the
 # text below never shows up, so that still fails.
 adb shell settings put global hide_error_dialogs 1
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb logcat -c
-adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null
+open_app() { adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null; }
+installed() { adb shell dumpsys package "$APP" | grep -oE 'versionCode=[0-9]+' | head -1 | cut -d= -f2; }
+open_app
 
 wait_for 'Training today'
 adb exec-out screencap -p > screenshots/today.png
@@ -62,4 +67,41 @@ wait_for 'Is that everything you ate?'
 adb exec-out screencap -p > screenshots/food.png
 
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped'
-echo '::notice title=Opened on Android::The app opened, and a food was saved on Android 15.'
+
+# The server isn't running yet, which is the same to the app as no internet.
+tap 'Today'
+wait_for 'Training today'
+tap 'About you'
+wait_for 'Year of birth'
+for _ in 1 2 3; do adb shell input swipe 500 1600 500 500 300; done
+wait_for 'Check for updates'
+tap 'Check for updates'
+wait_for 'check right now'
+adb exec-out screencap -p > screenshots/no-internet.png
+
+python3 -m http.server 8000 --directory server > /dev/null 2>&1 &
+server=$!
+trap 'kill $server' EXIT
+adb shell input keyevent BACK
+wait_for 'is ready'
+wait_for 'A test note'
+adb exec-out screencap -p > screenshots/update.png
+before=$(installed)
+tap 'Update"'
+wait_for 'packageinstaller'
+sleep 2
+adb exec-out screencap -p > screenshots/android-asks.png
+tap 'Update'
+for _ in $(seq 30); do [ "$(installed)" -gt "$before" ] && break; sleep 2; done
+[ "$(installed)" -gt "$before" ] || fail "Still on build $before"
+
+adb shell input keyevent HOME
+open_app
+wait_for 'Training today'
+tap 'Food'
+wait_for 'Is that everything you ate?'
+wait_for 'Almonds'
+adb exec-out screencap -p > screenshots/after-update.png
+
+adb shell pidof "$APP" > /dev/null || fail 'The app stopped after the update'
+echo "::notice title=Opened and updated on Android::A food was saved, the app updated itself from build $before to $(installed), and the food was still there."

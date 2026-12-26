@@ -21,6 +21,7 @@ const ICONS = {
   back: both('chevron_left', 'chevron.left'),
   check: both('check', 'checkmark'),
   play: both('play_arrow', 'play.fill'),
+  update: both('system_update', 'arrow.down.circle'),
   timer: both('timer', 'timer'),
   protein: both('egg_alt', 'fork.knife'),
   weight: both('monitor_weight', 'scalemass'),
