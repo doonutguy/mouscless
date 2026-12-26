@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { describeGap, MEASURE_LABEL, PAIR } from '@/components/labels';
+import { describeGap, HOW, MEASURE_LABEL, PAIR } from '@/components/labels';
 import { LineChart, type Line } from '@/components/line-chart';
 import { Button, Card, Choice, Field, PageTitle, Row, Screen, Stat, T } from '@/components/ui';
 import { colors } from '@/components/theme';
@@ -88,7 +88,15 @@ export default function Body() {
 
       <Card>
         <T size="heading">Add today's numbers</T>
-        <Row>{SINGLES.map(field)}</Row>
+        <View style={styles.pair}>
+          <Row>{SINGLES.map(field)}</Row>
+          {SINGLES.map((m) => (
+            <T key={m} size="small" tone="quiet">
+              <T size="small" bold>{`${MEASURE_LABEL[m].label}: `}</T>
+              {HOW[m]}
+            </T>
+          ))}
+        </View>
         {PAIRS.map((p) => (
           <View key={p} style={styles.pair}>
             <Row>{field(sideOf(p, 'left'))}{field(sideOf(p, 'right'))}</Row>

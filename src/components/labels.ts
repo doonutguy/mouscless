@@ -67,6 +67,12 @@ export const MEASURE_LABEL: Record<Measure, { label: string; unit: string }> = {
   calf_right_cm: { label: 'Right calf', unit: 'cm' },
 };
 
+export const HOW = {
+  weight_kg: 'In the morning, after the toilet and before you eat.',
+  waist_cm: 'Halfway between your lowest rib and the top of your hip bone, usually around the belly button. Keep the tape level and breathe out normally.',
+  chest_cm: 'Around the chest at nipple height. Let your arms hang and breathe out normally.',
+};
+
 export const PAIR: Record<Pair, { one: string; many: string; how: string }> = {
   arm: {
     one: 'arm',
