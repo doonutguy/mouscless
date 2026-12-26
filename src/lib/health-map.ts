@@ -4,6 +4,7 @@ import type { TrainingKind } from './calories.ts';
 const KINDS: Record<number, TrainingKind> = {
   56: 'run', // running
   57: 'run', // treadmill
+  51: 'climb',
   64: 'soccer',
   73: 'swim', // open water
   74: 'swim', // pool

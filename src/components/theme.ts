@@ -21,6 +21,7 @@ export const KIND_COLOR: Record<TrainingKind, string> = {
   swim: '#45BDFF',
   run: '#FF8A3D',
   soccer: '#FFFFFF',
+  climb: '#FF7DB4',
   other: '#C9A6FF',
 };
 

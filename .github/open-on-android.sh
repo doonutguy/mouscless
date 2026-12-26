@@ -59,13 +59,26 @@ open_app() { adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > 
 installed() { adb shell dumpsys package "$APP" | grep -oE 'versionCode=[0-9]+' | head -1 | cut -d= -f2; }
 open_app
 
-wait_for 'Predator score'
+wait_for 'Performance'
 adb exec-out screencap -p > screenshots/today.png
+# The performance map waits on both sides of the calories.
+for way in '150 900 950 900' '950 900 150 900'; do
+  adb shell input swipe $way 200
+  sleep 1
+  scroll_to 'sides tested'
+  adb exec-out screencap -p > screenshots/performance.png
+  scroll_up
+  tap 'Calories'
+  sleep 1
+  if screen | grep -qF 'sides tested'; then fail 'The map did not make room for the calories'; fi
+done
+scroll_to 'Check in'
 tap 'Check in'
 wait_for 'How full is your battery'
 tap 'Energy 7'
 tap 'Save'
-wait_for 'Checked in'
+wait_for 'Today'
+scroll_to 'Checked in'
 adb exec-out screencap -p > screenshots/checked-in.png
 tap 'Food'
 wait_for 'Calories eaten'
@@ -94,7 +107,6 @@ adb exec-out screencap -p > screenshots/recipes.png
 adb shell input keyevent BACK
 wait_for 'Is that everything you ate?'
 tap 'Today'
-wait_for 'Predator score'
 scroll_to 'Ask your coach'
 tap 'Ask your coach'
 wait_for 'Ask me about training'
@@ -174,7 +186,7 @@ echo "::notice title=GPS::A simulated run with the screen off halfway measured 0
 # The server isn't running yet, which is the same to the app as no internet.
 tap 'Today'
 scroll_up
-wait_for 'Predator score'
+wait_for 'Performance'
 tap 'About you'
 wait_for 'Year of birth'
 scroll_to 'Check for updates'
@@ -213,7 +225,8 @@ done
 # For a phone that shows no box. It does nothing when the app is already open.
 sleep 2
 open_app
-wait_for 'Checked in'
+wait_for 'Performance'
+scroll_to 'Checked in'
 tap 'Food'
 wait_for 'Is that everything you ate?'
 wait_for 'Almonds'

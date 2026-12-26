@@ -30,6 +30,7 @@ const ICONS = {
   swim: both('pool', 'figure.pool.swim'),
   run: both('directions_run', 'figure.run'),
   soccer: both('sports_soccer', 'soccerball'),
+  climb: both('landscape', 'mountain.2'),
   other: both('bolt', 'bolt'),
   strength: both('exercise', 'dumbbell'),
   explosiveness: both('bolt', 'bolt'),

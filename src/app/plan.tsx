@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { FOCUS_LABEL } from '@/components/labels';
 import { SessionRow } from '@/components/plan-card';
 import { Bar, Button, Card, Choice, Row, Screen, T } from '@/components/ui';
 import { colors } from '@/components/theme';
 import { useLoad } from '@/components/use-load';
-import { addDays, today, weekOf } from '@/lib/dates';
+import { addDays, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
-import { DAY_COUNTS, planWeek, weekInfo, type DayCount, type Place, type PlanSettings } from '@/lib/plan';
-import { getPlan, listTicks, savePlan } from '@/lib/predator-db';
+import { DAY_COUNTS, isDone, planWeek, SPORTS, weekInfo, type DayCount, type Place, type PlanSettings, type Sport } from '@/lib/plan';
+import { loadPlanDay, savePlan } from '@/lib/predator-db';
 
 const DAYS = DAY_COUNTS.map((n) => ({ value: String(n) as `${DayCount}`, label: String(n) }));
 const PLACES: { value: Place; label: string }[] = [
@@ -18,14 +19,18 @@ const PLACES: { value: Place; label: string }[] = [
 ];
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const load = async (db: Db) => ({ plan: await getPlan(db), ticks: await listTicks(db, weekOf(today())[0]) });
+const SPORT_LABEL: Record<Sport, string> = { run: 'Running and jogging', swim: 'Swimming', calis: 'Calisthenics', climb: 'Climbing' };
+/** Each pair does the same job in the plan, so one of the two has to stay. */
+const PAIR_OF: Record<Sport, Sport> = { run: 'swim', swim: 'run', calis: 'climb', climb: 'calis' };
+
+const load = (db: Db) => loadPlanDay(db, today());
 
 export default function Plan() {
   const { db, data, reload } = useLoad(load);
   const [ahead, setAhead] = useState(0);
   const [editing, setEditing] = useState(false);
   if (!data) return <Screen>{null}</Screen>;
-  const { plan, ticks } = data;
+  const { plan, ticks, diary } = data;
   if (!plan || editing) {
     return (
       <Setup
@@ -55,7 +60,7 @@ export default function Plan() {
       <Card style={styles.week}>
         {planWeek(plan, day).map(({ day: d, session }, i) =>
           session ? (
-            <SessionRow key={d} label={NAMES[i]} session={session} day={d} done={ticks.some((t) => t.day === d && t.session === session && t.done)} />
+            <SessionRow key={d} label={NAMES[i]} session={session} day={d} done={isDone(session, d, ticks, diary)} />
           ) : (
             <Row key={d} style={styles.rest}>
               <T bold tone="quiet" style={styles.name}>{NAMES[i]}</T>
@@ -66,7 +71,7 @@ export default function Plan() {
       </Card>
       <Card>
         <T size="heading">Why it takes turns</T>
-        <T>Training everything at full power at once is like cooking 12 meals on one stove: they all come out half done. So one group gets the big flame for 4 weeks while the others simmer, and then they swap.</T>
+        <T>Training everything at full power at once is like cooking 12 meals on one stove: they all come out half done. So one group gets the big flame for 4 weeks while the others simmer, and then they swap. Weights never get more than two days a week, and Sunday is for loosening up.</T>
         <View style={styles.blocks}>
           {(['strength', 'power', 'engine'] as const).map((f) => (
             <View key={f} style={styles.block}>
@@ -75,7 +80,7 @@ export default function Plan() {
             </View>
           ))}
         </View>
-        <T size="small" tone="quiet">Playing soccer this week? Let the match replace the speed session or the hard intervals.</T>
+        <T size="small" tone="quiet">Playing soccer this week? Let the match replace the speed session or a hard run or swim. Log it, and the app ticks that day off.</T>
       </Card>
       <Button label="Change my plan" onPress={() => setEditing(true)} />
     </Screen>
@@ -85,11 +90,12 @@ export default function Plan() {
 function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: PlanSettings) => Promise<void> }) {
   const [days, setDays] = useState<`${DayCount}`>(plan ? `${plan.days}` : '4');
   const [place, setPlace] = useState<Place>(plan?.place ?? 'gym');
+  const [sports, setSports] = useState<Sport[]>(plan?.sports ?? [...SPORTS]);
   const [saving, setSaving] = useState(false);
   const save = async (start_day: string) => {
     setSaving(true);
     try {
-      await onSave({ start_day, days: Number(days) as DayCount, place });
+      await onSave({ start_day, days: Number(days) as DayCount, place, sports });
     } finally {
       setSaving(false);
     }
@@ -98,7 +104,27 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
     <Screen>
       <Card>
         <Choice label="Training days a week" options={DAYS} value={days} onChange={setDays} />
-        <Choice label="Where do you train?" options={PLACES} value={place} onChange={setPlace} />
+        <Choice label="Where do you lift?" options={PLACES} value={place} onChange={setPlace} />
+        <View style={styles.sports}>
+          <T size="small" tone="quiet">What else do you do?</T>
+          {SPORTS.map((s) => {
+            const on = sports.includes(s);
+            const needed = on && !sports.includes(PAIR_OF[s]);
+            return (
+              <Pressable
+                key={s}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on, disabled: needed }}
+                disabled={needed}
+                onPress={() => setSports(SPORTS.filter((x) => (x === s ? !on : sports.includes(x))))}
+                style={[styles.sport, on && { backgroundColor: colors.text }]}>
+                <T bold={on} style={[styles.fill, on && { color: colors.background }]}>{SPORT_LABEL[s]}</T>
+                {on ? <Icon name="check" color={colors.background} size={22} /> : null}
+              </Pressable>
+            );
+          })}
+          <T size="small" tone="quiet">The plan needs running or swimming for your heart, and calisthenics or climbing for body control.</T>
+        </View>
         <T size="small" tone="quiet">Pick what you can do on a bad week. Four days you do beat six days you skip. New to training? Start with 3.</T>
         <Button label={plan ? 'Save' : 'Start my plan'} kind="main" disabled={saving} onPress={() => save(plan?.start_day ?? today())} />
         {plan ? <Button label="Save and start again from week 1" disabled={saving} onPress={() => save(today())} /> : null}
@@ -110,7 +136,9 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   week: { gap: 8 },
-  name: { width: 42 },
+  sports: { gap: 8 },
+  sport: { flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.field },
+  name: { width: 36 },
   rest: { minHeight: 40, paddingHorizontal: 14, gap: 10 },
   blocks: { flexDirection: 'row', gap: 10, alignItems: 'flex-end' },
   block: { flex: 1, gap: 6 },

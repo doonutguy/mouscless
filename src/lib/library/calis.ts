@@ -93,7 +93,7 @@ export const CALIS: Exercise[] = [
     [['Hips sink', 'The set is over. A short stiff plank beats a long lazy one.'], ['Hips point at the ceiling', 'Bring them down in line.']], { kind: 'hold', each: '20 to 40 s', loads: ['back', 'shoulder'], aka: ['planks'] }),
   e('hollow', 'Hollow hold', 'core', 3, [], 'Middle. The base shape for hanging, handstands and swimming', 'hollow',
     ['Lie on your back and press your lower back into the floor.', 'Lift shoulders and straight legs, arms beside your ears.', 'Hold like a banana. Bend your knees to make it easier.'],
-    [['Lower back lifts off the floor', 'Raise your legs higher or bend your knees until it stays down.']], { kind: 'hold', each: '15 to 30 s', easier: ['deadbug', 'plank'], aka: ['hollow body'] }),
+    [['Lower back lifts off the floor', 'Raise your legs higher or bend your knees until it stays down.']], { kind: 'hold', each: '15 to 30 s', loads: ['back', 'hip'], easier: ['deadbug', 'plank'], aka: ['hollow body'] }),
   e('deadbug', 'Dead bug', 'core', 1, [], 'Middle that stays still while arms and legs move', 'deadbug',
     ['On your back, arms up, knees above your hips.', 'Press your lower back down.', 'Reach out one arm and the other leg, breathe out, and come back.'],
     [['Back arches', 'Reach less far.'], ['Rushing', 'Take 3 seconds each way.']], { each: '8 each side', loads: [] }),

@@ -2,10 +2,10 @@
 import type { Day } from './dates.ts';
 import { addDays, today, weekOf } from './dates.ts';
 import type { Db } from './db.ts';
-import { getProfile, listActivities, listSets, listWeighIns } from './db.ts';
+import { getProfile, listActivities, listDiarySince, listSets, listWeighIns } from './db.ts';
 import type { SessionKey } from './drills.ts';
 import type { Area, CheckIn } from './pain.ts';
-import type { PlanSettings } from './plan.ts';
+import { SPORTS, type PlanSettings, type Sport } from './plan.ts';
 import type { Result, ScoreInput } from './qualities.ts';
 
 /** Runs every time the app opens, so it never matters which version came before. */
@@ -93,15 +93,21 @@ export function listResults(db: Db) {
 
 // Plan
 
-export function getPlan(db: Db) {
-  return db.getFirstAsync<PlanSettings>('SELECT start_day, days, place FROM plan_settings WHERE id = 1', []);
+/** A plan from before sports could be picked gets all of them. */
+export async function getPlan(db: Db): Promise<PlanSettings | null> {
+  const row = await db.getFirstAsync<Omit<PlanSettings, 'sports'> & { sports: string | null }>(
+    'SELECT start_day, days, place, sports FROM plan_settings WHERE id = 1',
+    [],
+  );
+  return row && { ...row, sports: row.sports ? (row.sports.split(',') as Sport[]) : [...SPORTS] };
 }
 
 export async function savePlan(db: Db, p: PlanSettings) {
-  await db.runAsync('INSERT OR REPLACE INTO plan_settings (id, start_day, days, place) VALUES (1, ?, ?, ?)', [
+  await db.runAsync('INSERT OR REPLACE INTO plan_settings (id, start_day, days, place, sports) VALUES (1, ?, ?, ?, ?)', [
     p.start_day,
     p.days,
     p.place,
+    p.sports.join(','),
   ]);
 }
 
@@ -156,6 +162,7 @@ export async function loadScoreInput(db: Db): Promise<ScoreInput | null> {
     weightKg: weighIns.at(-1)?.weight_kg ?? null,
     sets,
     runs: activities.filter((a) => a.kind === 'run'),
+    swims: activities.filter((a) => a.kind === 'swim'),
     typed,
     checkIns,
   };
@@ -163,18 +170,23 @@ export async function loadScoreInput(db: Db): Promise<ScoreInput | null> {
 
 /** What a planned session needs to know about today. */
 export async function loadPlanDay(db: Db, day: Day) {
-  const [plan, checkIns, ticks, activities] = await Promise.all([
+  const [plan, checkIns, ticks, activities, diary] = await Promise.all([
     getPlan(db),
     listCheckIns(db),
     listTicks(db, weekOf(day)[0]),
     listActivities(db),
+    listDiarySince(db, weekOf(day)[0]),
   ]);
   const start = addDays(day, -30);
+  const recent = (kind: 'run' | 'swim') =>
+    activities.filter((a) => a.kind === kind && a.day >= start && a.day <= today()).map((a) => a.minutes);
   return {
     plan,
     checkIns,
     checkIn: checkIns.find((c) => c.day === day) ?? null,
     ticks,
-    recentRuns: activities.filter((a) => a.kind === 'run' && a.day >= start && a.day <= today()).map((a) => a.minutes),
+    diary,
+    recentRuns: recent('run'),
+    recentSwims: recent('swim'),
   };
 }

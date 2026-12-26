@@ -10,7 +10,7 @@ export type Sex = 'male' | 'female';
 export type Movement = 'low' | 'medium' | 'high';
 export type Goal = 'lose' | 'keep' | 'gain';
 export type Effort = 'easy' | 'moderate' | 'hard';
-export type TrainingKind = 'gym' | 'home' | 'swim' | 'run' | 'soccer' | 'other';
+export type TrainingKind = 'gym' | 'home' | 'swim' | 'run' | 'soccer' | 'climb' | 'other';
 
 export type Profile = {
   birth_year: number;
@@ -42,6 +42,8 @@ const MET: Record<TrainingKind, Record<Effort, number>> = {
   run: { easy: 6.5, moderate: 8.5, hard: 11 },
   // The Compendium lists casual (7) and competitive (9.5). The middle is ours.
   soccer: { easy: 7, moderate: 8.3, hard: 9.5 },
+  // The Compendium lists low-to-moderate (5.8) and high difficulty (7.3). Easy is ours.
+  climb: { easy: 5, moderate: 5.8, hard: 7.3 },
   // Ours: rough values for anything not listed.
   other: { easy: 3, moderate: 5, hard: 8 },
 };
