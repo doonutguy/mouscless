@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DrillList } from '@/components/drill-card';
+import { ExerciseRow } from '@/components/exercise';
 import { describeSet, EFFORTS, KIND_LABEL, RECORD_LABEL } from '@/components/labels';
 import { LiveHeart } from '@/components/live-heart';
 import { colors } from '@/components/theme';
@@ -26,13 +27,18 @@ import {
   type WorkoutSet,
 } from '@/lib/db';
 import { SESSIONS, type Drill } from '@/lib/drills';
+import { byName, LIBRARY, searchLibrary, type Exercise as Guide } from '@/lib/library/index';
+import { toDrill, withSwaps } from '@/lib/library/swap';
+import { listSwaps } from '@/lib/library/swap-db';
 import { formatPace, parseInRange, trim } from '@/lib/numbers';
+import { sorePlaces } from '@/lib/pain';
 import { buildSession, weekInfo } from '@/lib/plan';
 import { getSessionOfWorkout, loadPlanDay } from '@/lib/predator-db';
 import { findRecords } from '@/lib/records';
 
 export default function WorkoutScreen() {
-  const id = Number(useLocalSearchParams<{ id: string }>().id);
+  const params = useLocalSearchParams<{ id: string; pick?: string }>();
+  const id = Number(params.id);
   const load = useCallback(
     async (d: Db) => {
       const [workout, sets, exercises] = await Promise.all([getWorkout(d, id), listSets(d), listExercises(d)]);
@@ -40,14 +46,18 @@ export default function WorkoutScreen() {
       const day = planned && (await loadPlanDay(d, planned.day));
       const drills =
         planned && day
-          ? buildSession(planned.session, planned.day, {
-              place: workout?.kind ?? 'gym',
-              checkIn: day.checkIn,
-              easyWeek: day.plan !== null && weekInfo(day.plan, planned.day).easy,
-              recentRuns: day.recentRuns,
-            }).drills
+          ? withSwaps(
+              buildSession(planned.session, planned.day, {
+                place: workout?.kind ?? 'gym',
+                checkIn: day.checkIn,
+                easyWeek: day.plan !== null && weekInfo(day.plan, planned.day).easy,
+                recentRuns: day.recentRuns,
+              }),
+              await listSwaps(d, planned.day, planned.session),
+              sorePlaces(day.checkIn),
+            ).drills
           : [];
-      return { workout, sets, exercises, drills, title: planned && SESSIONS[planned.session].name, recordSets: findRecords(sets).recordSets };
+      return { workout, sets, exercises, drills, planned, title: planned && SESSIONS[planned.session].name, recordSets: findRecords(sets).recordSets };
     },
     [id],
   );
@@ -59,8 +69,19 @@ export default function WorkoutScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Coming back from Swap with a new exercise to log.
+  useEffect(() => {
+    if (!params.pick) return;
+    const found = LIBRARY.find((e) => (toDrill(e).log?.name ?? e.name) === params.pick);
+    addExercise(db, params.pick, found?.bodyweight ?? false).then((e) => {
+      setExercise(e);
+      setPicking(false);
+      return reload();
+    });
+  }, [db, params.pick, reload]);
+
   if (!data?.workout) return <Screen>{null}</Screen>;
-  const { workout, sets, exercises, recordSets, drills, title } = data;
+  const { workout, sets, exercises, recordSets, drills, title, planned } = data;
   const mine = sets.filter((s) => s.workout_id === id);
   const active = workout.minutes === null;
   const current = exercise ?? exercises.find((e) => e.id === mine.at(-1)?.exercise_id) ?? null;
@@ -95,6 +116,20 @@ export default function WorkoutScreen() {
   }
 
   const last = mine.at(-1);
+  const swap = (exerciseId: string) => {
+    const inPlan = drills.some((d) => d.id === exerciseId);
+    router.push({
+      pathname: '/swap/[id]',
+      params: {
+        id: exerciseId,
+        workout: id,
+        place: workout.kind,
+        taken: drills.map((d) => d.id).join(','),
+        ...(planned && inPlan ? { day: planned.day, session: planned.session } : {}),
+      },
+    });
+  };
+  const guide = current && byName(current.name);
   const footer =
     active && !finishing && current ? (
       <SetForm
@@ -103,6 +138,8 @@ export default function WorkoutScreen() {
         exercise={current}
         previous={sets.filter((s) => s.exercise_id === current.id).at(-1)}
         onChangeExercise={() => setPicking(true)}
+        onSwap={guide ? () => swap(guide.id) : undefined}
+        onGuide={guide ? () => router.push({ pathname: '/exercise/[id]', params: { id: guide.id } }) : undefined}
         onSave={async (weight_kg, reps) => {
           await addSet(db, { workout_id: id, exercise_id: current.id, weight_kg, reps }, Date.now());
           await reload();
@@ -131,6 +168,7 @@ export default function WorkoutScreen() {
             drills={drills}
             pickedId={drills.find((d) => d.log && isCurrent(d))?.id}
             onPick={pickDrill}
+            onSwap={(d) => swap(d.id)}
             hint={(d) => {
               const count = d.log ? mine.filter((s) => s.name.toLowerCase() === d.log!.name.toLowerCase()).length : 0;
               return count > 0 ? `${count} ${count === 1 ? 'set' : 'sets'} saved` : null;
@@ -232,11 +270,14 @@ function RestClock({ since }: { since: number }) {
   );
 }
 
-function SetForm({ exercise, previous, onSave, onChangeExercise }: {
+function SetForm({ exercise, previous, onSave, onChangeExercise, onSwap, onGuide }: {
   exercise: Exercise;
   previous?: WorkoutSet;
   onSave: (weightKg: number, reps: number) => Promise<void>;
   onChangeExercise: () => void;
+  /** Missing for exercises the library doesn't know. */
+  onSwap?: () => void;
+  onGuide?: () => void;
 }) {
   const [weight, setWeight] = useState(previous ? trim(previous.weight_kg, 2) : exercise.bodyweight ? '0' : '20');
   const [reps, setReps] = useState(previous ? String(previous.reps) : '8');
@@ -261,12 +302,16 @@ function SetForm({ exercise, previous, onSave, onChangeExercise }: {
     <>
       <Row style={styles.between}>
         <T size="title" style={styles.fill}>{exercise.name}</T>
+        {onGuide ? <Button label="How to" onPress={onGuide} /> : null}
         <Button label="Change" onPress={onChangeExercise} />
       </Row>
       <Stepper label={exercise.bodyweight ? 'Added weight' : 'Weight'} unit="kg" value={weight} onChange={setWeight} step={2.5} />
       <Stepper label="Reps" value={reps} onChange={setReps} step={1} />
       {problem ? <T tone="danger" accessibilityLiveRegion="polite">{problem}</T> : null}
-      <Button label="Save set" kind="main" disabled={saving} onPress={save} style={styles.saveSet} />
+      <Row>
+        {onSwap ? <Button label="Can’t do it" onPress={onSwap} style={styles.saveSet} /> : null}
+        <Button label="Save set" kind="main" disabled={saving} onPress={save} style={[styles.saveSet, styles.fill]} />
+      </Row>
     </>
   );
 }
@@ -313,11 +358,21 @@ function ExercisePicker({ exercises, onPick, onAdd, onCancel }: {
   const [search, setSearch] = useState('');
   const wanted = search.trim().toLowerCase();
   const found = exercises.filter((e) => e.name.toLowerCase().includes(wanted));
+  // Exercises from the library that were never logged before.
+  const known = new Set(exercises.map((e) => e.name.toLowerCase()));
+  const fresh = (wanted.length < 2 ? [] : searchLibrary(wanted, LIBRARY.filter((e) => toDrill(e).log && !known.has(toDrill(e).log!.name.toLowerCase())))).slice(0, 8);
+  const add = (e: Guide) => onAdd(toDrill(e).log!.name, e.bodyweight);
   const isNew = wanted !== '' && !exercises.some((e) => e.name.toLowerCase() === wanted);
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Pick an exercise' }} />
       <Field label="Search, or type a new one" numeric={false} value={search} onChange={setSearch} />
+      {fresh.length > 0 ? (
+        <Card>
+          <T size="small" tone="quiet">From the library</T>
+          {fresh.map((e) => <ExerciseRow key={e.id} exercise={e} onPress={() => add(e)} />)}
+        </Card>
+      ) : null}
       {isNew ? (
         <Card>
           <T>{`Add “${search.trim()}”`}</T>

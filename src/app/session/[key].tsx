@@ -9,7 +9,9 @@ import { daysBetween, formatDay, today } from '@/lib/dates';
 import { getOpenWorkout, listSets, startWorkout, type Db } from '@/lib/db';
 import { isSession, SESSIONS, type Drill } from '@/lib/drills';
 import { trim } from '@/lib/numbers';
-import { PAIN_STOP } from '@/lib/pain';
+import { withSwaps } from '@/lib/library/swap';
+import { clearSwaps, listSwaps } from '@/lib/library/swap-db';
+import { PAIN_STOP, sorePlaces, type Area } from '@/lib/pain';
 import { buildSession, liftHint, speedNote, weekInfo, WEEKS_PER_BLOCK } from '@/lib/plan';
 import { loadPlanDay, tickSession, untickSession } from '@/lib/predator-db';
 
@@ -18,20 +20,26 @@ export default function SessionScreen() {
   const router = useRouter();
   const load = useCallback(
     async (d: Db) => {
-      const [planDay, sets, open] = await Promise.all([loadPlanDay(d, day), listSets(d), getOpenWorkout(d)]);
-      return { ...planDay, sets, open };
+      const [planDay, sets, open, swaps] = await Promise.all([
+        loadPlanDay(d, day),
+        listSets(d),
+        getOpenWorkout(d),
+        isSession(key) ? listSwaps(d, day, key) : [],
+      ]);
+      return { ...planDay, sets, open, swaps };
     },
-    [day],
+    [day, key],
   );
   const { db, data, reload } = useLoad(load);
   const [busy, setBusy] = useState(false);
   if (!data || !isSession(key)) return <Screen>{null}</Screen>;
 
   const session = SESSIONS[key];
-  const { plan, checkIn, ticks, sets, open, recentRuns } = data;
+  const { plan, checkIn, ticks, sets, open, recentRuns, swaps } = data;
   const info = plan ? weekInfo(plan, day) : null;
   const place = plan?.place ?? 'gym';
-  const built = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns });
+  const planned = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns });
+  const built = { ...planned, ...withSwaps(planned, swaps, sorePlaces(checkIn)) };
   const tick = ticks.find((t) => t.day === day && t.session === key);
   const soreAreas = [...new Set(built.leftOut.flatMap((l) => l.areas))];
 
@@ -55,6 +63,9 @@ export default function SessionScreen() {
       await tickSession(db, day, key, { workout_id: id });
       openWorkout(id);
     });
+
+  const swap = (d: Drill, more: { reason?: 'pain'; area?: Area } = {}) =>
+    router.push({ pathname: '/swap/[id]', params: { id: d.id, day, session: key, place, taken: built.drills.map((x) => x.id).join(','), ...more } });
 
   const hint = (d: Drill) => {
     if (!d.log || !('sets' in d.dose)) return null;
@@ -131,12 +142,29 @@ export default function SessionScreen() {
         <Card>
           <T size="heading" tone="danger">{`Protecting: ${soreAreas.map((a) => AREA_LABEL[a].toLowerCase()).join(', ')}`}</T>
           <T>{`Left out today, because the pain is ${PAIN_STOP} or more: ${built.leftOut.map((l) => l.drill.name.toLowerCase()).join(', ')}.`}</T>
+          {tick
+            ? null
+            : built.leftOut.map((l) => (
+                <Button key={l.drill.id} label={`Swap ${l.drill.name.toLowerCase()}`} onPress={() => swap(l.drill, { reason: 'pain', area: l.areas[0] })} />
+              ))}
           <Button label="Pain and care" icon="care" onPress={() => router.push('/care')} />
         </Card>
       ) : null}
       {built.drills.length > 0 ? (
         <>
-          <DrillList drills={built.drills} hint={hint} />
+          <DrillList drills={built.drills} hint={hint} onSwap={tick ? undefined : swap} />
+          {swaps.length > 0 && !tick ? (
+            <Button
+              label="Undo swaps"
+              disabled={busy}
+              onPress={() =>
+                act(async () => {
+                  await clearSwaps(db, day, key);
+                  await reload();
+                })
+              }
+            />
+          ) : null}
           <T size="small" tone="quiet">
             {session.saveAs === 'workout'
               ? 'Tap one to see how. Rest 2 to 3 minutes between heavy sets. Stop at any sharp pain.'
