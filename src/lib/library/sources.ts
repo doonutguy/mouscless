@@ -1,7 +1,7 @@
 /** Studies and guidelines behind the advice. Shown in the app, so the claims can be checked. */
 export const SOURCES = {
   acsm: 'American College of Sports Medicine, position stand on resistance training, 2026',
-  volume: 'Pelland and others, 2024: 67 studies on weekly sets (early version, before review)',
+  volume: 'Pelland and others, Sports Medicine 2026: 67 studies on weekly sets',
   failure: 'Robinson and others, Sports Medicine 2024, on how close to failure to go',
   rest: 'Singer and others, Frontiers in Sports and Active Living 2024, on rest between sets',
   mix: 'Schumann and others, Sports Medicine 2022: 43 studies on lifting plus cardio',
@@ -23,5 +23,16 @@ export const SOURCES = {
   back: 'Saraceni and others, 2020, a review of rounded-back lifting and back pain',
   heat: 'CDC, Heat and Athletes',
   who: 'World Health Organization, guidelines on physical activity, 2020',
+  weekoff: 'Coleman and others, PeerJ 2024: 39 people, a week off in the middle of nine',
+  shorttime: 'Iversen and others, Sports Medicine 2021, on training with little time',
+  armour: 'Lauersen and others, British Journal of Sports Medicine 2018, on strength training and injuries',
+  coldwater: 'Tipton and others, Extreme Physiology & Medicine 2014, on open water swimming',
+  posture: 'Swain and others, Journal of Biomechanics 2020: 41 reviews on posture and back pain',
+  deskbreak: 'Waongenngarm and others, Scandinavian Journal of Work, Environment & Health 2021, on breaks at a desk',
+  neckstrong: 'Louw and others, South African Journal of Physiotherapy 2017, on exercise for neck pain',
+  neckhour: 'Andersen and others, British Journal of Sports Medicine 2012, on neck and shoulder training',
+  sleeploss: 'Craven and others, Sports Medicine 2022, on short nights and performance',
+  illness: 'Schmidt and others, International Journal of Sports Medicine 2022, on infections, the heart and going back to sport',
+  motivation: 'Teixeira and others, International Journal of Behavioral Nutrition and Physical Activity 2012, on why people keep exercising',
 } as const;
 export type SourceId = keyof typeof SOURCES;

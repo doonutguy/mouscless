@@ -70,7 +70,7 @@ const LIST: Drill[] = [
   drill('swimeasy', 'Easy swim', { minutes: 20 }, 'Slow enough that you never fight for air. Change strokes, and hold the wall for a moment when you need it.', ['shoulder', 'neck']),
 
   // Climbing
-  drill('climbwarm', 'Easy climbing', { minutes: 10 }, 'Big holds, far below your limit. Cold fingers get hurt the way cold plastic snaps.', ['shoulder', 'elbow', 'wrist']),
+  drill('climbwarm', 'Easy climbing', { minutes: 10 }, 'Big holds, far below your limit. Wake your fingers up in small steps before you pull hard.', ['shoulder', 'elbow', 'wrist']),
   drill('silentfeet', 'Silent feet', x(3, 'easy routes'), 'Put each foot down without a sound. Push with your legs like on a ladder, and let your arms stay long.', ['shoulder', 'elbow', 'wrist']),
   drill('climbhard', 'Hard climbs', x(5, 'tries, 3 min rest'), 'Near your limit, but you still move well. With a rope, check each other’s knot and belay every time. Without one, stay over mats and climb down when you can.', ['shoulder', 'elbow', 'wrist', 'ankle']),
   drill('deadhang', 'Dead hang', x(3, '20 s'), 'Hang from a bar with straight arms and shoulders a little away from your ears. Step down, don’t drop.', ['shoulder', 'elbow', 'wrist']),
