@@ -20,6 +20,8 @@ export type Sport = (typeof SPORTS)[number];
 /** Minutes. */
 export const LONGEST = [60, 90, 120] as const;
 export type Longest = (typeof LONGEST)[number];
+export const KNEE_SIDES = ['left', 'right', 'both'] as const;
+export type KneeSide = (typeof KNEE_SIDES)[number];
 export type PlanSettings = {
   start_day: Day;
   days: DayCount;
@@ -27,6 +29,8 @@ export type PlanSettings = {
   sports: Sport[];
   /** Spots that are often sore. They get kinder exercises every day, not only on bad ones. */
   easyOn: Area[];
+  /** Which knee, when the plan goes easy on it. */
+  kneeSide: KneeSide;
   /** Runs and swims never grow past this. */
   longest: Longest;
   /** Twice the daily work for neck, back and joints. */

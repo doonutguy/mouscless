@@ -8,7 +8,7 @@ import { addDays, type Day } from './dates.ts';
 import type { CheckIn } from './pain.ts';
 
 export const SIGNS = {
-  leg: 'A leg or foot that is weak or gives way',
+  leg: 'A leg or foot that has lost strength, even when nothing hurts',
   legnumb: 'Numbness or tingling in a leg or foot',
   arm: 'A weak, numb or tingling arm or hand',
   bothlegs: 'Weakness, numbness or pain in both legs',

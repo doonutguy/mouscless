@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import type { Db } from '@/lib/db';
 import { formatDay } from '@/lib/dates';
-import { clearSigns } from '@/lib/predator-db';
+import { clearSigns, removeSigns } from '@/lib/predator-db';
 import { SIGNS, type Hold } from '@/lib/signs';
 
 import { Button, Card, T } from './ui';
@@ -43,7 +43,18 @@ export function HoldCard({ hold, ending }: {
               <Button label="Not yet" onPress={() => setSure(false)} />
             </>
           ) : (
-            <Button label="A doctor has looked at it" onPress={() => setSure(true)} />
+            <>
+              <Button label="A doctor has looked at it" onPress={() => setSure(true)} />
+              {hold.emergency ? null : (
+                <Button
+                  label="It is only a sore tendon, muscle or joint"
+                  onPress={async () => {
+                    await removeSigns(ending.db);
+                    await ending.onClear();
+                  }}
+                />
+              )}
+            </>
           )}
         </>
       )}

@@ -178,7 +178,7 @@ async function addSides(db: Db) {
  * table, and rebuilding that table would put real diaries at risk.
  */
 async function addSports(db: Db) {
-  for (const [table, column] of [['activities', 'sport'], ['plan_settings', 'sports'], ['plan_settings', 'easy_on'], ['plan_settings', 'longest'], ['plan_settings', 'joints_first']]) {
+  for (const [table, column] of [['activities', 'sport'], ['plan_settings', 'sports'], ['plan_settings', 'easy_on'], ['plan_settings', 'knee_side'], ['plan_settings', 'longest'], ['plan_settings', 'joints_first']]) {
     const there = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`, []);
     if (!there.some((c) => c.name === column)) await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT;`);
   }
@@ -558,7 +558,7 @@ const TABLES = {
   pains: ['day', 'area', 'level'],
   body_signs: ['day', 'signs', 'cleared'],
   test_results: ['id', 'day', 'test', 'value'],
-  plan_settings: ['id', 'start_day', 'days', 'place', 'sports', 'easy_on', 'longest', 'joints_first'],
+  plan_settings: ['id', 'start_day', 'days', 'place', 'sports', 'easy_on', 'knee_side', 'longest', 'joints_first'],
   plan_done: ['day', 'session', 'workout_id', 'activity_id'],
   kitchen: ['ingredient', 'state'],
   waiting_barcodes: ['barcode'],

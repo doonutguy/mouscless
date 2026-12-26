@@ -10,6 +10,7 @@ import { useLoad } from '@/components/use-load';
 import { today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { isSession } from '@/lib/drills';
+import { roughFor } from '@/lib/gentle';
 import { doseOf } from '@/lib/library/dose';
 import { EXERCISES } from '@/lib/library/index';
 import { findSwaps, REASONS, toDrill, type Reason } from '@/lib/library/swap';
@@ -39,7 +40,7 @@ export default function SwapScreen() {
   const sore = [...new Set([...known, ...(reason === 'pain' && area ? [area] : [])])];
   const ready = reason !== null && (reason !== 'pain' || area !== null || from.loads.some((a) => known.includes(a)));
   const found = ready
-    ? findSwaps(from, { reason, where: params.place ?? data.plan?.place ?? 'gym', sore, taken: params.taken?.split(',') })
+    ? findSwaps(from, { reason, where: params.place ?? data.plan?.place ?? 'gym', sore, taken: params.taken?.split(','), avoid: roughFor(data.plan?.easyOn ?? []) })
     : [];
   const inSession = params.session !== undefined && isSession(params.session);
 

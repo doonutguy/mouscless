@@ -31,6 +31,7 @@ export default function Signs() {
       {hold ? <HoldCard hold={hold} ending={{ db, onClear: reload }} /> : null}
       <Card>
         <T size="heading">{hold ? 'Is there something new?' : 'Along with the pain, do you have one of these?'}</T>
+        <T tone="quiet">A sore tendon, muscle or joint that only hurts or gives in when you load it is not meant here. For that, set the plan to go easy on the spot.</T>
         {SIGN_IDS.filter((s) => !hold?.signs.includes(s)).map((s) => (
           <Tick key={s} label={SIGNS[s]} on={picked.includes(s)} onPress={() => setPicked(picked.includes(s) ? picked.filter((x) => x !== s) : [...picked, s])} />
         ))}

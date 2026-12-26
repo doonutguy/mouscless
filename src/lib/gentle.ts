@@ -78,6 +78,17 @@ const WHEN_SORE: Partial<Record<Area, Record<string, string[]>>> = {
 
 const isGentle = (a: Area): a is GentleArea => (GENTLE_AREAS as readonly Area[]).includes(a);
 
+/** Not in the plan, but a swap could offer them: the whole body on one bent knee, or landing on it. */
+const ALSO_ROUGH: Partial<Record<GentleArea, string[]>> = {
+  knee: ['pistol', 'boxpistol', 'bulgarian', 'stepup', 'walklunge', 'reverselunge', 'cossack', 'boxjump', 'bound', 'shuttle', 'burpee', 'skipping', 'pogo', 'childpose'],
+  ankle: ['boxjump', 'bound', 'shuttle', 'burpee', 'skipping', 'pogo'],
+};
+
+/** What swaps leave out as well. */
+export const roughFor = (easyOn: Area[]): string[] =>
+  easyOn.filter(isGentle).flatMap((a) => [...Object.keys(KINDER[a]).filter((id) => KINDER[a][id].length > 0), ...(ALSO_ROUGH[a] ?? [])]);
+
+
 /** The kinder version of an exercise, or the exercise itself when it is fine or nothing fits. */
 export function kinder(drill: Drill, { easyOn, sore, place }: { easyOn: Area[]; sore: Area[]; place: Place }): Drill {
   let now = drill;

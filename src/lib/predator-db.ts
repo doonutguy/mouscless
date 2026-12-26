@@ -6,7 +6,7 @@ import { getProfile, listActivities, listDiarySince, listSets, listWeighIns } fr
 import type { SessionKey } from './drills.ts';
 import type { Area, CheckIn } from './pain.ts';
 import { holdOf, type Sign, type SignsAnswer } from './signs.ts';
-import { SPORTS, type Longest, type PlanSettings, type Sport } from './plan.ts';
+import { SPORTS, type KneeSide, type Longest, type PlanSettings, type Sport } from './plan.ts';
 import type { Result, ScoreInput } from './qualities.ts';
 
 /** Runs every time the app opens, so it never matters which version came before. */
@@ -95,6 +95,11 @@ export async function saveSigns(db: Db, day: Day, signs: Sign[]) {
   await db.runAsync('INSERT OR REPLACE INTO body_signs (day, signs, cleared) VALUES (?, ?, NULL)', [day, [...new Set([...before, ...signs])].join(',')]);
 }
 
+/** It was only a sore tendon or a wrong tap, so there was never a sign. */
+export async function removeSigns(db: Db) {
+  await db.runAsync("UPDATE body_signs SET signs = '' WHERE cleared IS NULL", []);
+}
+
 /** A doctor or physio looked at it and said training is fine. */
 export async function clearSigns(db: Db) {
   await db.runAsync('UPDATE body_signs SET cleared = ? WHERE cleared IS NULL', [today()]);
@@ -120,22 +125,23 @@ export function listResults(db: Db) {
 
 /** A plan from before sports could be picked gets all of them. */
 export async function getPlan(db: Db): Promise<PlanSettings | null> {
-  const row = await db.getFirstAsync<Pick<PlanSettings, 'start_day' | 'days' | 'place'> & Record<'sports' | 'easy_on' | 'longest' | 'joints_first', string | null>>(
-    'SELECT start_day, days, place, sports, easy_on, longest, joints_first FROM plan_settings WHERE id = 1',
+  const row = await db.getFirstAsync<Pick<PlanSettings, 'start_day' | 'days' | 'place'> & Record<'sports' | 'easy_on' | 'knee_side' | 'longest' | 'joints_first', string | null>>(
+    'SELECT start_day, days, place, sports, easy_on, knee_side, longest, joints_first FROM plan_settings WHERE id = 1',
     [],
   );
   if (!row) return null;
-  const { sports, easy_on, longest, joints_first, ...rest } = row;
-  return { ...rest, sports: sports ? (sports.split(',') as Sport[]) : [...SPORTS], easyOn: easy_on ? (easy_on.split(',') as Area[]) : [], longest: Number(longest ?? 120) as Longest, jointsFirst: joints_first === '1' };
+  const { sports, easy_on, knee_side, longest, joints_first, ...rest } = row;
+  return { ...rest, sports: sports ? (sports.split(',') as Sport[]) : [...SPORTS], easyOn: easy_on ? (easy_on.split(',') as Area[]) : [], kneeSide: (knee_side as KneeSide | null) ?? 'both', longest: Number(longest ?? 120) as Longest, jointsFirst: joints_first === '1' };
 }
 
 export async function savePlan(db: Db, p: PlanSettings) {
-  await db.runAsync('INSERT OR REPLACE INTO plan_settings (id, start_day, days, place, sports, easy_on, longest, joints_first) VALUES (1, ?, ?, ?, ?, ?, ?, ?)', [
+  await db.runAsync('INSERT OR REPLACE INTO plan_settings (id, start_day, days, place, sports, easy_on, knee_side, longest, joints_first) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)', [
     p.start_day,
     p.days,
     p.place,
     p.sports.join(','),
     p.easyOn.join(','),
+    p.kneeSide,
     `${p.longest}`,
     p.jointsFirst ? '1' : '0',
   ]);

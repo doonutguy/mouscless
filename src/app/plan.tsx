@@ -10,7 +10,7 @@ import { addDays, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { GENTLE_AREAS, type GentleArea } from '@/lib/gentle';
 import type { Area } from '@/lib/pain';
-import { DAY_COUNTS, isDone, LONGEST, planWeek, SPORTS, weekInfo, type DayCount, type Longest, type Place, type PlanSettings, type Sport } from '@/lib/plan';
+import { DAY_COUNTS, isDone, LONGEST, planWeek, SPORTS, weekInfo, type DayCount, type KneeSide, type Longest, type Place, type PlanSettings, type Sport } from '@/lib/plan';
 import { loadPlanDay, savePlan } from '@/lib/predator-db';
 
 const DAYS = DAY_COUNTS.map((n) => ({ value: String(n) as `${DayCount}`, label: String(n) }));
@@ -19,6 +19,11 @@ const PLACES: { value: Place; label: string }[] = [
   { value: 'home', label: 'Home' },
 ];
 const LENGTHS = LONGEST.map((n) => ({ value: `${n}` as `${Longest}`, label: `${n} min` }));
+const SIDES: { value: KneeSide; label: string }[] = [
+  { value: 'left', label: 'Left' },
+  { value: 'right', label: 'Right' },
+  { value: 'both', label: 'Both' },
+];
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const SPORT_LABEL: Record<Sport, string> = { run: 'Running and jogging', swim: 'Swimming', calis: 'Calisthenics', climb: 'Climbing' };
@@ -96,12 +101,13 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
   const [sports, setSports] = useState<Sport[]>(plan?.sports ?? [...SPORTS]);
   const [easyOn, setEasyOn] = useState<Area[]>(plan?.easyOn ?? []);
   const [longest, setLongest] = useState<`${Longest}`>(`${plan?.longest ?? 120}`);
+  const [kneeSide, setKneeSide] = useState<KneeSide>(plan?.kneeSide ?? 'both');
   const [jointsFirst, setJointsFirst] = useState(plan?.jointsFirst ?? false);
   const [saving, setSaving] = useState(false);
   const save = async (start_day: string) => {
     setSaving(true);
     try {
-      await onSave({ start_day, days: Number(days) as DayCount, place, sports, easyOn, longest: Number(longest) as Longest, jointsFirst });
+      await onSave({ start_day, days: Number(days) as DayCount, place, sports, easyOn, kneeSide, longest: Number(longest) as Longest, jointsFirst });
     } finally {
       setSaving(false);
     }
@@ -132,6 +138,7 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
             const on = easyOn.includes(a);
             return <Tick key={a} label={EASY_LABEL[a]} on={on} onPress={() => setEasyOn(on ? easyOn.filter((x) => x !== a) : [...easyOn, a])} />;
           })}
+          {easyOn.includes('knee') ? <Choice label="Which knee?" options={SIDES} value={kneeSide} onChange={setKneeSide} /> : null}
           <T size="small" tone="quiet">For spots that hurt often. The plan then picks kinder exercises. It is not a treatment: pain that stays for weeks or gets worse needs a doctor or physio.</T>
         </View>
         <T size="small" tone="quiet">Pick what you can do on a bad week. Four days you do beat six days you skip. New to training? Start with 3.</T>

@@ -165,6 +165,9 @@ export default function SessionScreen() {
           {planned.kinder.map(({ from, to }) => (
             <T key={from.id}>{`${to.name} instead of ${from.name.toLowerCase()}`}</T>
           ))}
+          {plan?.easyOn.includes('knee') ? (
+            <T>{`Never put your whole weight on ${plan.kneeSide === 'both' ? 'one bent knee' : `your ${plan.kneeSide} leg with the knee bent`}: no one-leg squats or jumps. In a wall sit, keep your weight on both feet.`}</T>
+          ) : null}
           <T size="small" tone="quiet">Pain up to 3 is fine while you train, if it is back to normal the next morning. If not, do less next time.</T>
         </Card>
       ) : null}
