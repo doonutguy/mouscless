@@ -1,0 +1,130 @@
+/**
+ * The daily calorie target. Every number here is an estimate for adults.
+ *
+ * Resting burn: Mifflin-St Jeor.
+ * Activity intensity (MET, times resting effort): 2024 Adult Compendium of
+ * Physical Activities, https://pacompendium.com. Values marked "ours" are not
+ * from the Compendium.
+ */
+export type Sex = 'male' | 'female';
+export type Movement = 'low' | 'medium' | 'high';
+export type Goal = 'lose' | 'keep' | 'gain';
+export type Effort = 'easy' | 'moderate' | 'hard';
+export type TrainingKind = 'gym' | 'home' | 'swim' | 'run' | 'soccer' | 'other';
+
+export type Profile = {
+  birth_year: number;
+  sex: Sex;
+  height_cm: number;
+  movement: Movement;
+  goal: Goal;
+};
+
+export type Training = {
+  kind: TrainingKind;
+  minutes: number;
+  effort: Effort;
+  distance_km?: number | null;
+};
+
+export const ADULT_AGE = 18;
+
+/** Ordinary daily movement, without training. Ours, based on common practice. */
+const MOVEMENT_FACTOR: Record<Movement, number> = { low: 1.2, medium: 1.35, high: 1.5 };
+
+/** Calories added or removed for the goal. Ours. */
+export const GOAL_CALORIES: Record<Goal, number> = { lose: -400, keep: 0, gain: 250 };
+
+const MET: Record<TrainingKind, Record<Effort, number>> = {
+  gym: { easy: 3.5, moderate: 5, hard: 6 },
+  home: { easy: 3, moderate: 3.8, hard: 6.5 },
+  swim: { easy: 5.8, moderate: 8, hard: 9.8 },
+  run: { easy: 6.5, moderate: 8.5, hard: 11 },
+  // The Compendium lists casual (7) and competitive (9.5). The middle is ours.
+  soccer: { easy: 7, moderate: 8.3, hard: 9.5 },
+  // Ours: rough values for anything not listed.
+  other: { easy: 3, moderate: 5, hard: 8 },
+};
+
+/** Running speed in km/h and its MET, from the Compendium. */
+const RUN_SPEED_MET: [number, number][] = [
+  [5.1, 3.3],
+  [6.6, 6.5],
+  [7.3, 7.8],
+  [8.2, 8.5],
+  [9.1, 9],
+  [9.9, 9.3],
+  [10.8, 10.5],
+  [11.3, 11],
+  [12.1, 11.8],
+  [12.9, 12],
+  [13.8, 12.5],
+  [14.5, 13],
+  [16.1, 14.8],
+  [17.7, 16.8],
+  [19.3, 18.5],
+];
+
+function runMetFromSpeed(kmh: number): number {
+  const first = RUN_SPEED_MET[0];
+  const last = RUN_SPEED_MET[RUN_SPEED_MET.length - 1];
+  if (kmh <= first[0]) return first[1];
+  if (kmh >= last[0]) return last[1];
+  const i = RUN_SPEED_MET.findIndex(([speed]) => speed >= kmh);
+  const [s0, m0] = RUN_SPEED_MET[i - 1];
+  const [s1, m1] = RUN_SPEED_MET[i];
+  return m0 + ((kmh - s0) / (s1 - s0)) * (m1 - m0);
+}
+
+export function metFor(training: Training): number {
+  if (training.kind === 'run' && training.distance_km && training.minutes > 0) {
+    return runMetFromSpeed(training.distance_km / (training.minutes / 60));
+  }
+  return MET[training.kind][training.effort];
+}
+
+/**
+ * Calories burned on top of rest. One MET is taken off because the resting
+ * burn already covers it. Keeping it would count the same hour twice.
+ */
+export function trainingCalories(training: Training, weightKg: number): number {
+  return (metFor(training) - 1) * weightKg * (training.minutes / 60);
+}
+
+export function restingCalories(profile: Profile, weightKg: number, year: number): number {
+  const age = year - profile.birth_year;
+  return 10 * weightKg + 6.25 * profile.height_cm - 5 * age + (profile.sex === 'male' ? 5 : -161);
+}
+
+export type Target = {
+  resting: number;
+  movement: number;
+  training: number;
+  goal: number;
+  target: number;
+  /** True when the goal would have pushed the target below the resting burn. */
+  raisedToResting: boolean;
+};
+
+/** Null when the person is under 18, because the formula was made for adults. */
+export function dailyTarget(
+  profile: Profile,
+  weightKg: number,
+  trainings: Training[],
+  year: number,
+): Target | null {
+  if (year - profile.birth_year < ADULT_AGE) return null;
+  const resting = restingCalories(profile, weightKg, year);
+  const movement = resting * (MOVEMENT_FACTOR[profile.movement] - 1);
+  const training = trainings.reduce((sum, t) => sum + trainingCalories(t, weightKg), 0);
+  const goal = GOAL_CALORIES[profile.goal];
+  const wanted = resting + movement + training + goal;
+  return {
+    resting,
+    movement,
+    training,
+    goal,
+    target: Math.max(wanted, resting),
+    raisedToResting: wanted < resting,
+  };
+}

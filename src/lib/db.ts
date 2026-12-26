@@ -1,0 +1,357 @@
+import type { Effort, Profile, Training, TrainingKind } from './calories.ts';
+import type { Day } from './dates.ts';
+import type { LoggedSet } from './records.ts';
+import type { WeighIn } from './trend.ts';
+
+type Value = string | number | null;
+
+/** The part of expo-sqlite the app uses. Tests pass Node's SQLite instead. */
+export type Db = {
+  execAsync(sql: string): Promise<void>;
+  runAsync(sql: string, params: Value[]): Promise<{ lastInsertRowId: number; changes: number }>;
+  getAllAsync<T>(sql: string, params: Value[]): Promise<T[]>;
+  getFirstAsync<T>(sql: string, params: Value[]): Promise<T | null>;
+  withTransactionAsync(task: () => Promise<void>): Promise<void>;
+};
+
+const SCHEMA_VERSION = 1;
+
+const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
+  ['Back squat', 0],
+  ['Bench press', 0],
+  ['Deadlift', 0],
+  ['Overhead press', 0],
+  ['Barbell row', 0],
+  ['Romanian deadlift', 0],
+  ['Leg press', 0],
+  ['Lat pulldown', 0],
+  ['Dumbbell curl', 0],
+  ['Pull-up', 1],
+  ['Push-up', 1],
+  ['Dip', 1],
+  ['Bodyweight squat', 1],
+  ['Sit-up', 1],
+];
+
+export async function migrate(db: Db): Promise<void> {
+  await db.execAsync('PRAGMA foreign_keys = ON;');
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
+  const version = row?.user_version ?? 0;
+  if (version >= SCHEMA_VERSION) return;
+  await db.withTransactionAsync(async () => {
+    await db.execAsync(`
+      CREATE TABLE profile (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        birth_year INTEGER NOT NULL,
+        sex TEXT NOT NULL CHECK (sex IN ('male', 'female')),
+        height_cm REAL NOT NULL,
+        movement TEXT NOT NULL CHECK (movement IN ('low', 'medium', 'high')),
+        goal TEXT NOT NULL CHECK (goal IN ('lose', 'keep', 'gain'))
+      );
+      CREATE TABLE exercises (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        bodyweight INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE workouts (
+        id INTEGER PRIMARY KEY,
+        day TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('gym', 'home')),
+        started_at INTEGER NOT NULL,
+        minutes REAL,
+        effort TEXT CHECK (effort IN ('easy', 'moderate', 'hard'))
+      );
+      CREATE TABLE sets (
+        id INTEGER PRIMARY KEY,
+        workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+        exercise_id INTEGER NOT NULL REFERENCES exercises(id),
+        weight_kg REAL NOT NULL,
+        reps INTEGER NOT NULL,
+        logged_at INTEGER NOT NULL
+      );
+      CREATE INDEX sets_by_workout ON sets(workout_id);
+      CREATE TABLE activities (
+        id INTEGER PRIMARY KEY,
+        day TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('swim', 'run', 'soccer', 'other')),
+        minutes REAL NOT NULL,
+        effort TEXT NOT NULL CHECK (effort IN ('easy', 'moderate', 'hard')),
+        distance_km REAL
+      );
+      CREATE TABLE measurements (
+        day TEXT PRIMARY KEY,
+        weight_kg REAL,
+        waist_cm REAL,
+        chest_cm REAL,
+        arm_cm REAL,
+        thigh_cm REAL
+      );
+    `);
+    for (const [name, bodyweight] of STARTER_EXERCISES) {
+      await db.runAsync('INSERT INTO exercises (name, bodyweight) VALUES (?, ?)', [name, bodyweight]);
+    }
+    await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
+  });
+}
+
+// Profile
+
+export function getProfile(db: Db) {
+  return db.getFirstAsync<Profile>(
+    'SELECT birth_year, sex, height_cm, movement, goal FROM profile WHERE id = 1',
+    [],
+  );
+}
+
+export async function saveProfile(db: Db, p: Profile) {
+  await db.runAsync(
+    `INSERT OR REPLACE INTO profile (id, birth_year, sex, height_cm, movement, goal)
+     VALUES (1, ?, ?, ?, ?, ?)`,
+    [p.birth_year, p.sex, p.height_cm, p.movement, p.goal],
+  );
+}
+
+// Exercises and workouts
+
+export type Exercise = { id: number; name: string; bodyweight: number };
+
+/** Most recently used first, then by name. */
+export function listExercises(db: Db) {
+  return db.getAllAsync<Exercise>(
+    `SELECT e.id, e.name, e.bodyweight FROM exercises e
+     LEFT JOIN sets s ON s.exercise_id = e.id
+     GROUP BY e.id ORDER BY MAX(s.id) IS NULL, MAX(s.id) DESC, e.name`,
+    [],
+  );
+}
+
+/** Returns the existing exercise when the name is already there. */
+export async function addExercise(db: Db, name: string, bodyweight: boolean): Promise<Exercise> {
+  await db.runAsync('INSERT OR IGNORE INTO exercises (name, bodyweight) VALUES (?, ?)', [
+    name.trim(),
+    bodyweight ? 1 : 0,
+  ]);
+  const exercise = await db.getFirstAsync<Exercise>(
+    'SELECT id, name, bodyweight FROM exercises WHERE name = ?',
+    [name.trim()],
+  );
+  if (!exercise) throw new Error('The exercise was not saved');
+  return exercise;
+}
+
+export type Workout = {
+  id: number;
+  day: Day;
+  kind: 'gym' | 'home';
+  started_at: number;
+  minutes: number | null;
+  effort: Effort | null;
+};
+
+export async function startWorkout(db: Db, kind: 'gym' | 'home', day: Day, now: number) {
+  const result = await db.runAsync('INSERT INTO workouts (day, kind, started_at) VALUES (?, ?, ?)', [
+    day,
+    kind,
+    now,
+  ]);
+  return result.lastInsertRowId;
+}
+
+export function getWorkout(db: Db, id: number) {
+  return db.getFirstAsync<Workout>('SELECT * FROM workouts WHERE id = ?', [id]);
+}
+
+export function getOpenWorkout(db: Db) {
+  return db.getFirstAsync<Workout>(
+    'SELECT * FROM workouts WHERE minutes IS NULL ORDER BY id DESC LIMIT 1',
+    [],
+  );
+}
+
+export async function finishWorkout(db: Db, id: number, minutes: number, effort: Effort) {
+  await db.runAsync('UPDATE workouts SET minutes = ?, effort = ? WHERE id = ?', [minutes, effort, id]);
+}
+
+export async function deleteWorkout(db: Db, id: number) {
+  await db.runAsync('DELETE FROM workouts WHERE id = ?', [id]);
+}
+
+export type WorkoutSet = LoggedSet & { name: string; logged_at: number; workout_id: number };
+
+/** Every set, oldest first, which is the order PRs are worked out in. */
+export function listSets(db: Db) {
+  return db.getAllAsync<WorkoutSet>(
+    `SELECT s.id, s.workout_id, s.exercise_id, s.weight_kg, s.reps, s.logged_at,
+            e.name, e.bodyweight, w.day
+     FROM sets s JOIN exercises e ON e.id = s.exercise_id JOIN workouts w ON w.id = s.workout_id
+     ORDER BY s.id`,
+    [],
+  );
+}
+
+export async function addSet(
+  db: Db,
+  set: { workout_id: number; exercise_id: number; weight_kg: number; reps: number },
+  now: number,
+) {
+  const result = await db.runAsync(
+    'INSERT INTO sets (workout_id, exercise_id, weight_kg, reps, logged_at) VALUES (?, ?, ?, ?, ?)',
+    [set.workout_id, set.exercise_id, set.weight_kg, set.reps, now],
+  );
+  return result.lastInsertRowId;
+}
+
+export async function deleteSet(db: Db, id: number) {
+  await db.runAsync('DELETE FROM sets WHERE id = ?', [id]);
+}
+
+// Other activities
+
+export type ActivityKind = 'swim' | 'run' | 'soccer' | 'other';
+export type Activity = {
+  id: number;
+  day: Day;
+  kind: ActivityKind;
+  minutes: number;
+  effort: Effort;
+  distance_km: number | null;
+};
+
+export async function addActivity(db: Db, a: Omit<Activity, 'id'>) {
+  await db.runAsync(
+    'INSERT INTO activities (day, kind, minutes, effort, distance_km) VALUES (?, ?, ?, ?, ?)',
+    [a.day, a.kind, a.minutes, a.effort, a.distance_km],
+  );
+}
+
+export async function deleteActivity(db: Db, id: number) {
+  await db.runAsync('DELETE FROM activities WHERE id = ?', [id]);
+}
+
+export function listActivities(db: Db) {
+  return db.getAllAsync<Activity>('SELECT * FROM activities ORDER BY day, id', []);
+}
+
+// The diary: workouts and activities together
+
+export type DiaryEntry = {
+  source: 'workout' | 'activity';
+  id: number;
+  day: Day;
+  kind: TrainingKind;
+  minutes: number | null;
+  effort: Effort | null;
+  distance_km: number | null;
+  set_count: number;
+};
+
+const DIARY = `
+  SELECT 'workout' AS source, w.id, w.day, w.kind, w.minutes, w.effort, NULL AS distance_km,
+         (SELECT COUNT(*) FROM sets s WHERE s.workout_id = w.id) AS set_count
+  FROM workouts w
+  UNION ALL
+  SELECT 'activity', id, day, kind, minutes, effort, distance_km, 0 FROM activities`;
+
+export function listDiary(db: Db, limit: number) {
+  return db.getAllAsync<DiaryEntry>(`${DIARY} ORDER BY day DESC, source, id DESC LIMIT ?`, [limit]);
+}
+
+export function listDiaryForDay(db: Db, day: Day) {
+  return db.getAllAsync<DiaryEntry>(`SELECT * FROM (${DIARY}) WHERE day = ? ORDER BY source, id`, [day]);
+}
+
+/** Only finished entries count towards calories. */
+export function finishedTrainings(entries: DiaryEntry[]): Training[] {
+  return entries.flatMap((e) =>
+    e.minutes !== null && e.effort !== null
+      ? [{ kind: e.kind, minutes: e.minutes, effort: e.effort, distance_km: e.distance_km }]
+      : [],
+  );
+}
+
+// Body measurements
+
+export const MEASURES = ['weight_kg', 'waist_cm', 'chest_cm', 'arm_cm', 'thigh_cm'] as const;
+export type Measure = (typeof MEASURES)[number];
+export type Measurement = { day: Day } & Record<Measure, number | null>;
+
+/** Saves one day. Values left empty keep what was saved earlier that day. */
+export async function saveMeasurement(db: Db, m: Measurement) {
+  await db.runAsync(
+    `INSERT INTO measurements (day, ${MEASURES.join(', ')}) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(day) DO UPDATE SET
+     ${MEASURES.map((c) => `${c} = COALESCE(excluded.${c}, ${c})`).join(', ')}`,
+    [m.day, ...MEASURES.map((c) => m[c])],
+  );
+}
+
+export async function deleteMeasurement(db: Db, day: Day) {
+  await db.runAsync('DELETE FROM measurements WHERE day = ?', [day]);
+}
+
+export function listMeasurements(db: Db) {
+  return db.getAllAsync<Measurement>('SELECT * FROM measurements ORDER BY day', []);
+}
+
+export function listWeighIns(db: Db) {
+  return db.getAllAsync<WeighIn>(
+    'SELECT day, weight_kg FROM measurements WHERE weight_kg IS NOT NULL ORDER BY day',
+    [],
+  );
+}
+
+// Backup
+
+/** Parents before children, so rows can go back in this order. */
+const TABLES = {
+  profile: ['id', 'birth_year', 'sex', 'height_cm', 'movement', 'goal'],
+  exercises: ['id', 'name', 'bodyweight'],
+  workouts: ['id', 'day', 'kind', 'started_at', 'minutes', 'effort'],
+  sets: ['id', 'workout_id', 'exercise_id', 'weight_kg', 'reps', 'logged_at'],
+  activities: ['id', 'day', 'kind', 'minutes', 'effort', 'distance_km'],
+  measurements: ['day', ...MEASURES],
+} as const;
+type TableName = keyof typeof TABLES;
+const TABLE_NAMES = Object.keys(TABLES) as TableName[];
+
+type Row = Record<string, Value>;
+type Backup = { app: 'mouscless'; version: number; tables: Record<TableName, Row[]> };
+
+export async function exportBackup(db: Db): Promise<string> {
+  const tables = {} as Backup['tables'];
+  for (const name of TABLE_NAMES) {
+    tables[name] = await db.getAllAsync<Row>(`SELECT ${TABLES[name].join(', ')} FROM ${name}`, []);
+  }
+  const backup: Backup = { app: 'mouscless', version: SCHEMA_VERSION, tables };
+  return JSON.stringify(backup);
+}
+
+export function readBackup(text: string): Backup {
+  let data: Partial<Backup> | null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('This file is not a Mouscless backup.');
+  }
+  if (data?.app !== 'mouscless' || !TABLE_NAMES.every((name) => Array.isArray(data.tables?.[name]))) {
+    throw new Error('This file is not a Mouscless backup.');
+  }
+  if (data.version !== SCHEMA_VERSION) {
+    throw new Error('This backup was made by a different version of the app.');
+  }
+  return data as Backup;
+}
+
+/** Replaces everything in the app. If any row is bad, nothing changes. */
+export async function restoreBackup(db: Db, backup: Backup): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    for (const name of [...TABLE_NAMES].reverse()) await db.runAsync(`DELETE FROM ${name}`, []);
+    for (const name of TABLE_NAMES) {
+      const columns = TABLES[name];
+      const sql = `INSERT INTO ${name} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
+      for (const row of backup.tables[name]) {
+        await db.runAsync(sql, columns.map((c) => row[c] ?? null));
+      }
+    }
+  });
+}
