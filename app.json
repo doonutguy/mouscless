@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mouscless",
     "slug": "mouscless",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mouscless",
@@ -43,6 +43,7 @@
       ],
       ["react-native-ble-manager", { "neverForLocation": true }],
       "react-native-health-connect",
+      "./plugins/find-claude.js",
       [
         "expo-camera",
         { "cameraPermission": "Scan the barcode on a food packet.", "microphonePermission": false, "recordAudioAndroid": false }

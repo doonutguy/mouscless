@@ -52,6 +52,7 @@ export default function RootLayout() {
           <Stack.Screen name="care" options={{ title: 'Pain and care' }} />
           <Stack.Screen name="recipes" options={{ title: 'What can I cook?' }} />
           <Stack.Screen name="coach" options={{ title: 'Coach' }} />
+          <Stack.Screen name="report" options={{ title: 'Daily report' }} />
           <Stack.Screen name="settings" options={{ title: 'About you' }} />
         </Stack>
       </SQLiteProvider>
