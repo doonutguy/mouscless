@@ -52,6 +52,7 @@ npm test
 | --- | --- |
 | `src/app` | Screens. Each file is one screen. |
 | `src/components` | Shared buttons, fields, colours and the chart |
+| `modules/spotify-remote` | The line to the Spotify app, for running music. |
 | `src/devices` | Health Connect, Bluetooth and GPS. The `.web.ts` files are stand-ins for the browser. |
 | `src/lib` | Storage, PR rules, calorie sums, starter foods. No screen code. |
 | `src/lib/library` | The exercise library: guides, drawings, doses, swaps, articles and their sources |
@@ -75,5 +76,7 @@ The sleep plan is in `src/lib/shifts.ts`. A diary day begins in the middle of th
 The exercise library is our own text and our own drawings. A drawing is a list of poses in `src/lib/library/moves.ts`, and `figure.ts` works out the elbows and knees. Doses and articles name the study or guideline they rest on (`sources.ts`), or say that they are common coaching practice. No coach or physio has checked them. The coach matches words (`src/lib/ask.ts`). It is not an AI model, and nothing leaves the phone.
 
 A PR is a heavier weight, a higher estimated one-rep max (Epley, up to 12 reps), or more bodyweight reps. The first set of an exercise is the starting point, not a PR.
+
+Running music plays the Spotify playlist you chose for your speed. With a Client ID from Spotify's dashboard the app switches it during the run, through Spotify's own library in `modules/spotify-remote`. Without one, a button opens the playlist. Spotify gives new apps no tempo data, so the app can't check a song's beat. The 150, 165 and 180 beats per minute it suggests, and where easy and fast begin, are our own choices in `src/lib/run-music.ts`.
 
 GPS distance leaves out readings vaguer than 25 metres, moves under 5 metres and impossible jumps. A top speed must hold for three readings in a row, about 3 seconds. The limits are our own, in `src/lib/track.ts`. The percentage of your likely highest heart rate uses Tanaka's formula, which can be off by 10 beats or more.

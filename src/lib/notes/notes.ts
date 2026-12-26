@@ -93,6 +93,11 @@ export const NOTES: Note[] = [
     steps: ['Stand under open sky and wait for “GPS is ready”.', 'Then tap “Start”.'],
   },
   {
+    id: 'music', group: 'Training', title: 'Music that follows your speed', screens: ['music'], open: '/music',
+    text: 'The app is a DJ with three crates of records: easy, steady and fast. You fill each crate with one Spotify playlist. It can’t hear how fast a song is, so choose well.',
+    steps: ['Copy a playlist link in Spotify, then tap “Paste link” here.', 'Before a run, tap “Easy”, “Steady” or “Fast” to start the music.', 'With Spotify Premium, “Let Spotify switch by itself” changes it while you run.'],
+  },
+  {
     id: 'records', group: 'Training', title: 'Your records', screens: ['records'], open: '/records',
     text: 'PR means personal record: you beat the old you. It is the pencil mark on the door frame that shows how much you grew. The app finds them for you.',
     steps: ['A PR is more weight, more reps, or a stronger set.', '“Could lift once (guess)” is worked out from your sets. You don’t have to try it.', 'The first set of an exercise is the starting line, not a PR.'],

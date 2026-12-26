@@ -185,6 +185,25 @@ adb exec-out screencap -p > screenshots/exercise-moving.png
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped while a drawing moved'
 adb shell settings put global transition_animation_scale 0
 adb shell input keyevent BACK
+go_to music
+# Far enough down that the buttons above it are in view, below the how-to note.
+scroll_to 'about 165 beats'
+tap 'Paste link'
+wait_for 'No Spotify playlist was copied'
+adb exec-out screencap -p > screenshots/music.png
+# The simulated phone has no Spotify, so this checks that Spotify's library answers.
+scroll_to 'Copy fingerprint'
+adb exec-out screencap -p > screenshots/music-setup.png
+scroll_to 'Connect"'
+tap 'Client ID'
+adb shell input text 0123456789abcdef0123456789abcdef
+adb shell input keyevent BACK
+sleep 1
+scroll_to 'Connect"'
+tap 'Connect"'
+wait_for 'Spotify app is not on this phone'
+adb exec-out screencap -p > screenshots/music-no-spotify.png
+adb shell input keyevent BACK
 # A stand-in for a scale's app puts 82.4 kg in Health Connect. It has to show up.
 adb install fake-scale.apk || fail 'The fake scale did not install'
 adb shell pm grant com.example.fakescale android.permission.health.WRITE_WEIGHT || fail "Can't allow the fake scale"

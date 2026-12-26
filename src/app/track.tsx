@@ -6,6 +6,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { EFFORTS, KIND_LABEL } from '@/components/labels';
 import { LiveHeart } from '@/components/live-heart';
 import { RouteShape } from '@/components/route-shape';
+import { PickRunMusic, RunMusic } from '@/components/run-music';
 import { Splits } from '@/components/track-numbers';
 import { Button, Card, Choice, Row, Screen, Stat, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
@@ -98,6 +99,7 @@ function Ready({ db, kind, allowed, first, reload }: { db: Db; kind: TrackKind; 
           <Button label="Open app settings" onPress={() => Linking.openSettings()} />
         </Card>
       ) : null}
+      {kind === 'run' ? <PickRunMusic /> : null}
       <LiveHeart />
       {problem ? <T tone="danger" accessibilityLiveRegion="polite">{problem}</T> : null}
     </Screen>
@@ -238,6 +240,7 @@ function Recording({ db, open, reload }: { db: Db; open: OpenTrack; reload: () =
           <Stat label="Top speed" value={track.topSpeed === null ? '–' : trim(track.topSpeed * 3.6)} unit="km/h" style={styles.fill} />
         </Row>
       </Card>
+      {open.kind === 'run' && !paused ? <RunMusic trackId={open.id} /> : null}
       <LiveHeart record={!paused} />
       {track.route.length > 1 || track.splits.length > 0 ? (
         <Card>

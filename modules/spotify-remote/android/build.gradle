@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.doonutguy.spotifyremote'
+version = '1.0.0'
+
+android {
+  namespace "com.doonutguy.spotifyremote"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+}
+
+dependencies {
+  // Spotify's own library, unchanged, from https://github.com/spotify/android-sdk
+  implementation project(":${project.name}\$spotify-app-remote")
+  implementation 'com.google.code.gson:gson:2.11.0'
+}
