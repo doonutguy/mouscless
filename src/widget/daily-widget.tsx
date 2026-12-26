@@ -91,7 +91,7 @@ function ask(daily: Daily): Asked {
       return {
         title: 'Does anything hurt?',
         answers: [
-          <Answer key="no" label="Nothing" press={{ tap: { do: 'pain', pains: {} } }} />,
+          <Answer key="no" label="No" spoken="Nothing hurts" press={{ tap: { do: 'pain', pains: {} } }} />,
           lastPains ? (
             <Answer
               key="same"
@@ -102,7 +102,7 @@ function ask(daily: Daily): Asked {
               press={{ tap: { do: 'pain', pains: lastPains } }}
             />
           ) : null,
-          <Answer key="yes" label={lastPains ? 'Changed' : 'Yes'} note="Say where" press={{ open: `checkin?${known}` }} />,
+          <Answer key="yes" label={lastPains ? 'Other' : 'Yes'} note="Say where" press={{ open: `checkin?${known}` }} />,
         ],
       };
     }
