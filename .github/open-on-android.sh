@@ -65,7 +65,7 @@ adb exec-out screencap -p > screenshots/today.png
 for way in '150 900 950 900' '950 900 150 900'; do
   adb shell input swipe $way 200
   sleep 1
-  scroll_to 'sides tested'
+  wait_for 'sides tested'
   adb exec-out screencap -p > screenshots/performance.png
   scroll_up
   tap 'Calories'

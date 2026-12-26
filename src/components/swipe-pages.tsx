@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { colors } from './theme';
 import { T } from './ui';
@@ -16,6 +16,7 @@ export function SwipePages({ names, first, second }: { names: [string, string]; 
   const [place, setPlace] = useState(1);
   const page = place === 1 ? 0 : 1;
   const pages = [second, first, second];
+  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => setPlace(Math.round(e.nativeEvent.contentOffset.x / width));
   return (
     <View style={styles.all}>
       <View style={styles.tabs} accessibilityRole="tablist">
@@ -47,8 +48,10 @@ export function SwipePages({ names, first, second }: { names: [string, string]; 
         showsHorizontalScrollIndicator={false}
         contentOffset={{ x: width, y: 0 }}
         onLayout={() => scroller.current?.scrollTo({ x: width * place, animated: false })}
-        scrollEventThrottle={32}
-        onScroll={(e) => setPlace(Math.round(e.nativeEvent.contentOffset.x / width))}
+        // No scrollEventThrottle: Android drops the last event with it, so a quick
+        // swipe could show the map while the app still thinks it shows the calories.
+        onScroll={settle}
+        onMomentumScrollEnd={settle}
         style={{ width, marginHorizontal: -EDGE }}>
         {pages.map((content, i) => (
           <View
