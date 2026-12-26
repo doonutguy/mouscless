@@ -1,3 +1,4 @@
+import type { Avoid } from './avoid.ts';
 import type { Effort, Profile, Training, TrainingKind } from './calories.ts';
 import type { EatenDay } from './correction.ts';
 import type { Day } from './dates.ts';
@@ -24,8 +25,8 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report, 11 is going easy on sore spots and waiting for a doctor, 12 is work hours and sleep. */
-const SCHEMA_VERSION = 12;
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report, 11 is going easy on sore spots and waiting for a doctor, 12 is work hours and sleep, 13 is foods to avoid. */
+const SCHEMA_VERSION = 13;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -62,6 +63,7 @@ export async function migrate(db: Db): Promise<void> {
     await addSports(db);
     await createReportTables(db);
     await createShiftTables(db);
+    await addAvoided(db);
     if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
   await applySchedule(db);
@@ -185,6 +187,12 @@ async function addSports(db: Db) {
     const there = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`, []);
     if (!there.some((c) => c.name === column)) await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT;`);
   }
+}
+
+async function addAvoided(db: Db) {
+  await db.execAsync('CREATE TABLE IF NOT EXISTS avoided (what TEXT PRIMARY KEY);');
+  const there = await db.getAllAsync<{ name: string }>('PRAGMA table_info(foods)', []);
+  if (!there.some((c) => c.name === 'contains')) await db.execAsync('ALTER TABLE foods ADD COLUMN contains TEXT;');
 }
 
 async function addKitchen(db: Db) {
@@ -386,7 +394,7 @@ export function finishedTrainings(entries: DiaryEntry[]): Training[] {
 /** Eaten most recently first, then by name. */
 export function listFoods(db: Db) {
   return db.getAllAsync<Food>(
-    `SELECT f.id, f.name, f.per, f.kcal, f.protein_g, f.portion_g, f.barcode FROM foods f
+    `SELECT f.id, f.name, f.per, f.kcal, f.protein_g, f.portion_g, f.barcode, f.contains FROM foods f
      LEFT JOIN food_entries e ON e.food_id = f.id
      GROUP BY f.id ORDER BY MAX(e.id) IS NULL, MAX(e.id) DESC, f.name`,
     [],
@@ -398,16 +406,16 @@ export async function saveFood(db: Db, food: Omit<Food, 'id'> & { id?: number })
   const name = food.name.trim();
   const other = await db.getFirstAsync<{ id: number }>('SELECT id FROM foods WHERE name = ?', [name]);
   if (other && other.id !== food.id) return null;
-  const values = [name, food.per, food.kcal, food.protein_g, food.portion_g, food.barcode];
+  const values = [name, food.per, food.kcal, food.protein_g, food.portion_g, food.barcode, food.contains ?? null];
   if (food.id !== undefined) {
-    await db.runAsync('UPDATE foods SET name = ?, per = ?, kcal = ?, protein_g = ?, portion_g = ?, barcode = ? WHERE id = ?', [
+    await db.runAsync('UPDATE foods SET name = ?, per = ?, kcal = ?, protein_g = ?, portion_g = ?, barcode = ?, contains = ? WHERE id = ?', [
       ...values,
       food.id,
     ]);
     return { ...food, name, id: food.id };
   }
   const result = await db.runAsync(
-    'INSERT INTO foods (name, per, kcal, protein_g, portion_g, barcode) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO foods (name, per, kcal, protein_g, portion_g, barcode, contains) VALUES (?, ?, ?, ?, ?, ?, ?)',
     values,
   );
   return { ...food, name, id: result.lastInsertRowId };
@@ -487,13 +495,23 @@ export function listFoodSince(db: Db, day: Day) {
 
 // Kitchen
 
-export async function getKitchen(db: Db): Promise<Kitchen> {
-  const rows = await db.getAllAsync<{ ingredient: Ingredient; state: keyof Kitchen }>('SELECT ingredient, state FROM kitchen', []);
-  const pick = (state: keyof Kitchen) => new Set(rows.filter((r) => r.state === state).map((r) => r.ingredient));
-  return { have: pick('have'), never: pick('never') };
+export async function getAvoided(db: Db): Promise<Set<Avoid>> {
+  return new Set((await db.getAllAsync<{ what: Avoid }>('SELECT what FROM avoided', [])).map((r) => r.what));
 }
 
-export async function setIngredient(db: Db, ingredient: Ingredient, state: keyof Kitchen | null) {
+export async function setAvoided(db: Db, what: Avoid, avoid: boolean) {
+  await db.runAsync(avoid ? 'INSERT OR IGNORE INTO avoided (what) VALUES (?)' : 'DELETE FROM avoided WHERE what = ?', [what]);
+}
+
+export type Shelf = 'have' | 'never';
+
+export async function getKitchen(db: Db): Promise<Kitchen> {
+  const rows = await db.getAllAsync<{ ingredient: Ingredient; state: Shelf }>('SELECT ingredient, state FROM kitchen', []);
+  const pick = (state: Shelf) => new Set(rows.filter((r) => r.state === state).map((r) => r.ingredient));
+  return { have: pick('have'), never: pick('never'), avoid: await getAvoided(db) };
+}
+
+export async function setIngredient(db: Db, ingredient: Ingredient, state: Shelf | null) {
   if (state) await db.runAsync('INSERT OR REPLACE INTO kitchen (ingredient, state) VALUES (?, ?)', [ingredient, state]);
   else await db.runAsync('DELETE FROM kitchen WHERE ingredient = ?', [ingredient]);
 }
@@ -554,7 +572,7 @@ const TABLES = {
   sets: ['id', 'workout_id', 'exercise_id', 'weight_kg', 'reps', 'logged_at'],
   activities: ['id', 'day', 'kind', 'minutes', 'effort', 'distance_km', 'sport'],
   measurements: ['day', ...MEASURES],
-  foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g', 'barcode'],
+  foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g', 'barcode', 'contains'],
   food_entries: ['id', 'day', 'food_id', 'name', 'amount', 'unit', 'kcal', 'protein_g'],
   full_days: ['day'],
   checkins: ['day', 'energy', 'sleep_hours'],
@@ -567,6 +585,7 @@ const TABLES = {
   waiting_barcodes: ['barcode'],
   swaps: ['day', 'session', 'from_id', 'to_id', 'reason'],
   coach_questions: ['day', 'question'],
+  avoided: ['what'],
   ...DEVICE_TABLES,
   ...SHIFT_TABLES,
 } as const;
@@ -618,17 +637,20 @@ export function readBackup(text: string): Backup {
   }
   // A file with none of the old tables is still refused below.
   for (const name of NEWER_TABLES) data.tables[name] ??= [];
-  if (!TABLE_NAMES.every((name) => Array.isArray(data.tables?.[name]))) {
+  // A backup from before this setting must not bring avoided foods back, so the
+  // table stays missing and restoring leaves the setting alone.
+  if (!TABLE_NAMES.every((name) => (name === 'avoided' && !data.tables?.[name]) || Array.isArray(data.tables?.[name]))) {
     throw new Error('This file is not a Mouscless backup.');
   }
   return data as Backup;
 }
 
-/** Replaces everything in the app. If any row is bad, nothing changes. */
+/** Replaces everything the backup knows about. If any row is bad, nothing changes. */
 export async function restoreBackup(db: Db, backup: Backup): Promise<void> {
   await db.withTransactionAsync(async () => {
-    for (const name of [...TABLE_NAMES].reverse()) await db.runAsync(`DELETE FROM ${name}`, []);
-    for (const name of TABLE_NAMES) {
+    const names = TABLE_NAMES.filter((name) => backup.tables[name]);
+    for (const name of [...names].reverse()) await db.runAsync(`DELETE FROM ${name}`, []);
+    for (const name of names) {
       const columns = TABLES[name];
       const sql = `INSERT INTO ${name} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
       for (const row of backup.tables[name]) {

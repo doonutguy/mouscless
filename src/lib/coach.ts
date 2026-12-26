@@ -69,6 +69,9 @@ export function proteinCheck(foodByDay: Pick<FoodEntry, 'day' | 'protein_g'>[], 
   };
 }
 
+/** Signs of eating far too little for a long time, from the Olympic committee's statement on it (2023). */
+const LOW_FUEL = 'Tired all the time, often ill, less sex drive or missed periods? Then eat more and see a doctor.';
+
 /** Sensible weekly change as a share of body weight. Ours, within common sports nutrition advice. */
 const PACE: Record<Goal, [low: number, high: number]> = {
   lose: [-0.01, -0.0025],
@@ -76,10 +79,16 @@ const PACE: Record<Goal, [low: number, high: number]> = {
   gain: [0.001, 0.005],
 };
 
-export function weightCheck(goal: Goal | null, adult: boolean, weight: number | null, change: number | null): Answer {
+export function weightCheck(goal: Goal | null, adult: boolean, weight: number | null, change: number | null, flags: { tooLight?: boolean; longDiet?: boolean } = {}): Answer {
   const used = 'Weigh-ins from the past 4 weeks';
   if (!adult) {
     return { title: 'No weight goals before 18', text: 'A growing body should gain weight. Train, eat well and sleep, and ask a doctor if something worries you.', used: 'Your year of birth' };
+  }
+  if (goal === 'lose' && flags.tooLight) {
+    return { title: 'You are too light to lose weight', text: `For your height you are already under a healthy weight, so the app takes nothing off your calories. Pick “Stay the same” or “Gain muscle” under About you. ${LOW_FUEL}`, used: 'Your height and last weigh-in' };
+  }
+  if (goal === 'lose' && flags.longDiet) {
+    return { title: 'Time for a pause', text: `You have been losing weight for about 12 weeks. Pick “Stay the same” under About you for 2 weeks or more, then carry on if you still want to. Even a racing car needs a pit stop. ${LOW_FUEL}`, used: 'Weigh-ins from the past 12 weeks' };
   }
   if (goal === null || weight === null || change === null) {
     return { title: 'I need more weigh-ins', text: 'Weigh in at least 4 times over 2 weeks or more. One weigh-in is mostly water and luck.', used };
@@ -90,13 +99,13 @@ export function weightCheck(goal: Goal | null, adult: boolean, weight: number | 
   if (change < low) {
     return {
       title: goal === 'lose' ? 'That is too fast' : 'You are eating too little',
-      text: `${pace}. ${goal === 'lose' ? 'Losing this fast costs muscle and energy.' : 'Your goal needs more food than this.'} Eat at least up to your calorie target every day, then look again in 2 weeks.`,
+      text: `${pace}. ${goal === 'lose' ? `Losing this fast costs muscle and energy. ${LOW_FUEL}` : 'Your goal needs more food than this.'} Eat at least up to your calorie target every day, then look again in 2 weeks.`,
       used,
     };
   }
   return {
     title: goal === 'gain' ? 'A bit too fast' : 'You are eating a little too much',
-    text: `${pace}. ${goal === 'gain' ? 'Past this speed the extra is mostly fat.' : 'That does not fit your goal yet.'} Stay closer to your calorie target and mark complete food days, so the app can correct it.`,
+    text: `${pace}. ${goal === 'gain' ? 'Past this speed the extra is mostly fat.' : 'That does not fit your goal yet.'} Stay closer to your calorie target and mark complete food days, so the app can correct it. People usually write down less than they eat, so look for forgotten snacks first.`,
     used,
   };
 }

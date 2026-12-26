@@ -1,18 +1,21 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { FoodWarnings } from '@/components/avoid-card';
 import { BarcodeScanner } from '@/components/barcode-scanner';
 import { describeAmount, kcal, PERS, UNITS } from '@/components/labels';
 import { colors } from '@/components/theme';
 import { Button, Card, Choice, Field, Row, Screen, Stat, Stepper, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
+import type { Avoid } from '@/lib/avoid';
 import { lookUpBarcode } from '@/lib/barcode';
 import { formatDay, today } from '@/lib/dates';
 import {
   addFoodEntry,
   addWaitingBarcode,
   deleteFood,
+  getAvoided,
   getLastAmount,
   listFoods,
   listWaitingBarcodes,
@@ -28,7 +31,9 @@ import { parseInRange, trim } from '@/lib/numbers';
 const BOOK = bookData as BookFood[];
 const CHECK_LABEL = 'Strangers typed these numbers in, so check them against the label.';
 
-const BLANK: FoodDraft = { name: '', per: '100g', kcal: null, protein_g: null, portion_g: null, barcode: null };
+const BLANK: FoodDraft = { name: '', per: '100g', kcal: null, protein_g: null, portion_g: null, barcode: null, contains: null };
+
+const load = async (db: Db) => ({ foods: await listFoods(db), avoid: await getAvoided(db) });
 
 type Step =
   | { at: 'pick' }
@@ -39,7 +44,7 @@ type Step =
 export default function AddFood() {
   const day = useLocalSearchParams<{ day?: string }>().day ?? today();
   const router = useRouter();
-  const { db, data: foods, reload } = useLoad(listFoods);
+  const { db, data, reload } = useLoad(load);
   const [step, setStep] = useState<Step>({ at: 'pick' });
   const [found, setFound] = useState<FoodDraft[]>([]);
 
@@ -60,7 +65,8 @@ export default function AddFood() {
       open = false;
     };
   }, [db]);
-  if (!foods) return <Screen>{null}</Screen>;
+  if (!data) return <Screen>{null}</Screen>;
+  const { foods, avoid } = data;
 
   const choose = async (food: Food) => setStep({ at: 'amount', food, last: await getLastAmount(db, food.id) });
 
@@ -96,6 +102,7 @@ export default function AddFood() {
       <EditFood
         db={db}
         draft={step.draft}
+        avoid={avoid}
         note={step.note}
         onSaved={async (food) => {
           if (food.barcode) await removeWaitingBarcode(db, food.barcode);
@@ -119,6 +126,7 @@ export default function AddFood() {
     return (
       <AmountForm
         food={food}
+        avoid={avoid}
         last={last}
         day={day}
         onEdit={() => setStep({ at: 'edit', draft: food })}
@@ -133,6 +141,7 @@ export default function AddFood() {
   return (
     <Picker
       foods={foods}
+      avoid={avoid}
       found={found.filter((d) => !foods.some((f) => f.barcode === d.barcode))}
       onFound={(draft) => setStep({ at: 'edit', draft, note: CHECK_LABEL })}
       onBook={async ([name, energy, protein]) => {
@@ -147,8 +156,9 @@ export default function AddFood() {
   );
 }
 
-function Picker({ foods, found: scanned, onFound, onBook, onPick, onScan, onNew }: {
+function Picker({ foods, avoid, found: scanned, onFound, onBook, onPick, onScan, onNew }: {
   foods: Food[];
+  avoid: ReadonlySet<Avoid>;
   /** Packets scanned earlier without internet, and looked up since. */
   found: FoodDraft[];
   onFound: (draft: FoodDraft) => void;
@@ -184,7 +194,10 @@ function Picker({ foods, found: scanned, onFound, onBook, onPick, onScan, onNew 
               accessibilityRole="button"
               onPress={() => onPick(f)}
               style={[styles.option, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line }]}>
-              <T style={styles.fill}>{f.name}</T>
+              <View style={styles.fill}>
+                <T>{f.name}</T>
+                <FoodWarnings food={f} avoid={avoid} />
+              </View>
               <T size="small" tone="quiet">{`${kcal(f.kcal)} per ${f.per === '100g' ? '100 g' : 'portion'}`}</T>
             </Pressable>
           ))}
@@ -200,7 +213,10 @@ function Picker({ foods, found: scanned, onFound, onBook, onPick, onScan, onNew 
                 accessibilityRole="button"
                 onPress={() => onBook(food)}
                 style={[styles.option, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line }]}>
-                <T style={styles.fill}>{food[0]}</T>
+                <View style={styles.fill}>
+                  <T>{food[0]}</T>
+                  <FoodWarnings food={{ name: food[0] }} avoid={avoid} />
+                </View>
                 <T size="small" tone="quiet">{`${kcal(food[1])} per 100 g`}</T>
               </Pressable>
             ))}
@@ -211,8 +227,9 @@ function Picker({ foods, found: scanned, onFound, onBook, onPick, onScan, onNew 
   );
 }
 
-function AmountForm({ food, last, day, onSave, onEdit, onCancel }: {
+function AmountForm({ food, avoid, last, day, onSave, onEdit, onCancel }: {
   food: Food;
+  avoid: ReadonlySet<Avoid>;
   last: { amount: number; unit: Unit } | null;
   day: string;
   onSave: (amount: number, unit: Unit) => Promise<void>;
@@ -245,6 +262,7 @@ function AmountForm({ food, last, day, onSave, onEdit, onCancel }: {
       <Stack.Screen options={{ title: 'How much?' }} />
       <Card>
         <T size="heading">{food.name}</T>
+        <FoodWarnings food={food} avoid={avoid} />
         {units.length > 1 ? (
           <Choice
             options={UNITS.filter((u) => units.includes(u.value))}
@@ -281,9 +299,10 @@ function AmountForm({ food, last, day, onSave, onEdit, onCancel }: {
   );
 }
 
-function EditFood({ db, draft, note, onSaved, onDeleted, onCancel }: {
+function EditFood({ db, draft, avoid, note, onSaved, onDeleted, onCancel }: {
   db: Db;
   draft: FoodDraft;
+  avoid: ReadonlySet<Avoid>;
   note?: string;
   onSaved: (food: Food) => Promise<void>;
   onDeleted: () => Promise<void>;
@@ -307,7 +326,7 @@ function EditFood({ db, draft, note, onSaved, onDeleted, onCancel }: {
     if (energy === null) return setProblem(`Calories should be a number from 0 to ${max}. Labels call them kcal.`);
     if (grams === null) return setProblem(`Protein should be from 0 to ${maxProtein} g.`);
     if (per === '100g' && portion.trim() && weight === null) return setProblem('One portion should be from 1 to 5000 g.');
-    const saved = await saveFood(db, { id: draft.id, barcode: draft.barcode, name, per, kcal: energy, protein_g: grams, portion_g: weight });
+    const saved = await saveFood(db, { id: draft.id, barcode: draft.barcode, contains: draft.contains, name, per, kcal: energy, protein_g: grams, portion_g: weight });
     if (!saved) return setProblem('You already have a food with this name.');
     await onSaved(saved);
   };
@@ -317,6 +336,7 @@ function EditFood({ db, draft, note, onSaved, onDeleted, onCancel }: {
       <Stack.Screen options={{ title: draft.id !== undefined ? 'Fix food' : 'New food' }} />
       <Card>
         {note ? <T>{note}</T> : null}
+        <FoodWarnings food={{ name, contains: draft.contains }} avoid={avoid} />
         <Field label="Name" numeric={false} value={name} onChange={setName} />
         <Choice label="The numbers are for" options={PERS} value={per} onChange={setPer} />
         <Row>

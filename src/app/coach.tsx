@@ -16,7 +16,7 @@ import { sorePlaces } from '@/lib/pain';
 import { isLowDay } from '@/lib/plan';
 import { loadPlanDay } from '@/lib/predator-db';
 import { suggestRecipes } from '@/lib/recipes';
-import { weeklyChange } from '@/lib/trend';
+import { losingForLong, weeklyChange } from '@/lib/trend';
 
 async function load(db: Db) {
   const now = today();
@@ -30,14 +30,14 @@ async function load(db: Db) {
     loadPlanDay(db, now),
   ]);
   const eaten = food.filter((e) => e.day === now);
-  const protein = target && weight ? proteinTarget(weight) : null;
+  const protein = target && weight ? proteinTarget(weight, profile?.goal) : null;
   const kcalLeft = target ? roundTarget(target.target) - eaten.reduce((sum, e) => sum + e.kcal, 0) : null;
   const proteinLeft = protein === null ? null : protein - eaten.reduce((sum, e) => sum + e.protein_g, 0);
   const adult = !profile || Number(now.slice(0, 4)) - profile.birth_year >= ADULT_AGE;
   const answers = [
     { question: 'What should I eat now?', answer: whatToEat(kcalLeft, proteinLeft, suggestRecipes(kitchen, kcalLeft)) },
     { question: 'Do I get enough protein?', answer: proteinCheck(food, protein, now) },
-    { question: 'Is my weight on course?', answer: weightCheck(profile?.goal ?? null, adult, weight, weeklyChange(weighIns, now)) },
+    { question: 'Is my weight on course?', answer: weightCheck(profile?.goal ?? null, adult, weight, weeklyChange(weighIns, now), { tooLight: target?.tooLight, longDiet: losingForLong(weighIns, now) }) },
     { question: 'How was my training week?', answer: weekCheck(diary, now) },
     { question: 'Am I getting stronger?', answer: strengthCheck(sets, now) },
   ] satisfies { question: string; answer: Answer }[];

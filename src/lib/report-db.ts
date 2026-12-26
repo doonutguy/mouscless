@@ -2,7 +2,7 @@
 import { addDays, type Day } from './dates.ts';
 import { loadDayTarget } from './day-target.ts';
 import type { Db } from './db.ts';
-import { isFullDay, listDiarySince, listFoodEntries, listMeasurements, listSets, listWeighIns } from './db.ts';
+import { getAvoided, isFullDay, listDiarySince, listFoodEntries, listMeasurements, listSets, listWeighIns } from './db.ts';
 import { getHeartSummary, getSavedTrack, listDeviceDays } from './device-db.ts';
 import { proteinTarget } from './food.ts';
 import { listCheckIns, loadScoreInput } from './predator-db.ts';
@@ -29,7 +29,7 @@ export async function saveQuestion(db: Db, day: Day, question: string) {
 }
 
 export async function loadReport(db: Db, day: Day): Promise<ReportData> {
-  const [{ profile, weight, target, entries }, diary, sets, food, fullDay, weighIns, measurements, checkIns, deviceDays, scoreInput, question, schedule] =
+  const [{ profile, weight, target, entries }, diary, sets, food, fullDay, weighIns, measurements, checkIns, deviceDays, scoreInput, question, schedule, avoid] =
     await Promise.all([
       loadDayTarget(db, day),
       listDiarySince(db, addDays(day, -6)),
@@ -43,6 +43,7 @@ export async function loadReport(db: Db, day: Day): Promise<ReportData> {
       loadScoreInput(db),
       getQuestion(db, day),
       getSchedule(db),
+      getAvoided(db),
     ]);
   const { recordSets } = findRecords(sets);
   const withDetails: ReportEntry[] = [];
@@ -61,6 +62,7 @@ export async function loadReport(db: Db, day: Day): Promise<ReportData> {
   return {
     day,
     profile,
+    avoid,
     weight: weighIn ? { day: weighIn.day, kg: weighIn.weight_kg } : null,
     weightChange: weeklyChange(weighIns, day),
     checkIn: checkIns.find((c) => c.day === day) ?? null,
@@ -70,7 +72,7 @@ export async function loadReport(db: Db, day: Day): Promise<ReportData> {
     food,
     fullDay,
     kcalTarget: target && Math.round(target.target / 10) * 10,
-    proteinTarget: target && weight ? proteinTarget(weight) : null,
+    proteinTarget: target && weight ? proteinTarget(weight, profile?.goal) : null,
     measured: measurements.find((m) => m.day === day) ?? null,
     score: scoreInput && predatorScore(scoreInput, day),
     question,
