@@ -9,6 +9,7 @@ import { Icon, IconTile, type IconName } from '@/components/icon';
 import { describeSet, kcal, roundTarget } from '@/components/labels';
 import { HoldCard } from '@/components/hold-card';
 import { PerformanceMap } from '@/components/performance-map';
+import { Sources } from '@/components/proof';
 import { colors, FONT } from '@/components/theme';
 import { SleepCard } from '@/components/sleep';
 import { SwipePages } from '@/components/swipe-pages';
@@ -338,6 +339,7 @@ function TargetParts({ target }: { target: Target }) {
       {target.raisedToResting ? (
         <T size="small" tone="quiet">Kept at what your body burns at rest. The app does not go lower.</T>
       ) : null}
+      <Sources ids={['formula', 'burned', 'foodlog', ...(target.goal < 0 ? (['deficit'] as const) : target.goal > 0 ? (['surplus'] as const) : [])]} />
     </Card>
   );
 }

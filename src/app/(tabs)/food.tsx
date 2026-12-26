@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Rings } from '@/components/gauges';
 import { describeAmount, kcal, roundTarget } from '@/components/labels';
+import { Sources } from '@/components/proof';
 import { colors } from '@/components/theme';
 import { Button, Card, DayPicker, Meter, PageTitle, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
@@ -62,6 +63,7 @@ export default function FoodScreen() {
               <Key color={colors.accent} label="Calories" text={`${kcal(eaten)} of ${kcal(aim)}`} />
               <Key color={colors.text} label="Protein" text={`${kcal(protein)} of about ${kcal(proteinTarget(weight, profile?.goal))} g`} />
             </Row>
+            <Sources ids={profile?.goal === 'lose' ? ['proteinstand', 'protein'] : ['protein', 'proteinstand']} />
           </>
         ) : (
           <View>
