@@ -291,8 +291,6 @@ wait_for 'Fix it'
 adb exec-out screencap -p > screenshots/widget-weight.png
 adb shell am kill "$APP"
 tap 'Fix it'
-wait_for 'Your day on the home screen'
-tap 'Got it'
 wait_for 'In the morning, after'
 adb shell input text 80
 sleep 1
