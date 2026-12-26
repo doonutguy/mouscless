@@ -46,6 +46,7 @@ export default function Settings() {
           setRestored(restored + 1);
         }}
       />
+      <Button label="How the app works" onPress={() => router.push('/guide')} />
       <UpdateCard />
     </Screen>
   );

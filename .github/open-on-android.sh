@@ -57,9 +57,26 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb logcat -c
 open_app() { adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null; }
 installed() { adb shell dumpsys package "$APP" | grep -oE 'versionCode=[0-9]+' | head -1 | cut -d= -f2; }
+go_to() { adb shell am start -a android.intent.action.VIEW -d "mouscless://$1" "$APP" > /dev/null; }
 open_app
 
+# The how-to notes. After reading one, the rest are hidden, because they move
+# everything below them down.
+wait_for 'Today is your dashboard'
+adb exec-out screencap -p > screenshots/how-to.png
+tap 'Got it'
+wait_for 'Your performance map'
+tap 'All notes'
+wait_for 'What works without internet'
+adb exec-out screencap -p > screenshots/guide.png
+for _ in 1 2 3 4 5 6; do adb shell input swipe 500 1700 500 500 200; done
+scroll_to 'Hide them all'
+tap 'Hide them all'
+wait_for 'You have read or hidden them all'
+adb shell input keyevent BACK
+
 wait_for 'Performance'
+if screen | grep -qF 'Got it'; then fail 'A hidden note came back'; fi
 adb exec-out screencap -p > screenshots/today.png
 # The performance map waits on both sides of the calories.
 for way in '150 900 950 900' '950 900 150 900'; do
@@ -138,7 +155,6 @@ for p in health.READ_STEPS health.READ_SLEEP health.READ_HEART_RATE health.READ_
   ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
   adb shell pm grant "$APP" "android.permission.$p" || fail "Can't allow $p"
 done
-go_to() { adb shell am start -a android.intent.action.VIEW -d "mouscless://$1" "$APP" > /dev/null; }
 go_to exercise/deadlift
 wait_for 'Bar over the middle'
 adb exec-out screencap -p > screenshots/exercise.png

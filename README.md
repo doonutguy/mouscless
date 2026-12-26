@@ -3,6 +3,7 @@
 A training and food diary for your phone. It covers:
 
 - Gym and home workouts, with a rest clock and automatic PRs
+- A short how-to note the first time each screen opens, and all of them to read again under **About you > How the app works**
 - Swimming, running, soccer and other activities
 - Weight and body measurements, with a trend line, and left and right side by side for arms, thighs and calves
 - A food log with calories and protein, everyday foods built in, a barcode scanner, and your own foods and meals
@@ -47,6 +48,7 @@ npm test
 | `src/devices` | Health Connect, Bluetooth and GPS. The `.web.ts` files are stand-ins for the browser. |
 | `src/lib` | Storage, PR rules, calorie sums, starter foods. No screen code. |
 | `src/lib/library` | The exercise library: guides, drawings, doses, swaps, articles and their sources |
+| `src/lib/notes` | The how-to notes. A new screen needs one, and a test says so. A note for a feature on another branch names it in `plugins/built-features.js` and stays hidden until that code is in the build. |
 | `tests` | Tests for `src/lib` |
 
 ## How the numbers work

@@ -1,5 +1,5 @@
 import { HeaderHeightContext } from 'expo-router/react-navigation';
-import { useContext, type ReactNode } from 'react';
+import { Children, useContext, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -20,6 +20,7 @@ import { addDays, formatDay, today, type Day } from '@/lib/dates';
 import { EdgeFade } from './edge-fade';
 import { Icon, type IconName } from './icon';
 import { colors, FONT } from './theme';
+import { TopSlot } from './top-slot';
 
 /** Android's smallest comfortable size for a finger is 48. */
 const TOUCH = 50;
@@ -35,6 +36,10 @@ export function T({ size = 'body', tone = 'text', bold, style, ...rest }: TextPr
 export function Screen({ children, top = false, footer }: { children: ReactNode; top?: boolean; footer?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const slot = useContext(TopSlot);
+  // The top slot goes under the page title, and waits until the screen has loaded.
+  const parts = Children.toArray(children);
+  const titles = top ? 1 : 0;
   return (
     // Android draws the keyboard on top of the app, so the app has to make room.
     <KeyboardAvoidingView
@@ -47,7 +52,9 @@ export function Screen({ children, top = false, footer }: { children: ReactNode;
           styles.screen,
           { paddingTop: top ? insets.top + 16 : 16, paddingBottom: footer ? 24 : insets.bottom + 32 },
         ]}>
-        {children}
+        {parts.slice(0, titles)}
+        {parts.length > 0 ? slot : null}
+        {parts.slice(titles)}
       </ScrollView>
       {top ? <EdgeFade height={insets.top + 12} /> : null}
       {footer ? (
