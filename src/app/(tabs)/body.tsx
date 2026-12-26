@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { describeGap, HOW, MEASURE_LABEL, PAIR } from '@/components/labels';
+import { describeGap, HOW, MEASURE_LABEL, MEASURE_LIMITS as LIMITS, PAIR } from '@/components/labels';
 import { LineChart, type Line } from '@/components/line-chart';
 import { Button, Card, Choice, Field, PageTitle, Row, Screen, Stat, T } from '@/components/ui';
 import { colors } from '@/components/theme';
 import { useLoad } from '@/components/use-load';
+import { useAfterNewWeight } from '@/devices/sync';
 import { formatDay, today } from '@/lib/dates';
 import { deleteMeasurement, listMeasurements, MEASURES, saveMeasurement, type Measure, type Measurement } from '@/lib/db';
 import { parseInRange, trim } from '@/lib/numbers';
@@ -13,19 +14,6 @@ import { compareSides, PAIRS, pointsOf, sideOf, UNSIDED, type Pair } from '@/lib
 import { weeklyChange } from '@/lib/trend';
 
 const BLANK = Object.fromEntries(MEASURES.map((m) => [m, ''])) as Record<Measure, string>;
-const LIMITS: Record<Measure, [number, number]> = {
-  weight_kg: [25, 350],
-  waist_cm: [30, 250],
-  chest_cm: [30, 250],
-  arm_cm: [10, 100],
-  thigh_cm: [20, 150],
-  arm_left_cm: [10, 100],
-  arm_right_cm: [10, 100],
-  thigh_left_cm: [20, 150],
-  thigh_right_cm: [20, 150],
-  calf_left_cm: [15, 100],
-  calf_right_cm: [15, 100],
-};
 
 type Shown = 'weight_kg' | 'waist_cm' | 'chest_cm' | Pair;
 const SINGLES = ['weight_kg', 'waist_cm', 'chest_cm'] as const;
@@ -37,6 +25,7 @@ const isPair = (shown: Shown): shown is Pair => (PAIRS as readonly string[]).inc
 
 export default function Body() {
   const { db, data, reload } = useLoad(listMeasurements);
+  useAfterNewWeight(reload);
   const [text, setText] = useState(BLANK);
   const [message, setMessage] = useState<string | null>(null);
   const [shown, setShown] = useState<Shown>('weight_kg');

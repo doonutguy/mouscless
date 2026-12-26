@@ -34,9 +34,21 @@ test('the target is the sum of its parts', () => {
 });
 
 test('the target never drops below the resting burn', () => {
-  const t = dailyTarget({ ...profile, goal: 'lose' }, 80, [], 2026)!;
+  const t = dailyTarget({ ...profile, goal: 'lose' }, 80, [], 2026, -200)!;
   assert.equal(t.target, 1780);
   assert.equal(t.raisedToResting, true);
+});
+
+test('losing fat takes a share off, 500 at most, and nothing from someone too light', () => {
+  const lose = { ...profile, goal: 'lose' } as const;
+  const rest = dailyTarget(lose, 80, [], 2026)!;
+  assert.ok(Math.abs(rest.goal + 1780 * 1.2 * 0.175) < 1e-9);
+  assert.equal(dailyTarget(lose, 80, [{ kind: 'run', minutes: 120, effort: 'hard' }], 2026)!.goal, -500);
+  // 180 cm: 59.9 kg is a body mass index of 18.49.
+  const light = dailyTarget(lose, 59.9, [], 2026)!;
+  assert.deepEqual([light.goal, light.tooLight], [0, true]);
+  assert.equal(dailyTarget(lose, 60, [], 2026)!.tooLight, false);
+  assert.equal(dailyTarget({ ...profile, goal: 'gain' }, 50, [], 2026)!.tooLight, false);
 });
 
 test('no target under 18', () => {

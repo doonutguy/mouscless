@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the app on the running simulated phone, opens it, checks in, and walks
-# to the food log. Then updates the app with its own button and checks the food is still
-# there. Fails when a screen doesn't show up or the app stops.
+# to the food log. Answers the home screen widget's questions. Then updates the app with its own
+# button and checks the food and the widget are still there. Fails when a screen doesn't show up or the app stops.
 set -uo pipefail
 APP=com.doonutguy.mouscless
 mkdir -p screenshots
@@ -57,9 +57,26 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb logcat -c
 open_app() { adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null; }
 installed() { adb shell dumpsys package "$APP" | grep -oE 'versionCode=[0-9]+' | head -1 | cut -d= -f2; }
+go_to() { adb shell am start -a android.intent.action.VIEW -d "mouscless://$1" "$APP" > /dev/null; }
 open_app
 
+# The how-to notes. After reading one, the rest are hidden, because they move
+# everything below them down.
+wait_for 'Today is your dashboard'
+adb exec-out screencap -p > screenshots/how-to.png
+tap 'Got it'
+wait_for 'Your performance map'
+tap 'All notes'
+wait_for 'What works without internet'
+adb exec-out screencap -p > screenshots/guide.png
+for _ in 1 2 3 4 5 6; do adb shell input swipe 500 1700 500 500 200; done
+scroll_to 'Hide them all'
+tap 'Hide them all'
+wait_for 'You have read or hidden them all'
+adb shell input keyevent BACK
+
 wait_for 'Performance'
+if screen | grep -qF 'Got it'; then fail 'A hidden note came back'; fi
 adb exec-out screencap -p > screenshots/today.png
 # The performance map waits on both sides of the calories. When neither page can
 # be found, the app moved without noticing it.
@@ -76,9 +93,15 @@ page() {
   echo lost
 }
 for way in '150 900 950 900' '950 900 150 900'; do
-  adb shell input swipe $way 500
-  sleep 2
-  now=$(page)
+  # A busy simulated phone can still lose a whole swipe. Then the calories simply
+  # stay, so swipe again. An app that lost its place fails at once.
+  for try in 1 2 3; do
+    adb shell input swipe $way 500
+    sleep 2
+    now=$(page)
+    [ "$now" = calories ] || break
+    echo "::notice title=Swipe::Swipe $try ($way) did nothing."
+  done
   [ "$now" = map ] || fail "The swipe $way ended on: $now"
   adb exec-out screencap -p > screenshots/performance.png
   tap 'Calories"'
@@ -151,7 +174,6 @@ for p in health.READ_STEPS health.READ_SLEEP health.READ_HEART_RATE health.READ_
   ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
   adb shell pm grant "$APP" "android.permission.$p" || fail "Can't allow $p"
 done
-go_to() { adb shell am start -a android.intent.action.VIEW -d "mouscless://$1" "$APP" > /dev/null; }
 go_to exercise/deadlift
 wait_for 'Bar over the middle'
 adb exec-out screencap -p > screenshots/exercise.png
@@ -163,12 +185,42 @@ adb exec-out screencap -p > screenshots/exercise-moving.png
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped while a drawing moved'
 adb shell settings put global transition_animation_scale 0
 adb shell input keyevent BACK
+go_to music
+# Far enough down that the buttons above it are in view, below the how-to note.
+scroll_to 'about 165 beats'
+tap 'Paste link'
+wait_for 'No Spotify playlist was copied'
+adb exec-out screencap -p > screenshots/music.png
+# The simulated phone has no Spotify, so this checks that Spotify's library answers.
+scroll_to 'Copy fingerprint'
+adb exec-out screencap -p > screenshots/music-setup.png
+scroll_to 'Connect"'
+tap 'Client ID'
+adb shell input text 0123456789abcdef0123456789abcdef
+adb shell input keyevent BACK
+sleep 1
+scroll_to 'Connect"'
+tap 'Connect"'
+wait_for 'Spotify app is not on this phone'
+adb exec-out screencap -p > screenshots/music-no-spotify.png
+adb shell input keyevent BACK
+# A stand-in for a scale's app puts 82.4 kg in Health Connect. It has to show up.
+adb install fake-scale.apk || fail 'The fake scale did not install'
+adb shell pm grant com.example.fakescale android.permission.health.WRITE_WEIGHT || fail "Can't allow the fake scale"
+adb shell am start -n com.example.fakescale/.MainActivity > /dev/null
+wait_for 'Weigh-in saved'
 go_to devices
 wait_for 'Read now'
 tap 'Read now'
-sleep 5
+wait_for '82.4'
 if screen | grep -qE 'did not (answer|work)'; then fail 'Health Connect could not be read'; fi
 adb exec-out screencap -p > screenshots/devices.png
+go_to body
+wait_for '82.4'
+adb exec-out screencap -p > screenshots/weight-from-scale.png
+echo '::notice title=Scale::A weigh-in from another app reached Body through Health Connect.'
+go_to devices
+wait_for 'Find a sensor'
 tap 'Find a sensor'
 sleep 4
 adb exec-out screencap -p > screenshots/find-sensor.png
@@ -187,7 +239,7 @@ move() {
 }
 move 3
 go_to 'track?kind=run'
-wait_for 'Track it with GPS'
+wait_for 'GPS is ready'
 tap 'Start'
 move 30
 adb exec-out screencap -p > screenshots/run.png
@@ -210,6 +262,49 @@ scroll_to 'text="Run'
 adb exec-out screencap -p > screenshots/today-with-run.png
 echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$((10#$metres)) km."
 
+# The home screen widget. The app is killed first, so the taps have to work without it.
+home() {
+  adb shell input keyevent HOME
+  sleep 2
+  screen | grep -qF 'Open Mouscless' && return
+  adb shell input swipe 950 1200 150 1200 200
+  sleep 2
+}
+go_to settings
+scroll_to 'Add the widget'
+tap 'Add the widget'
+sleep 4
+adb exec-out screencap -p > screenshots/widget-android-asks.png
+tap 'Add to home screen'
+sleep 3
+adb shell input keyevent BACK
+home
+wait_for 'Slept 7 hours'
+adb exec-out screencap -p > screenshots/widget.png
+adb shell am kill "$APP"
+tap 'Slept 7 hours'
+# The weight is already in, from the scale. A tap on its name goes back to it.
+wait_for '3 of 4 done'
+adb shell am kill "$APP"
+tap 'Weight, done'
+wait_for 'Fix it'
+adb exec-out screencap -p > screenshots/widget-weight.png
+adb shell am kill "$APP"
+tap 'Fix it'
+wait_for 'In the morning, after'
+adb shell input text 80
+sleep 1
+adb exec-out screencap -p > screenshots/widget-weigh-in.png
+tap 'Save'
+wait_for 'Yes, all of it'
+wait_for '3 of 4 done'
+adb exec-out screencap -p > screenshots/widget-food.png
+open_app
+wait_for 'Performance'
+scroll_to 'Checked in'
+scroll_to 'text="80'
+adb exec-out screencap -p > screenshots/today-after-widget.png
+
 # The server isn't running yet, which is the same to the app as no internet.
 tap 'Today'
 scroll_up
@@ -217,8 +312,11 @@ wait_for 'Performance'
 tap 'About you'
 wait_for 'Year of birth'
 scroll_to 'Check for updates'
+# It can sit half under the edge of the screen.
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
 tap 'Check for updates'
-wait_for 'check right now'
+scroll_to 'check right now'
 adb exec-out screencap -p > screenshots/no-internet.png
 
 python3 -u -m http.server 8000 --directory server > server.log 2>&1 &
@@ -258,6 +356,36 @@ tap 'Food'
 wait_for 'Is that everything you ate?'
 wait_for 'Almonds'
 adb exec-out screencap -p > screenshots/after-update.png
+
+# The new build is the first to draw the widget now.
+home
+wait_for '3 of 4 done'
+adb shell am kill "$APP"
+tap 'Yes, all of it'
+wait_for '4 of 4 done'
+adb exec-out screencap -p > screenshots/widget-after-update.png
+
+# Work hours and a reminder. Last, because they move the start of the diary day.
+go_to work-hours
+wait_for 'When do you work?'
+tap 'Start'
+adb shell input text 0900
+tap 'End'
+adb shell input text 1700
+sleep 1
+tap 'Save'
+wait_for 'Your work hours'
+go_to sleep
+wait_for 'Your next sleep'
+adb exec-out screencap -p > screenshots/sleep.png
+scroll_to 'Drill sergeant'
+# It can sit half under the edge of the screen.
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
+tap 'Drill sergeant'
+sleep 5
+adb exec-out screencap -p > screenshots/reminders.png
+adb shell dumpsys alarm | grep -q "NOTIFICATION_EVENT" || fail 'No reminder was planned'
 
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped after the update'
 echo "::notice title=Opened and updated on Android::A food was saved, the app updated itself from build $before to $(installed), and the food was still there."

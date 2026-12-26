@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { DiaryRow } from '@/components/diary-row';
 import { DayBars } from '@/components/gauges';
 import { Icon, KindTile } from '@/components/icon';
+import { HoldCard } from '@/components/hold-card';
 import { PlanCard } from '@/components/plan-card';
 import { colors, KIND_COLOR } from '@/components/theme';
 import { Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
@@ -62,6 +63,7 @@ export default function Train() {
   return (
     <Screen top>
       <PageTitle title="Train" />
+      {data?.plan.hold ? <HoldCard hold={data.plan.hold} /> : null}
       {data ? <PlanCard data={data.plan} day={data.day} /> : null}
       {open ? (
         <Start
@@ -93,6 +95,7 @@ export default function Train() {
         <Button label="Exercise library" icon="gym" style={styles.half} onPress={() => router.push('/library')} />
         <Button label="Ask the coach" style={styles.half} onPress={() => router.push('/coach')} />
       </Row>
+      <Button label="Study" icon="study" onPress={() => router.push('/study')} />
 
       {data && minutes > 0 ? (
         <Card>

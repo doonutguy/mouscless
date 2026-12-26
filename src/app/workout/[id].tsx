@@ -28,11 +28,12 @@ import {
 } from '@/lib/db';
 import { SESSIONS, type Drill } from '@/lib/drills';
 import { byName, LIBRARY, searchLibrary, type Exercise as Guide } from '@/lib/library/index';
+import { safeSwaps } from '@/lib/gentle';
 import { toDrill, withSwaps } from '@/lib/library/swap';
 import { listSwaps } from '@/lib/library/swap-db';
 import { formatPace, parseInRange, trim } from '@/lib/numbers';
 import { sorePlaces } from '@/lib/pain';
-import { buildSession, weekInfo } from '@/lib/plan';
+import { buildSession, hasLegWork, weekInfo } from '@/lib/plan';
 import { getSessionOfWorkout, loadPlanDay } from '@/lib/predator-db';
 import { findRecords } from '@/lib/records';
 
@@ -44,17 +45,26 @@ export default function WorkoutScreen() {
       const [workout, sets, exercises] = await Promise.all([getWorkout(d, id), listSets(d), listExercises(d)]);
       const planned = await getSessionOfWorkout(d, id);
       const day = planned && (await loadPlanDay(d, planned.day));
-      const drills =
+      const base =
         planned && day
+          ? buildSession(planned.session, planned.day, {
+              place: workout?.kind ?? 'gym',
+              checkIn: day.checkIn,
+              easyWeek: day.plan !== null && weekInfo(day.plan, planned.day).easy,
+              recentRuns: day.recentRuns,
+              recentSwims: day.recentSwims,
+              easyOn: day.plan?.easyOn,
+              tired: day.sleep.care.tired.length > 0,
+              legs: hasLegWork(day.plan, planned.day, planned.session),
+              longest: day.plan?.longest,
+              hold: day.hold !== null,
+            })
+          : null;
+      const drills =
+        planned && day && base
           ? withSwaps(
-              buildSession(planned.session, planned.day, {
-                place: workout?.kind ?? 'gym',
-                checkIn: day.checkIn,
-                easyWeek: day.plan !== null && weekInfo(day.plan, planned.day).easy,
-                recentRuns: day.recentRuns,
-                recentSwims: day.recentSwims,
-              }),
-              await listSwaps(d, planned.day, planned.session),
+              base,
+              day.hold ? [] : safeSwaps(await listSwaps(d, planned.day, planned.session), base.tired),
               sorePlaces(day.checkIn),
             ).drills
           : [];

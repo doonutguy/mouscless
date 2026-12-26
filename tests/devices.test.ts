@@ -121,10 +121,10 @@ test('heart rate is averaged between two moments', async () => {
 test('a scale fills in the weight once and never beats a typed one', async () => {
   const db = await openTestDb();
   const weights = async () => (await store.listMeasurements(db)).map((m) => m.weight_kg);
-  await devices.importWeight(db, { uid: 'a', at: START, kg: 80.234 });
+  assert.equal(await devices.importWeight(db, { uid: 'a', at: START, kg: 80.234 }), true);
   assert.deepEqual(await weights(), [80.2]);
   await store.deleteMeasurement(db, '2026-12-26');
-  await devices.importWeight(db, { uid: 'a', at: START, kg: 80.234 });
+  assert.equal(await devices.importWeight(db, { uid: 'a', at: START, kg: 80.234 }), false);
   assert.deepEqual(await weights(), [], 'a deleted weigh-in stays deleted');
   await store.saveMeasurement(db, { day: '2026-12-26', weight_kg: 79, waist_cm: 84, chest_cm: null, arm_cm: null, thigh_cm: null });
   await devices.importWeight(db, { uid: 'b', at: START, kg: 80 });

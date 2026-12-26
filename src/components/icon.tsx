@@ -47,8 +47,14 @@ const ICONS = {
   plan: both('calendar_month', 'calendar'),
   care: both('healing', 'bandage'),
   heart: both('favorite', 'heart.fill'),
+  lock: both('lock', 'lock'),
+  bed: both('bedtime', 'moon.zzz'),
+  work: both('work', 'briefcase'),
+  coffee: both('coffee', 'cup.and.saucer'),
   watch: both('watch', 'applewatch'),
   gps: both('my_location', 'location'),
+  study: both('menu_book', 'book'),
+  music: both('music_note', 'music.note'),
 };
 export type IconName = keyof typeof ICONS;
 

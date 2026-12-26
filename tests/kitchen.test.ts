@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { proteinCheck, strengthCheck, weekCheck, weightCheck, whatToEat } from '../src/lib/coach.ts';
+import { warningsFor, warningsIn, type Avoid } from '../src/lib/avoid.ts';
 import { addDays } from '../src/lib/dates.ts';
 import * as store from '../src/lib/db.ts';
 import { searchBook, type BookFood } from '../src/lib/food-book.ts';
@@ -10,8 +11,9 @@ import { INGREDIENTS, type Ingredient } from '../src/lib/ingredients.ts';
 import { RECIPES, suggestRecipes, toIdea } from '../src/lib/recipes.ts';
 import { openTestDb } from './helpers.ts';
 
+const book = JSON.parse(readFileSync(new URL('../src/lib/food-book.json', import.meta.url), 'utf8')) as BookFood[];
 const NOW = '2026-12-28';
-const kitchen = (have: Ingredient[], never: Ingredient[] = []) => ({ have: new Set(have), never: new Set(never) });
+const kitchen = (have: Ingredient[], never: Ingredient[] = [], avoid: Avoid[] = []) => ({ have: new Set(have), never: new Set(never), avoid: new Set(avoid) });
 
 test('every recipe is a sensible portion made of known ingredients', () => {
   assert.equal(new Set(RECIPES.map((r) => r.name)).size, RECIPES.length);
@@ -42,7 +44,6 @@ test('a meal that fits the calories left beats one that does not', () => {
 });
 
 test('the food book finds plain foods by whole words', () => {
-  const book = JSON.parse(readFileSync(new URL('../src/lib/food-book.json', import.meta.url), 'utf8')) as BookFood[];
   assert.ok(book.length > 5000);
   assert.equal(searchBook(book, 'raw kale', 5)[0][0], 'Kale, raw');
   assert.deepEqual(searchBook(book, 'ka', 5), []);
@@ -100,6 +101,9 @@ test('coach: weight', () => {
   assert.match(weightCheck('keep', true, 80, 0.5).title, /too much/);
   assert.match(weightCheck('lose', false, 60, 0.5).title, /before 18/);
   assert.match(weightCheck('lose', true, 80, null).title, /more weigh-ins/);
+  assert.match(weightCheck('lose', true, 55, -0.3, { tooLight: true }).title, /too light/);
+  assert.match(weightCheck('lose', true, 80, -0.5, { longDiet: true }).text, /12 weeks.*doctor/);
+  assert.match(weightCheck('gain', true, 80, 0.3, { longDiet: true }).title, /Right on course/);
 });
 
 test('coach: training week', () => {
@@ -127,4 +131,75 @@ test('the wrong starter steak is fixed, but never the person\'s own numbers', as
   };
   assert.equal(await steakAfter(257), 183);
   assert.equal(await steakAfter(240), 240);
+});
+
+const ALL = Object.keys(INGREDIENTS) as Ingredient[];
+
+test('an avoided group is nowhere in the recipes, not even in the words', () => {
+  for (const what of ['nuts', 'pork', 'alcohol'] as const) {
+    const ideas = suggestRecipes(kitchen(ALL, [], [what]), null);
+    assert.ok(ideas.length > 25);
+    for (const { recipe, uses } of ideas) {
+      for (const text of [recipe.name, recipe.also ?? '', ...recipe.steps, ...uses.map((u) => INGREDIENTS[u.key][0])]) {
+        assert.ok(!warningsIn(text).some((w) => w.what === what && w.sure), `${recipe.name}: ${text}`);
+      }
+    }
+  }
+  const nutFree = suggestRecipes(kitchen(ALL, [], ['nuts']), null);
+  assert.ok(!nutFree.some((i) => ['Apple with peanut butter', 'Date energy bites'].includes(i.recipe.name)));
+  for (const meal of ['breakfast', 'main', 'snack']) assert.ok(nutFree.some((i) => i.recipe.meal === meal));
+});
+
+test('every ingredient that is a nut is marked as one', () => {
+  for (const key of ALL) {
+    const named = warningsIn(INGREDIENTS[key][0]).some((w) => w.what === 'nuts' && w.sure);
+    const left = suggestRecipes(kitchen(ALL, [], ['nuts']), null).some((i) => i.uses.some((u) => u.key === key));
+    assert.ok(!(named && left), key);
+  }
+});
+
+test('names give away nuts, pork and alcohol', () => {
+  const read = (name: string) => warningsIn(name).map((w) => `${w.what}${w.sure ? '' : '?'}`).join(' ');
+  for (const [name, expected] of [
+    ['Almonds', 'nuts'], ['Peanut butter', 'nuts'], ['Nuts, pine nuts, dried', 'nuts'], ['Oil, peanut, salad or cooking', 'nuts'],
+    ['Pâte à tartiner aux noisettes', 'nuts'], ['Cacahuètes grillées', 'nuts'], ['Hazelnut chocolate', 'nuts'],
+    ['Pesto', 'nuts?'], ['Dark chocolate', ''], ['Doughnuts, cake-type, plain', ''], ['Snacks, granola bars, hard, plain', 'nuts?'],
+    ['Coconut milk', ''], ['Spices, nutmeg, ground', ''], ['Squash, winter, butternut, raw', ''], ['Chicken breast, cooked', ''], ['Whey protein powder', ''],
+    ['Pork, fresh, ground, raw', 'pork'], ['Ham sandwich', 'pork'], ['Bacon, turkey, microwaved', 'pork?'], ['Salami, cooked, beef', 'pork?'],
+    ['Hamburger', ''], ['Collards, raw', ''], ['Bacon, meatless', ''],
+    ['Red wine', 'alcohol'], ['Beer, light', 'alcohol'], ['Vinegar, red wine', ''], ['Root beer', ''], ['Beer, non-alcoholic', 'alcohol?'], ['Ginger, raw', ''],
+  ]) assert.equal(read(name), expected, name);
+});
+
+test('the food book has no nut that slips through', () => {
+  const missed = book.filter(([name]) => /peanut|almond|walnut|cashew|pecan|pistachio|hazelnut|macadamia|^nuts,/i.test(name) && !/^nuts, coconut/i.test(name))
+    .filter(([name]) => !warningsFor({ name }, new Set<Avoid>(['nuts'])).some((w) => w.sure));
+  assert.deepEqual(missed, []);
+});
+
+test('foods to avoid are kept, and an old backup does not switch them off', async () => {
+  const db = await openTestDb();
+  await store.setAvoided(db, 'nuts', true);
+  await store.setAvoided(db, 'pork', true);
+  await store.setAvoided(db, 'pork', false);
+  assert.deepEqual(await store.getAvoided(db), new Set(['nuts']));
+  const text = await store.exportBackup(db);
+  const old = JSON.parse(text);
+  old.version = 10;
+  delete old.tables.avoided;
+  await store.restoreBackup(db, store.readBackup(JSON.stringify(old)));
+  assert.deepEqual(await store.getAvoided(db), new Set(['nuts']));
+  const fresh = await openTestDb();
+  await store.restoreBackup(fresh, store.readBackup(text));
+  assert.deepEqual((await store.getKitchen(fresh)).avoid, new Set(['nuts']));
+});
+
+test('cheap recipes come before expensive ones with as much to buy', () => {
+  const ideas = suggestRecipes(kitchen(ALL), null).filter((i) => i.recipe.meal === 'main');
+  assert.ok(ideas.findLastIndex((i) => i.pricey === 0) < ideas.findIndex((i) => i.pricey > 0));
+  for (const name of ['Lentil soup', 'Egg fried rice', 'Tuna pasta', 'Chicken rice bowl', 'Chickpea spinach curry']) {
+    assert.equal(ideas.find((i) => i.recipe.name === name)!.pricey, 0, name);
+  }
+  // What is already at home still wins from what has to be bought.
+  assert.equal(suggestRecipes(kitchen(['salmon', 'rice']), null)[0].recipe.name, 'Baked salmon with rice');
 });

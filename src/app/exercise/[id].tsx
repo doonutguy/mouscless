@@ -1,8 +1,9 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
-import { Amount, describeGear, ExerciseRow, lastTime, LEVEL_LABEL, Mistakes, Sources, SPORT_LABEL, Steps } from '@/components/exercise';
+import { Amount, describeGear, ExerciseRow, lastTime, LEVEL_LABEL, Mistakes, SPORT_LABEL, Steps } from '@/components/exercise';
 import { Figure } from '@/components/figure';
 import { AREA_LABEL } from '@/components/labels';
+import { Sources } from '@/components/proof';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { listSets, type Db } from '@/lib/db';
