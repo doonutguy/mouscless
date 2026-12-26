@@ -19,7 +19,7 @@ const HOURS = [4, 5, 6, 7, 8, 9];
 
 /** Below this height the names of the items go, and then the calories. The answers always keep room for a thumb. */
 const ROOM_FOR_NAMES = 200;
-const ROOM_FOR_HEADER = 145;
+const ROOM_FOR_HEADER = 155;
 
 type Press = { tap: Tap } | { open: string };
 const press = (p: Press) =>
@@ -169,15 +169,15 @@ function Header({ day, food }: Daily) {
   const aim = food.target === null ? null : roundTarget(food.target);
   const left = aim === null ? null : aim - food.eaten;
   return (
-    <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent', height: 42 }}>
+    <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent', height: 50 }}>
       <FlexWidget
         clickAction="OPEN_URI"
         clickActionData={{ uri: 'mouscless://' }}
         accessibilityLabel="Open Mouscless"
         style={{ flex: 1, width: 0, height: 'match_parent', justifyContent: 'center' }}>
-        <Say text={formatLongDay(day)} size={13} color={colors.accent} font={FONT.bold} style={{ lineHeight: 15 }} />
+        <Say text={formatLongDay(day)} size={13} color={colors.accent} font={FONT.bold} />
         <FlexWidget style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
-          <Say text={kcal(left === null ? food.eaten : Math.abs(left))} size={28} font={FONT.score} style={{ lineHeight: 28 }} />
+          <Say text={kcal(left === null ? food.eaten : Math.abs(left))} size={26} font={FONT.score} />
           <Say text={left === null ? ' kcal eaten' : left >= 0 ? ' kcal left' : ' kcal over'} size={14} color={colors.quiet} style={{ marginBottom: 2 }} />
         </FlexWidget>
       </FlexWidget>

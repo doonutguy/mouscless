@@ -45,6 +45,16 @@ tap() {
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
+# Temporary: prints a picture in the log.
+pip install --break-system-packages -q pillow
+show() {
+  python3 -c "
+import base64, io, sys
+from PIL import Image
+im = Image.open('screenshots/$1.png').convert('RGB'); im.thumbnail((720, 1600))
+b = io.BytesIO(); im.save(b, 'JPEG', quality=70)
+print('PICTURE $1', base64.b64encode(b.getvalue()).decode())" || true
+}
 adb install mouscless.apk || fail 'Install failed'
 adb shell pm grant "$APP" android.permission.CAMERA
 # On a real phone Android asks for this once, with a switch in its settings.
@@ -281,23 +291,29 @@ adb shell input keyevent BACK
 home
 wait_for 'Slept 7 hours'
 adb exec-out screencap -p > screenshots/widget.png
+show widget # temporary
 adb shell am kill "$APP"
 tap 'Slept 7 hours'
-wait_for 'Type it'
-wait_for '2 of 4 done'
+# The weight is already in, from the scale. A tap on its name goes back to it.
+wait_for '3 of 4 done'
+adb shell am kill "$APP"
+tap 'Weight, done'
+wait_for 'Fix it'
 adb exec-out screencap -p > screenshots/widget-weight.png
 adb shell am kill "$APP"
-tap 'Type it'
+tap 'Fix it'
 wait_for 'Your day on the home screen'
 tap 'Got it'
 wait_for 'In the morning, after'
 adb shell input text 80
 sleep 1
 adb exec-out screencap -p > screenshots/widget-weigh-in.png
+show widget-weigh-in # temporary
 tap 'Save'
 wait_for 'Yes, all of it'
 wait_for '3 of 4 done'
 adb exec-out screencap -p > screenshots/widget-food.png
+show widget-food # temporary
 open_app
 wait_for 'Performance'
 scroll_to 'Checked in'
@@ -363,6 +379,7 @@ adb shell am kill "$APP"
 tap 'Yes, all of it'
 wait_for '4 of 4 done'
 adb exec-out screencap -p > screenshots/widget-after-update.png
+show widget-after-update # temporary
 
 # Work hours and a reminder. Last, because they move the start of the diary day.
 go_to work-hours
