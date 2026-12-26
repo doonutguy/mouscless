@@ -38,6 +38,7 @@ export default function Settings() {
   return (
     <Screen>
       <ProfileForm key={restored} db={db} profile={data.profile} />
+      <Button label="Work and sleep hours" icon="bed" onPress={() => router.push('/work-hours')} />
       <Button label="Devices" icon="watch" onPress={() => router.push('/devices')} />
       <BackupCard
         db={db}

@@ -217,6 +217,9 @@ wait_for 'Performance'
 tap 'About you'
 wait_for 'Year of birth'
 scroll_to 'Check for updates'
+# It can sit half under the edge of the screen.
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
 tap 'Check for updates'
 wait_for 'check right now'
 adb exec-out screencap -p > screenshots/no-internet.png
@@ -258,6 +261,28 @@ tap 'Food'
 wait_for 'Is that everything you ate?'
 wait_for 'Almonds'
 adb exec-out screencap -p > screenshots/after-update.png
+
+# Work hours and a reminder. Last, because they move the start of the diary day.
+go_to work-hours
+wait_for 'When do you work?'
+tap 'Start'
+adb shell input text 0900
+tap 'End'
+adb shell input text 1700
+sleep 1
+tap 'Save'
+wait_for 'Your work hours'
+go_to sleep
+wait_for 'Your next sleep'
+adb exec-out screencap -p > screenshots/sleep.png
+scroll_to 'Drill sergeant'
+# It can sit half under the edge of the screen.
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
+tap 'Drill sergeant'
+sleep 5
+adb exec-out screencap -p > screenshots/reminders.png
+adb shell dumpsys alarm | grep -q "NOTIFICATION_EVENT" || fail 'No reminder was planned'
 
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped after the update'
 echo "::notice title=Opened and updated on Android::A food was saved, the app updated itself from build $before to $(installed), and the food was still there."

@@ -3,8 +3,35 @@ export type Day = string;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function dayOf(date: Date): Day {
+/** The date on a wall calendar. */
+export function calendarDay(date: Date): Day {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * When a diary day begins, in minutes from its midnight. Negative is the
+ * evening before. Someone who works at night eats, works and trains between two
+ * sleeps, and midnight would cut that in two. Set from the work hours.
+ */
+let turnOf: ((day: Day) => number) | null = null;
+
+export function setDayTurns(turns: typeof turnOf) {
+  turnOf = turns;
+}
+
+/** The time so many minutes after this day's midnight, by the clock on the wall. */
+export function timeOn(day: Day, minutes: number): Date {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d, 0, Math.round(minutes));
+}
+
+/** The diary day this moment belongs to. */
+export function dayOf(date: Date): Day {
+  const day = calendarDay(date);
+  if (!turnOf) return day;
+  const begun = (d: Day) => timeOn(d, turnOf!(d)) <= date;
+  const after = addDays(day, 1);
+  return begun(after) ? after : begun(day) ? day : addDays(day, -1);
 }
 
 export function today(): Day {
@@ -20,7 +47,7 @@ function atNoon(day: Day): Date {
 export function addDays(day: Day, count: number): Day {
   const date = atNoon(day);
   date.setDate(date.getDate() + count);
-  return dayOf(date);
+  return calendarDay(date);
 }
 
 export function daysBetween(from: Day, to: Day): number {

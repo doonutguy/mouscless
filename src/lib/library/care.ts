@@ -23,6 +23,8 @@ export const CARE_AND_MOBILITY: Exercise[] = [
     ['Kneel and sit back on your heels.', 'Reach your arms forward and rest your head down.', 'Breathe into your back.'], [['Sore knees', 'Put a pillow between backside and heels.']], { kind: 'stretch', each: '45 s', loads: ['knee'] }),
   e('cobra', 'Cobra', 'back', 1, [], 'Bends the back the other way after sitting', 'cobra',
     ['Lie on your belly, hands beside your chest.', 'Push your chest up and leave your hips on the floor.', 'Go only as high as feels good.'], [['Pushing into pain', 'If it runs down your leg, stop and see a professional.']], { kind: 'move', each: '8 slow reps' }),
+  e('standback', 'Standing back bend', 'back', 1, [], 'Bends the back the other way during a long sitting day', null,
+    ['Stand up, hands on your lower back, knees straight.', 'Lean back a little and look up.', 'Come back. Do it slowly, 8 times.'], [['Pushing into pain', 'Go only as far as feels good. If it runs down your leg, stop and see a professional.']], { kind: 'move', each: '8 slow reps' }),
   e('openbook', 'Open book', 'back', 1, [], 'Turning in your upper back', 'openbook',
     ['Lie on your side, knees bent, arms in front. The drawing looks down on you.', 'Open the top arm to the other side and follow it with your eyes.', 'Breathe out, then close the book.'], [['Knees slide apart', 'Hold a pillow between them.']], { kind: 'move', each: '6 each side', loads: ['shoulder', 'back'] }),
   // Shoulders and arms
@@ -45,6 +47,8 @@ export const CARE_AND_MOBILITY: Exercise[] = [
     ['Sit with your knees bent and feet wide.', 'Drop both knees to one side, then the other.', 'Lean on your hands to make it easier.'], [['Forcing the knee down', 'It should come from the hip. Knee pain means stop.']], { each: '8 each side', aka: ['90 90', 'windshield wipers'] }),
   e('couch', 'Front of the hip stretch', 'hips', 1, [], 'Hip flexors, tight from sitting', 'hipflexor',
     ['Kneel on one knee with something soft under it.', 'Squeeze your backside.', 'Then lean forward a little.'], [['Arching your back', 'Squeeze first, then lean. You need less than you think.']], { kind: 'stretch', each: '30 s each side', loads: ['hip', 'knee'], aka: ['hip flexor stretch', 'couch stretch'] }),
+  e('standhip', 'Standing front of the hip stretch', 'hips', 1, [], 'Hip flexors, tight from sitting, without kneeling', null,
+    ['Take a long step forward and keep the back leg almost straight.', 'Squeeze the backside on the back leg.', 'Push your hips forward until the front of that hip pulls.'], [['Arching your back', 'Squeeze first. Ribs stay down.']], { kind: 'stretch', each: '30 s each side', loads: ['hip'] }),
   e('pigeon', 'Pigeon stretch', 'hips', 2, [], 'Outside of the hip and backside', 'pigeon',
     ['From hands and knees, put one shin across in front of you.', 'Slide the other leg back.', 'Lean forward over your shin.'], [['Pressure in the knee', 'Lie on your back instead, ankle on the other knee, and pull the leg toward you.']], { kind: 'stretch', each: '30 s each side', loads: ['hip', 'knee'], easier: ['hipswitch'] }),
   e('butterfly90', 'Butterfly stretch', 'hips', 1, [], 'Inner thighs', 'butterfly90',

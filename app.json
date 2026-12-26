@@ -33,6 +33,7 @@
       "expo-router",
       "expo-sqlite",
       "expo-sharing",
+      ["expo-notifications", { "icon": "./assets/images/notification.png", "color": "#C6FF33" }],
       ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
       [
         "expo-location",

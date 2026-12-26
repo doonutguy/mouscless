@@ -8,6 +8,8 @@ A training and food diary for your phone. It covers:
 - A food log with calories and protein, everyday foods built in, a barcode scanner, and your own foods and meals
 - A score from 0 to 100 for twelve qualities, from strength to top speed, that comes only from tests, logged training and check-ins
 - A 12-week training plan that mixes weights, running, swimming, calisthenics and climbing, with a short daily routine for neck, back and joints and a day to loosen up
+- A "go easy on" switch for knees, lower back and neck, that picks kinder exercises, and a 2-minute desk break
+- A question about weakness and numbness when your back or neck hurts. Hard training waits until a doctor has looked at it
 - A performance map: six sides drawn from the twelve scores, one swipe from the calories
 - A pain check that leaves out exercises for a sore area and says when to see a professional
 - Recipes from what is in your kitchen, that fit the calories you have left
@@ -15,6 +17,9 @@ A training and food diary for your phone. It covers:
 - A swap button for an exercise that is too hard, hurts, or needs something you don't have
 - A coach on the phone that answers typed questions from that library and from your diary, with fixed rules, and says when it doesn't know
 - A daily report with your own question, to copy and paste into a coach project in the Claude app
+- A sleep plan around your work hours, also for night shifts and changes of shift: when to sleep, train and have the last coffee, with optional reminders, from gentle to drill sergeant
+- Daily blocks, such as a side job or a call: they get a spot around sleep, work and training, and a protected one is never moved for training
+- A day that follows your sleep instead of midnight, so one night shift with its meals and training stays on one day
 - A daily calorie target that follows your training and learns from your weight trend
 
 Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). The daily report is only copied to the clipboard when you tap the button, and it goes nowhere until you paste it. Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
@@ -56,6 +61,8 @@ The calorie target is resting burn (Mifflin-St Jeor), plus everyday movement, pl
 The starter foods use USDA FoodData Central values (SR Legacy, public domain).
 
 The marks for each quality score are in `src/lib/qualities.ts`, with a source or a note that they are our own. A result counts for 90 days. For neck, back and joints, pain sets the highest score you can get. The plan is in `src/lib/plan.ts` and the exercises in `src/lib/drills.ts`. The pain limits in `src/lib/pain.ts` are ours, and stricter than the ones used in rehab studies, because nobody is watching. They are not a diagnosis.
+
+The sleep plan is in `src/lib/shifts.ts`. A diary day begins in the middle of the planned sleep before it, and has the date that most of the waking hours fall on. Without work hours it begins at midnight. The studies behind the plan are listed in the app. The exact minutes are ours.
 
 The exercise library is our own text and our own drawings. A drawing is a list of poses in `src/lib/library/moves.ts`, and `figure.ts` works out the elbows and knees. Doses and articles name the study or guideline they rest on (`sources.ts`), or say that they are common coaching practice. No coach or physio has checked them. The coach matches words (`src/lib/ask.ts`). It is not an AI model, and nothing leaves the phone.
 

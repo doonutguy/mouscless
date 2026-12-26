@@ -34,6 +34,8 @@ export type ReportData = {
   measured: Measurement | null;
   score: PredatorScore | null;
   question: string;
+  /** Work and planned sleep of the day, in words. */
+  shift: string[];
 };
 
 const KIND: Record<TrainingKind, string> = {
@@ -94,7 +96,7 @@ function food(d: ReportData): string[] {
   ];
 }
 
-function feeling({ checkIn, device }: ReportData): string[] {
+function feeling({ checkIn, device, shift }: ReportData): string[] {
   const lines: string[] = [];
   if (checkIn) {
     lines.push(`- Energy: ${checkIn.energy} out of 10`);
@@ -106,7 +108,7 @@ function feeling({ checkIn, device }: ReportData): string[] {
   if (sleep !== null) lines.push(`- Sleep: ${trim(sleep)} hours`);
   if (device?.resting_bpm) lines.push(`- Resting heart rate: ${whole(device.resting_bpm)}`);
   if (device?.steps) lines.push(`- Steps: ${whole(device.steps)}`);
-  return lines.length > 0 ? lines : ['I did not check in.'];
+  return [...(lines.length > 0 ? lines : ['I did not check in.']), ...shift.map((s) => `- ${s}`)];
 }
 
 function aboutMe({ day, profile, weight, weightChange }: ReportData): string[] {

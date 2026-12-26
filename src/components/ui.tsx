@@ -290,3 +290,24 @@ const styles = StyleSheet.create({
   stepButton: { width: 72, minHeight: 58 },
   stepInput: { fontFamily: FONT.score, minHeight: 58, fontSize: 34, lineHeight: 40, textAlign: 'center' },
 });
+
+/** One line that can be ticked on and off. */
+export function Tick({ label, on, locked = false, onPress }: { label: string; on: boolean; locked?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: on, disabled: locked }}
+      disabled={locked}
+      onPress={onPress}
+      style={[tick.line, on && { backgroundColor: colors.text }]}>
+      <T bold={on} style={[tick.label, on && { color: colors.background }]}>{label}</T>
+      {on ? <Icon name="check" color={colors.background} size={22} /> : null}
+    </Pressable>
+  );
+}
+
+const tick = StyleSheet.create({
+  line: { flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.field },
+  label: { flex: 1 },
+});

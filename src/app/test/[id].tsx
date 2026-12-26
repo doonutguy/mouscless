@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { HoldCard } from '@/components/hold-card';
 import { AREA_LABEL, describeResult } from '@/components/labels';
 import { Button, Card, DayPicker, Field, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
@@ -10,10 +11,12 @@ import { formatDay, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { formatPace, parseInRange, trim } from '@/lib/numbers';
 import { sorePlaces } from '@/lib/pain';
-import { addResult, deleteResult, listCheckIns, listResults } from '@/lib/predator-db';
+import { addResult, deleteResult, getPlan, listCheckIns, listSigns, listResults, loadPlanDay } from '@/lib/predator-db';
+import { isLowDay } from '@/lib/plan';
+import { holdOf } from '@/lib/signs';
 import { findTest } from '@/lib/qualities';
 
-const load = async (db: Db) => ({ results: await listResults(db), checkIns: await listCheckIns(db) });
+const load = async (db: Db) => ({ results: await listResults(db), checkIns: await listCheckIns(db), plan: await getPlan(db), sleep: (await loadPlanDay(db, today())).sleep, hold: holdOf(await listSigns(db)) });
 
 export default function TestScreen() {
   const test = findTest(useLocalSearchParams<{ id: string }>().id);
@@ -31,6 +34,12 @@ export default function TestScreen() {
   const mine = data.results.filter((r) => r.test === test.id).reverse();
   const sore = sorePlaces(data.checkIns.find((c) => c.day === today()) ?? null).filter((a) => test.loads.includes(a));
 
+  const careful = (data.plan?.easyOn ?? []).filter((a) => test.loads.includes(a));
+
+  const tired =
+    (test.allOut || test.quality === 'explosiveness') &&
+    (data.sleep.care.tired.length > 0 || isLowDay(data.checkIns.find((c) => c.day === today()) ?? null));
+
   const save = async () => {
     const number = parseInRange(value, low, high);
     if (number === null) return setProblem(`Type a number from ${trim(low)} to ${trim(high)}.`);
@@ -44,12 +53,25 @@ export default function TestScreen() {
   };
 
   return (
-    <Screen footer={sore.length > 0 ? undefined : <Button label="Save result" kind="main" disabled={saving} onPress={save} />}>
+    <Screen footer={sore.length > 0 || data.hold || (tired && day === today()) ? undefined : <Button label="Save result" kind="main" disabled={saving} onPress={save} />}>
       <Stack.Screen options={{ title: test.name }} />
+      {data.hold ? <HoldCard hold={data.hold} ending={{ db, onClear: reload }} /> : null}
       {sore.length > 0 ? (
         <Card>
           <T size="heading" tone="danger">Not today</T>
           <T>{`This test loads a place that hurts: ${sore.map((a) => AREA_LABEL[a].toLowerCase()).join(', ')}. You don’t race a car with a flat tire. Come back when the pain is 3 or less.`}</T>
+        </Card>
+      ) : null}
+      {tired && sore.length === 0 && !data.hold ? (
+        <Card>
+          <T size="heading" tone="accent">Not today, you are tired</T>
+          <T>A tired body is clumsy, and this test asks for everything. Sleep first. A result from an earlier day can still go in: pick that day below.</T>
+        </Card>
+      ) : null}
+      {careful.length > 0 && sore.length === 0 && !data.hold ? (
+        <Card>
+          <T size="heading">{`Go easy on your ${careful.map((a) => AREA_LABEL[a].toLowerCase()).join(' and ')}`}</T>
+          <T>This test asks a lot of it. Skipping is fine: the side stays a question mark, not a zero. If you do it, warm up well and stop when pain goes over 3.</T>
         </Card>
       ) : null}
       <Card>
@@ -66,7 +88,7 @@ export default function TestScreen() {
             : 'Stop at any sharp pain.'}
         </T>
       </Card>
-      {sore.length > 0 ? null : (
+      {sore.length > 0 || data.hold ? null : (
         <Card>
           <DayPicker day={day} onChange={setDay} />
           {test.stopwatch ? <Stopwatch onStop={(s) => setValue(String(s))} /> : null}

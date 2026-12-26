@@ -9,6 +9,8 @@ import { listCheckIns, loadScoreInput } from './predator-db.ts';
 import { predatorScore } from './qualities.ts';
 import { findRecords } from './records.ts';
 import type { ReportData, ReportEntry } from './report.ts';
+import { getSchedule } from './shift-db.ts';
+import { shiftWords } from './shifts.ts';
 import { weeklyChange } from './trend.ts';
 
 /** Runs on every start, so it doesn't matter which version came before. */
@@ -27,7 +29,7 @@ export async function saveQuestion(db: Db, day: Day, question: string) {
 }
 
 export async function loadReport(db: Db, day: Day): Promise<ReportData> {
-  const [{ profile, weight, target, entries }, diary, sets, food, fullDay, weighIns, measurements, checkIns, deviceDays, scoreInput, question] =
+  const [{ profile, weight, target, entries }, diary, sets, food, fullDay, weighIns, measurements, checkIns, deviceDays, scoreInput, question, schedule] =
     await Promise.all([
       loadDayTarget(db, day),
       listDiarySince(db, addDays(day, -6)),
@@ -40,6 +42,7 @@ export async function loadReport(db: Db, day: Day): Promise<ReportData> {
       listDeviceDays(db, day),
       loadScoreInput(db),
       getQuestion(db, day),
+      getSchedule(db),
     ]);
   const { recordSets } = findRecords(sets);
   const withDetails: ReportEntry[] = [];
@@ -71,5 +74,6 @@ export async function loadReport(db: Db, day: Day): Promise<ReportData> {
     measured: measurements.find((m) => m.day === day) ?? null,
     score: scoreInput && predatorScore(scoreInput, day),
     question,
+    shift: schedule ? shiftWords(schedule, day) : [],
   };
 }

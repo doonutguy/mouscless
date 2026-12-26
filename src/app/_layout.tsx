@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { colors, FONT } from '@/components/theme';
 import { Button, Card, Screen, T } from '@/components/ui';
+import { Reminders } from '@/devices/reminders';
 import { DeviceSync } from '@/devices/sync';
 import { migrate } from '@/lib/db';
 
@@ -45,6 +46,7 @@ export default function RootLayout() {
           <Stack.Screen name="add-food" options={{ title: 'Add food' }} />
           <Stack.Screen name="predator" options={{ title: 'Predator' }} />
           <Stack.Screen name="quality/[id]" options={{ title: '' }} />
+          <Stack.Screen name="signs" options={{ title: 'Weak or numb?' }} />
           <Stack.Screen name="test/[id]" options={{ title: '' }} />
           <Stack.Screen name="session/[key]" options={{ title: '' }} />
           <Stack.Screen name="plan" options={{ title: 'My plan' }} />
@@ -56,8 +58,12 @@ export default function RootLayout() {
           <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
           <Stack.Screen name="swap/[id]" options={{ title: 'Swap' }} />
           <Stack.Screen name="report" options={{ title: 'Daily report' }} />
+          <Stack.Screen name="sleep" options={{ title: 'Sleep and work' }} />
+          <Stack.Screen name="blocks" options={{ title: 'Daily blocks' }} />
+          <Stack.Screen name="work-hours" options={{ title: 'Work hours' }} />
           <Stack.Screen name="settings" options={{ title: 'About you' }} />
         </Stack>
+        <Reminders />
       </SQLiteProvider>
       <StatusBar style="light" />
     </ThemeProvider>
