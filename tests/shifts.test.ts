@@ -36,6 +36,9 @@ test('a night shift belongs to the day it ends on, with the sleep before it', ()
   assert.equal(text(p.next), '13:45-21:45');
   assert.equal(text(p.train), '08:00-11:45');
   assert.equal(p.train?.when, 'after');
+  // Bed at 13:45: hard training ends 4 hours before, easy training 2.
+  assert.equal(clock(p.hardUntil!), '09:45');
+  assert.equal(planDay(worker, '2026-05-13').hardUntil, null);
   assert.equal(clock(p.coffee!), '04:45');
   const early = planDay({ ...worker, sleep: { ...USUAL_SLEEP, nights: 'after' } }, '2026-06-10');
   assert.equal(text(early.sleep), '08:00-16:00');

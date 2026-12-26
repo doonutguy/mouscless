@@ -37,6 +37,14 @@ export function Line({ icon, label, value, color = colors.text }: { icon: IconNa
   );
 }
 
+/** Hard training close to bed costs sleep, easy training doesn't. */
+export function hardText({ train, hardUntil }: DayPlan): string | null {
+  if (!train || hardUntil === null) return null;
+  return hardUntil - train.start < 30
+    ? 'Bed is close, so train easy today: technique, a light swim or jog, mobility.'
+    : `Finish hard training by ${clock(hardUntil)}. Your engine needs about 4 hours to cool down before bed. Easy training can go on longer.`;
+}
+
 /** The day as a list of times, in the order they happen. */
 export function DayLines({ plan, hold }: { plan: DayPlan; /** Hard training waits for a doctor. */ hold: boolean }) {
   const straightOn = plan.until < plan.next.start;
@@ -64,7 +72,13 @@ export function DayLines({ plan, hold }: { plan: DayPlan; /** Hard training wait
     ...(straightOn ? [{ at: plan.until, line: { icon: 'work' as const, label: 'First night shift', value: clock(plan.until) } }] : []),
     { at: plan.next.start, line: { icon: 'bed', label: plan.next.nap ? 'Nap before work' : 'Sleep', value: span(plan.next), color: colors.accent } },
   ];
-  return <>{lines.sort((a, b) => a.at - b.at).map(({ line }, i) => <Line key={i} {...line} />)}</>;
+  const hard = hold ? null : hardText(plan);
+  return (
+    <>
+      {lines.sort((a, b) => a.at - b.at).map(({ line }, i) => <Line key={i} {...line} />)}
+      {hard ? <T size="small" tone="quiet">{hard}</T> : null}
+    </>
+  );
 }
 
 /** On the first screen: today's times, or the way to set them up. */

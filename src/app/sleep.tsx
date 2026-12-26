@@ -188,13 +188,13 @@ function ReminderCard({ db, saved, onSaved }: { db: Db; saved: ReminderSettings;
           <Button label="Open app settings" onPress={() => Linking.openSettings()} />
         </>
       ) : (
-        <T size="small" tone="quiet">Silent during your planned sleep. They work without internet, and Android can be some minutes late, so keep your alarm clock for waking up. Open the app at least once a week, or they stop.</T>
+        <T size="small" tone="quiet">Silent during your planned sleep. Too much? Turn it down to Gentle any time. They work without internet, and Android can be some minutes late, so keep your alarm clock for waking up. Open the app at least once a week, or they stop.</T>
       )}
     </Card>
   );
 }
 
-const READING: SourceId[] = ['nightsleep', 'nightfield', 'nighttime', 'nightguide', 'nightrisk', 'coffee', 'lateexercise', 'sleeploss'];
+const READING: SourceId[] = ['nightsleep', 'nightfield', 'nighttime', 'nightguide', 'nightrisk', 'nightheart', 'nightsun', 'coffee', 'latehard', 'lateexercise', 'sleeploss'];
 
 function NightCard() {
   const [open, setOpen] = useState(false);
@@ -203,8 +203,9 @@ function NightCard() {
       <T size="heading">Living with night shifts</T>
       <T bold>This week</T>
       <T>Light wakes you up like a second coffee: use bright light in the first half of the shift, and keep it dim on the way to bed. Eat your real meals before and after work, and only something small at night. Too sleepy to drive? Don’t. Take a 20-minute nap or a ride.</T>
+      <T size="small" tone="quiet">The proof behind night-shift advice is thin, and few studies looked at younger night workers. If another rhythm works better for you, keep yours.</T>
       <T bold>For months</T>
-      <T>Keep the same hours on every work day, and stay up late on days off, so your body doesn’t fly to another time zone each week. Years of night work are linked to heart disease, type 2 diabetes and probably some cancers. Sleep, food and training lower part of that risk, but not all of it. Tell your doctor that you work nights and get regular checks.</T>
+      <T>Keep the same hours on every work day, and stay up late on days off, so your body doesn’t fly to another time zone each week. Years of night work are linked to heart disease, type 2 diabetes and probably some cancers. Sleep, food and training lower part of that risk, but not all of it. Tell your doctor that you work nights and get regular check-ups. Shift workers also have slightly less vitamin D, so ask if a blood test makes sense before you buy pills.</T>
       <T bold>When to get help</T>
       <T>If you still can’t sleep when you have the chance, or you nod off at work or at the wheel, see a doctor. Trouble from shift work is a known sleep disorder, and it can be treated.</T>
       <Button label={open ? 'Hide the studies' : 'Where this comes from'} onPress={() => setOpen(!open)} />

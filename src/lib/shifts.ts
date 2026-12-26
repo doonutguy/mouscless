@@ -7,7 +7,7 @@
  *   (Isherwood and others 2020, Cheng and others 2022) or soon after work
  *   (Barger and others 2024, where that did at least as well).
  * - Between night shifts, a middle way: late nights on days off (NIOSH).
- * - A nap before the first night (AASM 2025).
+ * - A nap before the first night (AASM 2026).
  * The exact minutes are ours.
  */
 import { addDays, timeOn, weekOf, type Day } from './dates.ts';
@@ -162,8 +162,10 @@ export function sleepWindow(s: Schedule, day: Day): { from: Date; to: Date } {
 
 const length = (t: Span) => t.end - t.start;
 
-/** Hard training needs time to wear off before bed. */
+/** Easy training can go on until 2 hours before bed. */
 const CALM = 120;
+/** Hard training should end 4 hours before it (Leota and others 2025). Advice, because nobody tested night workers. */
+const CALM_HARD = 240;
 const WAKE_UP = 60;
 
 export type TrainTime = Span & { when: 'before' | 'after' | 'free' };
@@ -224,6 +226,8 @@ export type DayPlan = {
   work: Shift[];
   nap: Span | null;
   train: TrainTime | null;
+  /** When the hard part of training should be over. Null when any training that fits is fine. */
+  hardUntil: number | null;
   coffee: number | null;
   /** The first real sleep after this day begins, in minutes from this day's midnight. */
   next: Sleep;
@@ -269,6 +273,7 @@ export function planDay(s: Schedule, day: Day): DayPlan {
   // Shown up to where the next block begins.
   for (const { at } of blocks) if (train && at && at.start > train.start) train = { ...train, end: Math.min(train.end, at.start) };
 
+  const hardUntil = next.start + skip * DAY - CALM_HARD;
   const night = work.some((w) => w.night);
   return {
     day,
@@ -276,6 +281,7 @@ export function planDay(s: Schedule, day: Day): DayPlan {
     work,
     nap,
     train,
+    hardUntil: train && train.end > hardUntil ? hardUntil : null,
     coffee: lastCoffee(s, day),
     next: { ...next, start: next.start + skip * DAY, end: next.end + skip * DAY },
     until,
