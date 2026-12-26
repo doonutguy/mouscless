@@ -42,6 +42,7 @@ export default function Settings() {
       <ProfileForm key={restored} db={db} profile={data.profile} weight={data.weight} />
       <AvoidCard db={db} avoid={data.avoid} onChange={reload} />
       <Button label="Devices" icon="watch" onPress={() => router.push('/devices')} />
+      <Button label="The proof behind the advice" onPress={() => router.push('/proof')} />
       <BackupCard
         db={db}
         onRestored={async () => {

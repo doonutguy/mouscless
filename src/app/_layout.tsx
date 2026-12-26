@@ -65,6 +65,7 @@ export default function RootLayout() {
           <Stack.Screen name="library" options={{ title: 'Exercise library' }} />
           <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
           <Stack.Screen name="swap/[id]" options={{ title: 'Swap' }} />
+          <Stack.Screen name="proof" options={{ title: 'The proof' }} />
           <Stack.Screen name="report" options={{ title: 'Daily report' }} />
           <Stack.Screen name="sleep" options={{ title: 'Sleep and work' }} />
           <Stack.Screen name="blocks" options={{ title: 'Daily blocks' }} />
