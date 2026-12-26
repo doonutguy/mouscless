@@ -9,6 +9,7 @@ import { addSwaps } from './library/swap-db.ts';
 import type { Kitchen } from './recipes.ts';
 import type { LoggedSet } from './records.ts';
 import { createReportTables } from './report-db.ts';
+import { createMusicTables, MUSIC_TABLES } from './run-music.ts';
 import { STARTER_FOODS } from './starter-foods.ts';
 import type { WeighIn } from './trend.ts';
 
@@ -23,8 +24,8 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report. */
-const SCHEMA_VERSION = 10;
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report, 15 is running music. */
+const SCHEMA_VERSION = 15;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -60,6 +61,7 @@ export async function migrate(db: Db): Promise<void> {
     await addSwaps(db);
     await addSports(db);
     await createReportTables(db);
+    await createMusicTables(db);
     if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
 }
@@ -564,13 +566,14 @@ const TABLES = {
   swaps: ['day', 'session', 'from_id', 'to_id', 'reason'],
   coach_questions: ['day', 'question'],
   ...DEVICE_TABLES,
+  ...MUSIC_TABLES,
 } as const;
 type TableName = keyof typeof TABLES;
 const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /** Added in version 2. Older backups don't have them. */
 const FOOD_TABLES: TableName[] = ['foods', 'food_entries', 'full_days'];
 /** Added later. A backup without them restores them empty. */
-const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes', 'swaps', 'coach_questions',
+const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes', 'swaps', 'coach_questions', 'run_playlists', 'spotify_setup',
   ...(Object.keys(DEVICE_TABLES) as (keyof typeof DEVICE_TABLES)[])];
 
 type Row = Record<string, Value>;

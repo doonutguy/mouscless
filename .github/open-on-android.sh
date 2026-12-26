@@ -150,6 +150,24 @@ adb exec-out screencap -p > screenshots/exercise-moving.png
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped while a drawing moved'
 adb shell settings put global transition_animation_scale 0
 adb shell input keyevent BACK
+go_to music
+wait_for 'Find in Spotify'
+tap 'Paste link'
+wait_for 'No Spotify playlist was copied'
+adb exec-out screencap -p > screenshots/music.png
+# The simulated phone has no Spotify, so this checks that Spotify's library answers.
+scroll_to 'Copy fingerprint'
+adb exec-out screencap -p > screenshots/music-setup.png
+scroll_to 'Connect"'
+tap 'Client ID'
+adb shell input text 0123456789abcdef0123456789abcdef
+adb shell input keyevent BACK
+sleep 1
+scroll_to 'Connect"'
+tap 'Connect"'
+wait_for 'Spotify app is not on this phone'
+adb exec-out screencap -p > screenshots/music-no-spotify.png
+adb shell input keyevent BACK
 go_to devices
 wait_for 'Read now'
 tap 'Read now'

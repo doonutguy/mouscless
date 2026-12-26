@@ -41,6 +41,7 @@ export default function RootLayout() {
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="activity" options={{ title: 'Activity' }} />
           <Stack.Screen name="track" options={{ title: 'GPS' }} />
+          <Stack.Screen name="music" options={{ title: 'Running music' }} />
           <Stack.Screen name="devices" options={{ title: 'Devices' }} />
           <Stack.Screen name="add-food" options={{ title: 'Add food' }} />
           <Stack.Screen name="predator" options={{ title: 'Predator' }} />
