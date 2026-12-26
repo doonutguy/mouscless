@@ -3,9 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { MEASURE_LABEL } from '@/components/labels';
 import { LineChart } from '@/components/line-chart';
-import { TabScreen } from '@/components/tab-bar';
-import { colors } from '@/components/theme';
-import { Button, Card, Choice, Field, PageTitle, Row, T } from '@/components/ui';
+import { Button, Card, Choice, Field, PageTitle, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { formatDay, today } from '@/lib/dates';
 import { deleteMeasurement, listMeasurements, MEASURES, saveMeasurement, type Measure, type Measurement } from '@/lib/db';
@@ -65,7 +63,7 @@ export default function Body() {
   const { label, unit } = MEASURE_LABEL[shown];
 
   return (
-    <TabScreen>
+    <Screen top>
       <PageTitle title="Body" />
       {rows.length > 0 ? (
         <Card>
@@ -78,7 +76,7 @@ export default function Body() {
           ) : (
             <T tone="quiet">{`No ${label.toLowerCase()} saved yet.`}</T>
           )}
-          {points.length > 1 ? <LineChart points={points} unit={unit} color={colors.body} /> : null}
+          {points.length > 1 ? <LineChart points={points} unit={unit} /> : null}
           {shown === 'weight_kg' && points.length > 0 ? (
             <T tone="quiet">
               {change === null
@@ -125,7 +123,7 @@ export default function Body() {
           ))}
         </Card>
       ) : null}
-    </TabScreen>
+    </Screen>
   );
 }
 

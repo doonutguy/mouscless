@@ -3,11 +3,9 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Rings } from '@/components/gauges';
-import { Glow } from '@/components/glow';
 import { describeAmount, kcal, roundTarget } from '@/components/labels';
-import { TabScreen } from '@/components/tab-bar';
 import { colors } from '@/components/theme';
-import { Button, Card, DayPicker, Meter, PageTitle, Row, T } from '@/components/ui';
+import { Button, Card, DayPicker, Meter, PageTitle, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import type { Correction } from '@/lib/correction';
 import { addDays, today } from '@/lib/dates';
@@ -35,7 +33,7 @@ export default function FoodScreen() {
   const { db, data, reload } = useLoad(load);
   const [selected, setSelected] = useState<number | null>(null);
   const [copying, setCopying] = useState(false);
-  if (!data) return <TabScreen>{null}</TabScreen>;
+  if (!data) return <Screen top>{null}</Screen>;
 
   const { day, target, correction, weight, entries, before, full } = data;
   const eaten = entries.reduce((sum, e) => sum + e.kcal, 0);
@@ -43,19 +41,18 @@ export default function FoodScreen() {
   const aim = target ? roundTarget(target.target) : null;
 
   return (
-    <TabScreen>
+    <Screen top>
       <PageTitle title="Food" />
       <DayPicker day={day} onChange={(d) => setPicked(d === today() ? null : d)} />
       <Card>
         {aim !== null && weight ? (
           <>
             <View style={styles.rings}>
-              <Glow />
               <Rings
                 size={236}
                 rings={[
                   { share: eaten / aim, color: colors.accent },
-                  { share: protein / proteinTarget(weight), color: colors.protein },
+                  { share: protein / proteinTarget(weight), color: colors.text },
                 ]}>
                 <T size="hero" maxFontSizeMultiplier={1} style={styles.left}>{kcal(Math.abs(aim - eaten))}</T>
                 <T size="small" tone="quiet">{eaten <= aim ? 'Calories left' : 'Calories over'}</T>
@@ -63,7 +60,7 @@ export default function FoodScreen() {
             </View>
             <Row>
               <Key color={colors.accent} label="Calories" text={`${kcal(eaten)} of ${kcal(aim)}`} />
-              <Key color={colors.protein} label="Protein" text={`${kcal(protein)} of about ${kcal(proteinTarget(weight))} g`} />
+              <Key color={colors.text} label="Protein" text={`${kcal(protein)} of about ${kcal(proteinTarget(weight))} g`} />
             </Row>
           </>
         ) : (
@@ -89,7 +86,7 @@ export default function FoodScreen() {
                   <T>{e.name}</T>
                   <T size="small" tone="quiet">{`${describeAmount(e.amount, e.unit)} · ${kcal(e.protein_g)} g protein`}</T>
                 </View>
-                <T bold>{kcal(e.kcal)}</T>
+                <T size="title">{kcal(e.kcal)}</T>
               </Pressable>
               {selected === e.id ? (
                 <Button
@@ -141,7 +138,7 @@ export default function FoodScreen() {
       ) : null}
 
       {target && correction ? <CorrectionCard correction={correction} /> : null}
-    </TabScreen>
+    </Screen>
   );
 }
 
@@ -182,8 +179,8 @@ function CorrectionCard({ correction: c }: { correction: Correction }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   rings: { alignItems: 'center', paddingVertical: 6 },
-  left: { fontSize: 50, lineHeight: 54 },
-  dot: { width: 12, height: 12, borderRadius: 6 },
+  left: { fontSize: 62, lineHeight: 72 },
+  dot: { width: 12, height: 12, borderRadius: 3 },
   list: { paddingVertical: 4, gap: 0 },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8 },
   remove: { marginBottom: 12 },

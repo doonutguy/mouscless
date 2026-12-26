@@ -4,11 +4,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DiaryRow } from '@/components/diary-row';
 import { DayBars } from '@/components/gauges';
-import { Gradient } from '@/components/glow';
 import { Icon, KindTile } from '@/components/icon';
-import { TabScreen } from '@/components/tab-bar';
 import { colors, KIND_COLOR } from '@/components/theme';
-import { Button, Card, PageTitle, Row, T } from '@/components/ui';
+import { Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { minutesByDay } from '@/components/week';
 import { formatDay, today, weekOf } from '@/lib/dates';
@@ -53,7 +51,7 @@ export default function Train() {
   const open = data?.open;
 
   return (
-    <TabScreen>
+    <Screen top>
       <PageTitle title="Train" />
       {open ? (
         <Start
@@ -113,7 +111,7 @@ export default function Train() {
       {data && data.entries.length === limit ? (
         <Button label="Show older" onPress={() => setLimit(limit + PAGE)} />
       ) : null}
-    </TabScreen>
+    </Screen>
   );
 }
 
@@ -133,11 +131,10 @@ function Start({ kind, label, bright = false, disabled, onPress }: {
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.start, { opacity: pressed ? 0.85 : 1 }]}>
-      {bright ? <Gradient from="#FF9A4D" to="#F4581C" /> : null}
+      style={({ pressed }) => [styles.start, bright && { backgroundColor: colors.accent }, { opacity: pressed ? 0.85 : 1 }]}>
       <Icon name={kind} color={bright ? ink : KIND_COLOR[kind]} size={44} />
       <Row style={styles.startLine}>
-        <T size="heading" style={{ color: ink }}>{label}</T>
+        <T size="title" numberOfLines={1} adjustsFontSizeToFit style={[styles.startLabel, { color: ink }]}>{label}</T>
         <Icon name="play" color={ink} />
       </Row>
     </Pressable>
@@ -148,12 +145,12 @@ const styles = StyleSheet.create({
   start: {
     flex: 1,
     height: 136,
-    padding: 18,
+    padding: 16,
     justifyContent: 'space-between',
-    borderRadius: 28,
-    overflow: 'hidden',
+    borderRadius: 20,
     backgroundColor: colors.card,
   },
+  startLabel: { flex: 1, fontSize: 27, textTransform: 'uppercase' },
   startLine: { justifyContent: 'space-between', gap: 4 },
   sports: { gap: 10 },
   sport: {
@@ -161,9 +158,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingVertical: 14,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: colors.line,
+    borderRadius: 20,
     backgroundColor: colors.card,
   },
   names: { justifyContent: 'space-between', gap: 0, marginTop: 6 },

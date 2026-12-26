@@ -5,45 +5,43 @@ import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 import { colors, KIND_COLOR } from './theme';
 import type { TrainingKind } from '@/lib/calories';
 
-/** Part of a circle. Angles are in degrees, clockwise from the top. */
+/** A point on a circle. Angles are in degrees, clockwise from the top. */
+function point(center: number, radius: number, angle: number): string {
+  const a = ((angle - 90) * Math.PI) / 180;
+  return `${center + radius * Math.cos(a)} ${center + radius * Math.sin(a)}`;
+}
+
 function arc(center: number, radius: number, from: number, to: number): string {
-  const at = (angle: number) => {
-    const a = ((angle - 90) * Math.PI) / 180;
-    return `${center + radius * Math.cos(a)} ${center + radius * Math.sin(a)}`;
-  };
-  return `M ${at(from)} A ${radius} ${radius} 0 ${to - from > 180 ? 1 : 0} 1 ${at(to)}`;
+  return `M ${point(center, radius, from)} A ${radius} ${radius} 0 ${to - from > 180 ? 1 : 0} 1 ${point(center, radius, to)}`;
 }
 
 const clamp = (share: number) => Math.min(1, Math.max(0, share));
 
 const SPREAD = 220;
-const PIECES = 5;
-const PIECE_COLORS = ['#E2431E', '#EE5522', '#F96526', '#FF7A2E', '#FF9A4D'];
+const TICKS = 45;
 
-/** A speedometer in five pieces that light up from left to right. */
+/** A speedometer made of ticks that light up from left to right. */
 export function Gauge({ share, size, children }: { share: number; size: number; children: ReactNode }) {
-  const width = 22;
-  const radius = size / 2 - width / 2;
-  // The round ends stick out by half the line's width, so the gap makes room for them.
-  const gap = ((width + 7) / radius) * (180 / Math.PI);
-  const piece = (SPREAD - gap * (PIECES - 1)) / PIECES;
-  const lit = clamp(share) * PIECES;
-  const height = size / 2 + radius * Math.sin(((SPREAD / 2 - 90) * Math.PI) / 180) + width / 2;
+  const outer = size / 2 - 3;
+  const inner = outer - 34;
+  const lit = Math.round(clamp(share) * TICKS);
+  const height = size / 2 + outer * Math.sin(((SPREAD / 2 - 90) * Math.PI) / 180) + 4;
   return (
     <View style={{ width: size, height }}>
       <Svg width={size} height={height}>
-        {PIECE_COLORS.map((color, i) => {
-          const from = -SPREAD / 2 + i * (piece + gap);
-          const part = clamp(lit - i);
-          return [
-            <Path key={`${color}-off`} d={arc(size / 2, radius, from, from + piece)} stroke={colors.field} strokeWidth={width} strokeLinecap="round" fill="none" />,
-            part > 0 ? (
-              <Path key={color} d={arc(size / 2, radius, from, from + Math.max(0.1, piece * part))} stroke={color} strokeWidth={width} strokeLinecap="round" fill="none" />
-            ) : null,
-          ];
+        {Array.from({ length: TICKS }, (_, i) => {
+          const angle = -SPREAD / 2 + (i * SPREAD) / (TICKS - 1);
+          return (
+            <Path
+              key={i}
+              d={`M ${point(size / 2, inner, angle)} L ${point(size / 2, outer, angle)}`}
+              stroke={i < lit ? colors.accent : colors.field}
+              strokeWidth={6}
+            />
+          );
         })}
       </Svg>
-      <View style={[StyleSheet.absoluteFill, styles.middle, { paddingTop: width * 1.6 }]}>{children}</View>
+      <View style={[StyleSheet.absoluteFill, styles.middle, styles.low]}>{children}</View>
     </View>
   );
 }
@@ -61,7 +59,7 @@ export function Rings({ rings, size, children }: { rings: { share: number; color
             share >= 1 ? (
               <Circle key={color} cx={size / 2} cy={size / 2} r={radius} stroke={color} strokeWidth={width} fill="none" />
             ) : share > 0 ? (
-              <Path key={color} d={arc(size / 2, radius, 0, Math.max(0.1, share * 360))} stroke={color} strokeWidth={width} strokeLinecap="round" fill="none" />
+              <Path key={color} d={arc(size / 2, radius, 0, Math.max(0.1, share * 360))} stroke={color} strokeWidth={width} fill="none" />
             ) : null,
           ];
         })}
@@ -83,7 +81,7 @@ export function Sparkline({ values, color }: { values: number[]; color: string }
   const last = points[points.length - 1];
   return (
     <Svg width={w} height={h}>
-      <Polyline points={points.map((p) => p.join(',')).join(' ')} fill="none" stroke="#5A5A66" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+      <Polyline points={points.map((p) => p.join(',')).join(' ')} fill="none" stroke="#6B7267" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
       <Circle cx={last[0]} cy={last[1]} r={5} fill={color} />
     </Svg>
   );
@@ -99,7 +97,7 @@ export function DayBars({ days, height, width }: { days: DayMinutes[]; height: n
   return (
     <View style={[styles.bars, { height }]}>
       {days.map((d, i) => (
-        <View key={d.day} style={[styles.bar, { width, borderRadius: width / 2, height: Math.max(width, (totals[i] / most) * height) }]}>
+        <View key={d.day} style={[styles.bar, { width, borderRadius: Math.min(6, width / 3), height: Math.max(6, (totals[i] / most) * height) }]}>
           {d.parts.map((p, j) => (
             <View key={j} style={{ flex: p.minutes, backgroundColor: KIND_COLOR[p.kind] }} />
           ))}
@@ -111,6 +109,7 @@ export function DayBars({ days, height, width }: { days: DayMinutes[]; height: n
 
 const styles = StyleSheet.create({
   middle: { alignItems: 'center', justifyContent: 'center' },
+  low: { paddingTop: 44 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   bar: { overflow: 'hidden', backgroundColor: colors.field },
 });

@@ -17,22 +17,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { addDays, formatDay, today, type Day } from '@/lib/dates';
 
-import { EdgeFade } from './glow';
+import { EdgeFade } from './edge-fade';
 import { Icon, type IconName } from './icon';
 import { colors, FONT } from './theme';
 
 /** Android's smallest comfortable size for a finger is 48. */
 const TOUCH = 50;
 
-type Tone = 'text' | 'quiet' | 'accent' | 'record' | 'danger' | 'onAccent';
+type Tone = 'text' | 'quiet' | 'accent' | 'danger' | 'onAccent';
 type Size = 'hero' | 'page' | 'title' | 'heading' | 'body' | 'small';
 
 export function T({ size = 'body', tone = 'text', bold, style, ...rest }: TextProps & { size?: Size; tone?: Tone; bold?: boolean }) {
   return <Text {...rest} style={[type[size], bold && type.bold, { color: colors[tone] }, style]} />;
 }
 
-/** `top` is for screens without a header. `bottom` is extra room for something floating over the end. */
-export function Screen({ children, top = false, bottom = 0, footer }: { children: ReactNode; top?: boolean; bottom?: number; footer?: ReactNode }) {
+/** `top` is for screens without a header. */
+export function Screen({ children, top = false, footer }: { children: ReactNode; top?: boolean; footer?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   return (
@@ -45,11 +45,11 @@ export function Screen({ children, top = false, bottom = 0, footer }: { children
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.screen,
-          { paddingTop: top ? insets.top + 16 : 16, paddingBottom: footer ? 24 : insets.bottom + bottom + 32 },
+          { paddingTop: top ? insets.top + 16 : 16, paddingBottom: footer ? 24 : insets.bottom + 32 },
         ]}>
         {children}
       </ScrollView>
-      {top ? <EdgeFade edge="top" height={insets.top + 12} /> : null}
+      {top ? <EdgeFade height={insets.top + 12} /> : null}
       {footer ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
           {footer}
@@ -59,8 +59,9 @@ export function Screen({ children, top = false, bottom = 0, footer }: { children
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+/** `bright` is for the one thing on a screen that matters most. Its text needs the onAccent tone. */
+export function Card({ children, bright = false, style }: { children: ReactNode; bright?: boolean; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.card, bright && { backgroundColor: colors.accent }, style]}>{children}</View>;
 }
 
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -81,7 +82,7 @@ export function Button({ label, icon, accessibilityLabel, onPress, kind = 'plain
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -93,7 +94,7 @@ export function Button({ label, icon, accessibilityLabel, onPress, kind = 'plain
       ]}>
       {icon ? <Icon name={icon} color={main ? colors.onAccent : colors.text} size={22} /> : null}
       {label ? (
-        <T bold tone={main ? 'onAccent' : kind === 'danger' ? 'danger' : 'text'} style={styles.center}>
+        <T bold tone={main ? 'onAccent' : kind === 'danger' ? 'danger' : 'text'} style={[styles.center, main && styles.mainLabel]}>
           {label}
         </T>
       ) : null}
@@ -186,11 +187,13 @@ export function DayPicker({ day, onChange }: { day: Day; onChange: (day: Day) =>
   );
 }
 
-/** Past the goal the bar stays full. */
-export function Bar({ share, color }: { share: number; color: string }) {
+/** A row of ticks that light up. Past the goal they all stay lit. */
+export function Bar({ share, color, ticks }: { share: number; color: string; ticks: number }) {
   return (
-    <View style={styles.track}>
-      <View style={[styles.trackFill, { width: `${Math.min(1, Math.max(0, share)) * 100}%`, backgroundColor: color }]} />
+    <View style={styles.ticks}>
+      {Array.from({ length: ticks }, (_, i) => (
+        <View key={i} style={[styles.tick, { backgroundColor: i < Math.round(share * ticks) ? color : colors.field }]} />
+      ))}
     </View>
   );
 }
@@ -203,7 +206,7 @@ export function Meter({ label, value, goal, text }: { label: string; value: numb
         <T size="small" tone="quiet">{label}</T>
         <T size="small" bold>{text}</T>
       </Row>
-      <Bar share={value / goal} color={colors.accent} />
+      <Bar share={value / goal} color={colors.accent} ticks={40} />
     </View>
   );
 }
@@ -213,8 +216,8 @@ export function PageTitle({ title, above, children }: { title: string; above?: s
   return (
     <Row style={styles.between}>
       <View style={styles.fill}>
-        {above ? <T size="small" tone="quiet">{above}</T> : null}
-        <T size="page" accessibilityRole="header">{title}</T>
+        {above ? <T bold tone="accent">{above}</T> : null}
+        <T size="page" accessibilityRole="header" accessibilityLabel={title}>{title}</T>
       </View>
       {children}
     </Row>
@@ -236,12 +239,12 @@ export function Stat({ label, value, unit, note, style }: { label: string; value
 }
 
 const type = StyleSheet.create({
-  hero: { fontFamily: FONT.heavy, fontSize: 64, lineHeight: 70, letterSpacing: -2, fontVariant: ['tabular-nums'] },
-  page: { fontFamily: FONT.heavy, fontSize: 34, lineHeight: 40, letterSpacing: -0.8 },
-  title: { fontFamily: FONT.heavy, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 },
-  heading: { fontFamily: FONT.bold, fontSize: 18, lineHeight: 24 },
+  hero: { fontFamily: FONT.score, fontSize: 84, lineHeight: 100, letterSpacing: -1, fontVariant: ['tabular-nums'] },
+  page: { fontFamily: FONT.score, fontSize: 44, lineHeight: 48, textTransform: 'uppercase' },
+  title: { fontFamily: FONT.score, fontSize: 32, lineHeight: 36 },
+  heading: { fontFamily: FONT.bold, fontSize: 19, lineHeight: 25 },
   body: { fontFamily: FONT.normal, fontSize: 16, lineHeight: 22 },
-  small: { fontFamily: FONT.normal, fontSize: 14, lineHeight: 19 },
+  small: { fontFamily: FONT.normal, fontSize: 15, lineHeight: 20 },
   bold: { fontFamily: FONT.bold },
 });
 
@@ -252,33 +255,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 16,
     gap: 12,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderTopWidth: 1,
-    borderColor: colors.line,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     backgroundColor: colors.card,
   },
-  card: { borderRadius: 26, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, padding: 18, gap: 14 },
+  card: { borderRadius: 20, backgroundColor: colors.card, padding: 18, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   between: { justifyContent: 'space-between' },
-  track: { backgroundColor: colors.field, height: 10, borderRadius: 5, overflow: 'hidden' },
-  trackFill: { height: 10, borderRadius: 5 },
+  ticks: { flexDirection: 'row', gap: 3, height: 16 },
+  tick: { flex: 1, borderRadius: 1.5 },
   wrap: { flexWrap: 'wrap', gap: 8 },
   group: { gap: 6 },
   button: {
     flexDirection: 'row',
     gap: 8,
     minHeight: TOUCH,
-    borderRadius: 18,
-    paddingHorizontal: 16,
+    borderRadius: 14,
+    paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   center: { textAlign: 'center' },
-  choice: { flexGrow: 1, minHeight: TOUCH, borderRadius: TOUCH / 2, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  input: { minHeight: TOUCH, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
+  mainLabel: { fontFamily: FONT.score, fontSize: 21, lineHeight: 26, textTransform: 'uppercase' },
+  choice: { flexGrow: 1, minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  input: { minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 },
   stepper: { alignItems: 'flex-end' },
   stepButton: { width: 72, minHeight: 58 },
-  stepInput: { fontFamily: FONT.heavy, minHeight: 58, fontSize: 26, lineHeight: 32, textAlign: 'center' },
+  stepInput: { fontFamily: FONT.score, minHeight: 58, fontSize: 34, lineHeight: 40, textAlign: 'center' },
 });

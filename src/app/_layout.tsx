@@ -1,4 +1,5 @@
-import { Figtree_500Medium, Figtree_700Bold, Figtree_800ExtraBold } from '@expo-google-fonts/figtree';
+import { Barlow_500Medium, Barlow_700Bold } from '@expo-google-fonts/barlow';
+import { BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed';
 import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
@@ -27,13 +28,13 @@ const THEME = {
 };
 
 export default function RootLayout() {
-  const [ready, failed] = useFonts({ Figtree_500Medium, Figtree_700Bold, Figtree_800ExtraBold });
+  const [ready, failed] = useFonts({ Barlow_500Medium, Barlow_700Bold, BarlowCondensed_700Bold });
   // If the font can't load, the phone's own font takes over.
   if (!ready && !failed) return null;
   return (
     <ThemeProvider value={THEME}>
       <SQLiteProvider databaseName="mouscless.db" onInit={migrate}>
-        <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: FONT.bold, fontSize: 20 } }}>
+        <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: FONT.score, fontSize: 28 } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="activity" options={{ title: 'Activity' }} />

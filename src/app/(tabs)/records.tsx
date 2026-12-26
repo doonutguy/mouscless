@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Glow } from '@/components/glow';
 import { IconTile, KindTile } from '@/components/icon';
 import { describeSet, RECORD_LABEL } from '@/components/labels';
-import { TabScreen } from '@/components/tab-bar';
 import { colors } from '@/components/theme';
-import { Card, PageTitle, Row, Stat, T } from '@/components/ui';
+import { Card, PageTitle, Row, Screen, Stat, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import type { TrainingKind } from '@/lib/calories';
 import { formatDay } from '@/lib/dates';
@@ -34,24 +32,23 @@ export default function Records() {
   const empty = data && data.exercises.length === 0 && !data.run && !data.swim;
   const [newest, ...older] = data?.latest ?? [];
   return (
-    <TabScreen>
-      <PageTitle title="PRs" />
+    <Screen top>
+      <PageTitle title="Records" />
       {empty ? <T tone="quiet">Log a set, or a run or swim with a distance, and your bests show up here.</T> : null}
 
       {newest ? (
-        <Card style={styles.newest}>
-          <Glow color={colors.record} strength={0.3} style={styles.shine} />
+        <Card bright>
           <Row>
             <View style={styles.fill}>
-              <T bold tone="record">Latest PR</T>
-              <T size="heading">{newest.name}</T>
+              <T bold tone="onAccent">Latest PR</T>
+              <T size="heading" tone="onAccent">{newest.name}</T>
             </View>
-            <IconTile name="records" color={colors.record} size={56} />
+            <IconTile name="records" color={colors.onAccent} size={56} />
           </Row>
-          <T size="hero" maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit style={styles.score}>
+          <T size="hero" tone="onAccent" maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit>
             {describeSet(newest.weight_kg, newest.reps, newest.bodyweight)}
           </T>
-          <T size="small" tone="quiet">{`${newRecord(newest.kinds)} · ${formatDay(newest.day)}`}</T>
+          <T size="small" tone="onAccent">{`${newRecord(newest.kinds)} · ${formatDay(newest.day)}`}</T>
         </Card>
       ) : null}
       {older.length > 0 ? (
@@ -64,7 +61,7 @@ export default function Records() {
                 <T size="small" tone="quiet">{newRecord(s.kinds)}</T>
               </View>
               <View style={styles.right}>
-                <T bold tone="record">{describeSet(s.weight_kg, s.reps, s.bodyweight)}</T>
+                <T bold tone="accent">{describeSet(s.weight_kg, s.reps, s.bodyweight)}</T>
                 <T size="small" tone="quiet">{formatDay(s.day)}</T>
               </View>
             </Row>
@@ -96,7 +93,7 @@ export default function Records() {
           <Stat label="Fastest average" value={formatPace(data.swim.fastest.minutes_per_km / 10)} unit="/100 m" note={formatDay(data.swim.fastest.day)} style={styles.fill} />
         </Bests>
       ) : null}
-    </TabScreen>
+    </Screen>
   );
 }
 
@@ -116,9 +113,6 @@ function Bests({ name, icon, children }: { name: string; icon: TrainingKind; chi
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  newest: { overflow: 'hidden', borderColor: '#5A4A1E' },
-  shine: { left: '30%', top: '-60%', right: '-40%', bottom: '20%' },
-  score: { fontSize: 52, lineHeight: 58 },
   right: { alignItems: 'flex-end' },
   stats: { alignItems: 'flex-start' },
 });

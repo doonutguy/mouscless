@@ -7,13 +7,13 @@
     "icon": "./assets/images/icon.png",
     "scheme": "mouscless",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0A0A0C",
+    "backgroundColor": "#101210",
     "ios": { "bundleIdentifier": "com.doonutguy.mouscless" },
     "android": {
       "package": "com.doonutguy.mouscless",
       "versionCode": 3,
       "adaptiveIcon": {
-        "backgroundColor": "#0A0A0C",
+        "backgroundColor": "#101210",
         "foregroundImage": "./assets/images/icon-foreground.png",
         "monochromeImage": "./assets/images/icon-foreground.png"
       }
@@ -29,7 +29,7 @@
       ],
       [
         "expo-splash-screen",
-        { "backgroundColor": "#0A0A0C", "image": "./assets/images/icon-foreground.png", "imageWidth": 160 }
+        { "backgroundColor": "#101210", "image": "./assets/images/icon-foreground.png", "imageWidth": 160 }
       ]
     ],
     "experiments": { "typedRoutes": true, "reactCompiler": true }

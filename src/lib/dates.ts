@@ -33,6 +33,11 @@ export function weekOf(day: Day): Day[] {
   return Array.from({ length: 7 }, (_, i) => addDays(day, i - sinceMonday));
 }
 
+/** Saturday 26 December */
+export function formatLongDay(day: Day): string {
+  return atNoon(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+}
+
 export function formatDay(day: Day, now: Day = today()): string {
   if (day === now) return 'Today';
   if (day === addDays(now, -1)) return 'Yesterday';

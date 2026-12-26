@@ -90,10 +90,14 @@ export default function WorkoutScreen() {
     <Screen footer={footer}>
       <Stack.Screen options={{ title: KIND_LABEL[workout.kind] }} />
       {active ? <KeepAwake /> : null}
-      <Row style={styles.between}>
-        {active && last ? <RestClock since={last.logged_at} /> : <T tone="quiet">{active ? 'Save your first set below.' : formatDay(workout.day)}</T>}
-        {active && mine.length > 0 && !finishing ? <Button label="Finish" icon="check" onPress={() => setFinishing(true)} /> : null}
-      </Row>
+      {active && last ? (
+        <Card bright style={styles.rest}>
+          <RestClock since={last.logged_at} />
+          {finishing ? null : <Button label="Finish" icon="check" onPress={() => setFinishing(true)} />}
+        </Card>
+      ) : (
+        <T tone="quiet">{active ? 'Save your first set below.' : formatDay(workout.day)}</T>
+      )}
 
       {finishing ? (
         <FinishForm
@@ -124,9 +128,9 @@ export default function WorkoutScreen() {
                   onPress={() => setSelected(selected === s.id ? null : s.id)}
                   style={styles.set}>
                   <T tone="quiet" style={styles.number}>{i + 1}</T>
-                  <T bold>{describeSet(s.weight_kg, s.reps, s.bodyweight)}</T>
+                  <T size="title" style={styles.score}>{describeSet(s.weight_kg, s.reps, s.bodyweight)}</T>
                   {kinds ? (
-                    <T size="small" bold tone="record" style={styles.record}>{`PR: ${kinds.map((k) => RECORD_LABEL[k]).join(', ')}`}</T>
+                    <T size="small" bold tone="accent" style={styles.record}>{`PR: ${kinds.map((k) => RECORD_LABEL[k]).join(', ')}`}</T>
                   ) : null}
                 </Pressable>
                 {selected === s.id ? (
@@ -179,8 +183,8 @@ function RestClock({ since }: { since: number }) {
   }, []);
   return (
     <View>
-      <T size="small" tone="quiet">Resting for</T>
-      <T size="hero" maxFontSizeMultiplier={1.15}>{formatPace(Math.max(0, now - since) / 60_000)}</T>
+      <T bold tone="onAccent">Resting for</T>
+      <T size="hero" tone="onAccent" maxFontSizeMultiplier={1.15} style={styles.clock}>{formatPace(Math.max(0, now - since) / 60_000)}</T>
     </View>
   );
 }
@@ -301,6 +305,9 @@ function ExercisePicker({ exercises, onPick, onAdd, onCancel }: {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   between: { justifyContent: 'space-between' },
+  rest: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  clock: { fontSize: 104, lineHeight: 116 },
+  score: { fontSize: 28 },
   sets: { gap: 4 },
   set: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   number: { width: 28, height: 28, lineHeight: 28, borderRadius: 14, textAlign: 'center', backgroundColor: colors.field, overflow: 'hidden' },

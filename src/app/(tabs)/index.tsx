@@ -4,16 +4,14 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { DiaryRow } from '@/components/diary-row';
 import { DayBars, Gauge, Sparkline } from '@/components/gauges';
-import { Glow } from '@/components/glow';
-import { Icon, IconTile, type IconName } from '@/components/icon';
+import { IconTile, type IconName } from '@/components/icon';
 import { describeSet, kcal, roundTarget } from '@/components/labels';
-import { TabScreen } from '@/components/tab-bar';
-import { colors } from '@/components/theme';
-import { Bar, Button, Card, PageTitle, Row, T } from '@/components/ui';
+import { colors, FONT } from '@/components/theme';
+import { Bar, Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { minutesByDay } from '@/components/week';
 import type { Target } from '@/lib/calories';
-import { formatDay, today, weekOf } from '@/lib/dates';
+import { formatDay, formatLongDay, today, weekOf } from '@/lib/dates';
 import { loadDayTarget } from '@/lib/day-target';
 import { getOpenWorkout, listDiarySince, listFoodEntries, listSets, listWeighIns, type Db } from '@/lib/db';
 import { proteinTarget } from '@/lib/food';
@@ -50,12 +48,12 @@ async function load(db: Db) {
 export default function Today() {
   const router = useRouter();
   const { data } = useLoad(load);
-  if (!data) return <TabScreen>{null}</TabScreen>;
+  if (!data) return <Screen top>{null}</Screen>;
   const { day, profile, weight, entries, open, target, eaten, protein, week, weights, record } = data;
   const minutes = week.reduce((sum, d) => sum + d.minutes, 0);
   return (
-    <TabScreen>
-      <PageTitle title="Today">
+    <Screen top>
+      <PageTitle title="Today" above={formatLongDay(day)}>
         <Button label="About you" icon="person" onPress={() => router.push('/settings')} />
       </PageTitle>
 
@@ -63,11 +61,10 @@ export default function Today() {
         {week.map((d) => {
           const now = d.day === day;
           return (
-            <View key={d.day} accessible accessibilityLabel={`${formatDay(d.day)}: ${trim(d.minutes, 0)} minutes`} style={styles.weekDay}>
-              <T size="small" tone={now ? 'text' : 'quiet'} bold={now} maxFontSizeMultiplier={1.15}>{d.name}</T>
-              <View style={[styles.dayMark, d.minutes > 0 && styles.trained, now && d.minutes === 0 && styles.now]}>
-                {d.minutes > 0 ? <Icon name="check" color={colors.onAccent} size={22} /> : null}
-              </View>
+            <View key={d.day} accessible accessibilityLabel={`${formatDay(d.day)}: ${trim(d.minutes, 0)} minutes`} style={[styles.weekDay, now && styles.now]}>
+              <View style={[styles.dayMark, d.minutes > 0 && styles.trained]} />
+              <T size="small" tone={now ? 'text' : 'quiet'} maxFontSizeMultiplier={1}>{d.name}</T>
+              <T maxFontSizeMultiplier={1} style={styles.date}>{Number(d.day.slice(8))}</T>
             </View>
           );
         })}
@@ -126,10 +123,10 @@ export default function Today() {
         <Tile
           title="Protein"
           icon="protein"
-          color={colors.protein}
+          color={colors.text}
           value={kcal(protein)}
           unit={weight && target ? `/ ${kcal(proteinTarget(weight))} g` : 'g'}
-          picture={weight && target ? <Bar share={protein / proteinTarget(weight)} color={colors.protein} /> : null}
+          picture={weight && target ? <Bar share={protein / proteinTarget(weight)} color={colors.text} ticks={20} /> : null}
           onPress={() => router.navigate('/food')}
         />
       </Row>
@@ -137,26 +134,26 @@ export default function Today() {
         <Tile
           title="Weight"
           icon="weight"
-          color={colors.body}
+          color={colors.text}
           value={weight ? trim(weight) : null}
           unit="kg"
           empty="No weigh-in yet"
-          picture={weights.length > 1 ? <Sparkline values={weights} color={colors.body} /> : null}
+          picture={weights.length > 1 ? <Sparkline values={weights} color={colors.accent} /> : null}
           onPress={() => router.navigate('/body')}
         />
         <Tile
           title={record ? record.name : 'Latest PR'}
           icon="records"
-          color={colors.record}
+          bright={record !== null}
           value={record ? describeSet(record.weight_kg, record.reps, record.bodyweight) : null}
           empty="No PR yet"
-          picture={record ? <T size="small" tone="quiet">{`PR · ${formatDay(record.day)}`}</T> : null}
+          picture={record ? <T size="small" tone="onAccent">{`PR · ${formatDay(record.day)}`}</T> : null}
           onPress={() => router.navigate('/records')}
         />
       </Row>
 
       {target ? <TargetParts target={target} /> : null}
-    </TabScreen>
+    </Screen>
   );
 }
 
@@ -166,7 +163,6 @@ function Fuel({ aim, eaten }: { aim: number; eaten: number }) {
   const size = Math.min(useWindowDimensions().width - 72, 330);
   return (
     <View style={styles.fuel}>
-      <Glow style={styles.glow} />
       <View accessible accessibilityLabel={`${kcal(eaten)} of ${kcal(aim)} calories eaten`}>
         <Gauge share={eaten / aim} size={size}>
           <T tone="quiet">{eaten <= aim ? 'Calories left' : 'Calories over'}</T>
@@ -179,27 +175,32 @@ function Fuel({ aim, eaten }: { aim: number; eaten: number }) {
   );
 }
 
-function Tile({ title, icon, color, value, unit, empty, picture, onPress }: {
+function Tile({ title, icon, color = colors.accent, bright = false, value, unit, empty, picture, onPress }: {
   title: string;
   icon: IconName;
-  color: string;
+  color?: string;
+  bright?: boolean;
   value: string | null;
   unit?: string;
   empty?: string;
   picture?: ReactNode;
   onPress: () => void;
 }) {
+  const tone = bright ? 'onAccent' : 'text';
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.tile, pressed && { backgroundColor: colors.field }]}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, bright && { backgroundColor: colors.accent }, pressed && { opacity: 0.8 }]}>
       <Row style={styles.tileTop}>
-        <T bold numberOfLines={2} style={styles.fill}>{title}</T>
-        <IconTile name={icon} color={color} size={38} />
+        <T bold tone={tone} numberOfLines={2} style={styles.fill}>{title}</T>
+        <IconTile name={icon} color={bright ? colors.onAccent : color} size={38} />
       </Row>
       {picture}
       {value === null ? (
         <T size="small" tone="quiet">{empty}</T>
       ) : (
-        <T size="title" numberOfLines={1} adjustsFontSizeToFit>
+        <T size="title" tone={tone} numberOfLines={1} adjustsFontSizeToFit style={styles.score}>
           {value}
           {unit ? <T size="small" tone="quiet" bold>{` ${unit}`}</T> : null}
         </T>
@@ -254,14 +255,23 @@ const signed = (n: number) => `${n > 0 ? '+' : '−'}${kcal(Math.abs(n))}`;
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   section: { marginTop: 10 },
-  week: { justifyContent: 'space-between', gap: 4 },
-  weekDay: { flex: 1, alignItems: 'center', gap: 6 },
-  dayMark: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
+  week: { gap: 6 },
+  weekDay: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.card,
+    backgroundColor: colors.card,
+  },
+  dayMark: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#444940' },
   trained: { backgroundColor: colors.accent },
-  now: { borderWidth: 2, borderColor: colors.accent },
+  date: { fontFamily: FONT.score, fontSize: 24, lineHeight: 28 },
+  now: { borderColor: colors.accent },
   fuel: { alignItems: 'center', paddingTop: 14 },
-  glow: { top: -50, bottom: 0, left: -16, right: -16 },
-  fuelButton: { marginTop: -6 },
+  fuelButton: { marginTop: 4 },
   tiles: { alignItems: 'stretch' },
   tile: {
     flex: 1,
@@ -269,14 +279,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
     padding: 16,
-    borderRadius: 26,
-    borderWidth: 1,
-    borderColor: colors.line,
+    borderRadius: 20,
     backgroundColor: colors.card,
   },
+  score: { fontSize: 34, lineHeight: 42 },
   tileTop: { alignItems: 'flex-start' },
   picture: { width: 76 },
-  bar: { flexDirection: 'row', height: 14, gap: 3, borderRadius: 7, overflow: 'hidden' },
+  bar: { flexDirection: 'row', height: 16, gap: 3, borderRadius: 4, overflow: 'hidden' },
   lines: { gap: 10 },
-  dot: { width: 12, height: 12, borderRadius: 6 },
+  dot: { width: 12, height: 12, borderRadius: 3 },
 });

@@ -40,7 +40,7 @@ export function Icon({ name, color = colors.text, size = 24 }: { name: IconName;
 /** An icon on a square tinted with its own colour. */
 export function IconTile({ name, color, size = 44 }: { name: IconName; color: string; size?: number }) {
   return (
-    <View style={[styles.tile, { width: size, height: size, borderRadius: size * 0.32, backgroundColor: wash(color) }]}>
+    <View style={[styles.tile, { width: size, height: size, borderRadius: 12, backgroundColor: wash(color) }]}>
       <Icon name={name} color={color} size={size * 0.55} />
     </View>
   );
