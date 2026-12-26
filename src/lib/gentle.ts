@@ -8,7 +8,7 @@
  */
 import type { ActivityKind } from './db.ts';
 import { DRILLS, type Drill, type SessionKey } from './drills.ts';
-import { EXERCISES, possible } from './library/index.ts';
+import { EXERCISES, LIBRARY, possible } from './library/index.ts';
 import { toDrill } from './library/swap.ts';
 import type { Area } from './pain.ts';
 import type { Place } from './plan.ts';
@@ -25,6 +25,7 @@ const KINDER: Record<GentleArea, Record<string, string[]>> = {
     couch: ['standhip'],
     jumps: ['swing', 'hipbridge'],
     jumpsup: ['hipthrust', 'bridge'],
+    runwarmup: ['warmup'],
     sprints: ['hillsprints', 'bike'],
     nordic: ['legcurl', 'bridge'],
     fourbyfour: ['bikehard', 'bike', 'inclinewalk'],
@@ -68,6 +69,7 @@ const KINDER: Record<GentleArea, Record<string, string[]>> = {
   ankle: {
     jumps: ['swing', 'hipbridge'],
     jumpsup: ['hipthrust', 'bridge'],
+    runwarmup: ['warmup'],
     sprints: ['bikehard', 'bike', 'inclinewalk'],
     hillsprints: ['bikehard', 'bike', 'inclinewalk'],
     fourbyfour: ['bikehard', 'bike', 'inclinewalk'],
@@ -93,6 +95,42 @@ const ALSO_ROUGH: Partial<Record<GentleArea, string[]>> = {
 export const roughFor = (easyOn: Area[]): string[] =>
   easyOn.filter(isGentle).flatMap((a) => [...Object.keys(KINDER[a]).filter((id) => KINDER[a][id].length > 0), ...(ALSO_ROUGH[a] ?? [])]);
 
+
+/**
+ * After a short night, skill drops far more than strength or endurance (Craven
+ * and others, Sports Medicine 2022). So what gets dangerous when you are clumsy
+ * goes: falling, landing, full speed and fast swimming. Which exercises those
+ * are is our own judgement. Null takes it out.
+ */
+const WHEN_TIRED: Record<string, string | null> = {
+  climbhard: 'traverse',
+  swimset: 'swimeasy',
+  runwarmup: 'warmup',
+  sprints: 'longrun',
+  hillsprints: 'longrun',
+  jumps: null,
+  jumpsup: null,
+  swing: null,
+};
+const POOL_ONLY = 'You are tired, so today only in a pool with a lifeguard, not in the sea.';
+
+export function whenTired(drill: Drill): Drill | null {
+  const to = WHEN_TIRED[drill.id];
+  if (to === null) return null;
+  const now = to === undefined ? drill : toDrill(EXERCISES[to]!);
+  return EXERCISES[now.id]?.gear.includes('pool') ? { ...now, how: `${now.how.replace(/ In the sea,[^.]*\./, '')} ${POOL_ONLY}` } : now;
+}
+
+/** What a swap should not bring back on such a day. */
+export const ROUGH_WHEN_TIRED: string[] = [
+  ...Object.keys(WHEN_TIRED),
+  ...LIBRARY.filter((e) => e.kind === 'jump' || e.kind === 'sprint').map((e) => e.id),
+  'freestyle', 'butterfly', 'handstand', 'hspu', 'muscleup', 'getup', 'pistol',
+];
+
+/** Swaps saved earlier that day, before the app knew you were tired. */
+export const safeSwaps = <S extends { to_id: string }>(swaps: S[], tired: boolean): S[] =>
+  tired ? swaps.filter((s) => !ROUGH_WHEN_TIRED.includes(s.to_id)) : swaps;
 
 /** The kinder version of an exercise, or the exercise itself when it is fine or nothing fits. */
 export function kinder(drill: Drill, { easyOn, sore, place }: { easyOn: Area[]; sore: Area[]; place: Place }): Drill {

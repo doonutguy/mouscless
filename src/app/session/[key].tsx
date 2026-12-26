@@ -10,7 +10,7 @@ import { useLoad } from '@/components/use-load';
 import { daysBetween, formatDay, today } from '@/lib/dates';
 import { getOpenWorkout, listSets, startWorkout, type ActivityKind, type Db } from '@/lib/db';
 import { isSession, SESSIONS, SWAP, type Drill } from '@/lib/drills';
-import { savesAs } from '@/lib/gentle';
+import { safeSwaps, savesAs } from '@/lib/gentle';
 import { trim } from '@/lib/numbers';
 import { withSwaps } from '@/lib/library/swap';
 import { clearSwaps, listSwaps } from '@/lib/library/swap-db';
@@ -44,7 +44,7 @@ export default function SessionScreen() {
   const info = plan ? weekInfo(plan, day) : null;
   const place = plan?.place ?? 'gym';
   const planned = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns, recentSwims, easyOn: plan?.easyOn, longest: plan?.longest, jointsFirst: plan?.jointsFirst, hold: hold !== null, tired: sleep.care.tired.length > 0 });
-  const built = { ...planned, ...withSwaps(planned, swaps, sorePlaces(checkIn)), ...(hold?.emergency ? { drills: [], leftOut: [] } : {}) };
+  const built = { ...planned, ...withSwaps(planned, safeSwaps(swaps, planned.tired), sorePlaces(checkIn)), ...(hold?.emergency ? { drills: [], leftOut: [] } : {}) };
   const twin = hold ? undefined : SWAP[key];
   const saveAs = hold ? null : session.saveAs;
   const covered = isDone(key, day, ticks, diary);
@@ -145,10 +145,11 @@ export default function SessionScreen() {
                 ? tiredText(sleep.care)
                 : 'Your battery is low, so there is less to do. A tired body learns less and gets hurt more.'}
           </T>
+          {planned.tired ? <T>Tired makes you clumsy more than weak. So no sprints, jumps, hard climbs or fast swims, and on heavy lifts stop while 3 or 4 good reps are left.</T> : null}
         </Card>
       ) : null}
       {key === 'speed' && !hold && info && plan ? (
-        <T bold tone="accent">{sleep.care.tired.length > 0 ? 'Run at 7 out of 10 at most today.' : speedNote(info, daysBetween(plan.start_day, day) < WEEKS_PER_BLOCK * 7)}</T>
+        <T bold tone="accent">{planned.tired ? 'Easy pace only today. No sprints and no jumps.' : speedNote(info, daysBetween(plan.start_day, day) < WEEKS_PER_BLOCK * 7)}</T>
       ) : null}
       {built.leftOut.length > 0 ? (
         <Card>

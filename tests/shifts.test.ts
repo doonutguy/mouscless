@@ -4,6 +4,10 @@ import { afterEach, test } from 'node:test';
 import { addDays, dayOf, setDayTurns, timeOn } from '../src/lib/dates.ts';
 import * as store from '../src/lib/db.ts';
 import { saveDeviceDay } from '../src/lib/device-db.ts';
+import { SESSIONS, type SessionKey } from '../src/lib/drills.ts';
+import { ROUGH_WHEN_TIRED, safeSwaps } from '../src/lib/gentle.ts';
+import { EXERCISES } from '../src/lib/library/index.ts';
+import type { Area } from '../src/lib/pain.ts';
 import { buildSession } from '../src/lib/plan.ts';
 import { loadPlanDay, saveCheckIn } from '../src/lib/predator-db.ts';
 import { loadReport } from '../src/lib/report-db.ts';
@@ -149,6 +153,36 @@ test('short sleep makes training lighter', () => {
   const options = { place: 'gym' as const, checkIn: null, easyWeek: false, recentRuns: [] };
   assert.equal(buildSession('lower', '2026-06-03', options).light, false);
   assert.equal(buildSession('lower', '2026-06-03', { ...options, tired: true }).light, true);
+});
+
+test('a tired day has nothing where a clumsy moment hurts', () => {
+  const low = { day: '2026-06-03', energy: 2, sleep_hours: null, pains: {} };
+  for (const extra of [{ tired: true, checkIn: null }, { tired: false, checkIn: low }]) {
+    for (const place of ['gym', 'home'] as const) {
+      for (const easyOn of [[], ['knee'], ['back'], ['ankle'], ['wrist']] as Area[][]) {
+        for (const key of Object.keys(SESSIONS) as SessionKey[]) {
+          for (let i = 0; i < 14; i++) {
+            const { drills } = buildSession(key, addDays('2026-06-01', i), { place, easyWeek: false, recentRuns: [], easyOn, ...extra });
+            assert.ok(drills.length > 0, `${key} is empty`);
+            for (const d of drills) {
+              assert.ok(!ROUGH_WHEN_TIRED.includes(d.id), `${key} has ${d.id}`);
+              if (EXERCISES[d.id]?.gear.includes('pool')) assert.match(d.how, /only in a pool with a lifeguard/);
+              assert.doesNotMatch(d.how, /In the sea,/);
+            }
+          }
+        }
+      }
+    }
+  }
+  // An easy week alone is planned, not tired: the jumps stay.
+  const easy = buildSession('speed', '2026-06-03', { place: 'gym', checkIn: null, easyWeek: true, recentRuns: [] });
+  assert.ok(easy.drills.some((d) => d.id === 'jumps'));
+  assert.deepEqual(safeSwaps([{ to_id: 'hillsprints' }, { to_id: 'goblet' }], true), [{ to_id: 'goblet' }]);
+});
+
+test('sore knees get the calm warm-up on a speed day', () => {
+  const ids = buildSession('speed', '2026-06-03', { place: 'gym', checkIn: null, easyWeek: false, recentRuns: [], easyOn: ['knee'] }).drills.map((d) => d.id);
+  assert.ok(ids.includes('warmup') && !ids.includes('runwarmup'));
 });
 
 test('typed sleep wins from the watch', async () => {

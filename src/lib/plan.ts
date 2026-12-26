@@ -8,7 +8,7 @@
 import { addDays, daysBetween, weekOf, type Day } from './dates.ts';
 import type { TrainingKind } from './calories.ts';
 import { ARMOR, DRILLS, SESSIONS, SWAP, type Dose, type Drill, type SessionKey } from './drills.ts';
-import { kinder } from './gentle.ts';
+import { kinder, whenTired } from './gentle.ts';
 import { sorePlaces, type Area, type CheckIn } from './pain.ts';
 
 export const DAY_COUNTS = [3, 4, 5, 6] as const;
@@ -174,6 +174,8 @@ export type SessionPlan = {
   /** Kinder exercises that took the place of others. */
   kinder: { from: Drill; to: Drill }[];
   light: boolean;
+  /** Low energy or short of sleep, so nothing where a clumsy moment hurts. */
+  tired: boolean;
 };
 
 export function buildSession(
@@ -181,7 +183,8 @@ export function buildSession(
   day: Day,
   options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[]; easyOn?: Area[]; longest?: Longest; jointsFirst?: boolean; /** Waiting for a doctor, so nothing hard. See signs.ts. */ hold?: boolean; /** Short of sleep, see shifts.ts. */ tired?: boolean },
 ): SessionPlan {
-  const light = options.hold || options.easyWeek || isLowDay(options.checkIn) || options.tired === true;
+  const tired = isLowDay(options.checkIn) || options.tired === true;
+  const light = options.hold || options.easyWeek || tired;
   const sore = sorePlaces(options.checkIn);
   const turn = daysBetween('2026-01-01', day);
   const pick = (ids: string[], ahead = 0) => ids[(((turn + ahead) % ids.length) + ids.length) % ids.length];
@@ -200,7 +203,11 @@ export function buildSession(
     const { everyOther } = DRILLS[id];
     const planned = DRILLS[oddWeek && everyOther ? everyOther : id];
     const usual = options.place === 'home' && planned.home ? DRILLS[planned.home] : planned;
-    const swap = kinder(usual, { easyOn: options.easyOn ?? [], sore, place: options.place });
+    const safe = tired ? whenTired(usual) : usual;
+    const kind = safe && kinder(safe, { easyOn: options.easyOn ?? [], sore, place: options.place });
+    // A kinder choice for a joint can still be a risky one for a tired head.
+    const swap = kind && tired ? whenTired(kind) : kind;
+    if (!swap) continue;
     if (options.hold && !CALM.includes(swap.id)) continue;
     if (drills.some((d) => d.id === swap.id) || ids.some((other) => other !== id && other === swap.id)) continue;
     const areas = swap.loads.filter((a) => sore.includes(a));
@@ -220,7 +227,7 @@ export function buildSession(
   }
   // A warm-up with nothing after it is not a session, and neither is a stretch alone.
   const real = drills.some((d) => options.hold || key === 'flow' || key === 'desk' || !EXTRAS.includes(d.id));
-  return { drills: real ? drills : [], leftOut, kinder: changed, light };
+  return { drills: real ? drills : [], leftOut, kinder: changed, light, tired };
 }
 
 /** Speed grows over the block, so hamstrings can get used to it. */

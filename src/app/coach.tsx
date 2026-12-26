@@ -11,15 +11,16 @@ import { addDays, today } from '@/lib/dates';
 import { loadDayTarget } from '@/lib/day-target';
 import { getKitchen, listDiarySince, listFoodSince, listSets, listWeighIns, type Db } from '@/lib/db';
 import { proteinTarget } from '@/lib/food';
-import { roughFor } from '@/lib/gentle';
+import { ROUGH_WHEN_TIRED, roughFor } from '@/lib/gentle';
 import { sorePlaces } from '@/lib/pain';
+import { isLowDay } from '@/lib/plan';
 import { loadPlanDay } from '@/lib/predator-db';
 import { suggestRecipes } from '@/lib/recipes';
 import { weeklyChange } from '@/lib/trend';
 
 async function load(db: Db) {
   const now = today();
-  const [{ profile, weight, target }, kitchen, food, diary, weighIns, sets, { plan, checkIn }] = await Promise.all([
+  const [{ profile, weight, target }, kitchen, food, diary, weighIns, sets, { plan, checkIn, sleep }] = await Promise.all([
     loadDayTarget(db, now),
     getKitchen(db),
     listFoodSince(db, addDays(now, -7)),
@@ -40,7 +41,8 @@ async function load(db: Db) {
     { question: 'How was my training week?', answer: weekCheck(diary, now) },
     { question: 'Am I getting stronger?', answer: strengthCheck(sets, now) },
   ] satisfies { question: string; answer: Answer }[];
-  return { answers, sets, place: plan?.place ?? ('gym' as const), sore: sorePlaces(checkIn), avoid: roughFor(plan?.easyOn ?? []) };
+  const tired = isLowDay(checkIn) || sleep.care.tired.length > 0;
+  return { answers, sets, place: plan?.place ?? ('gym' as const), sore: sorePlaces(checkIn), avoid: [...roughFor(plan?.easyOn ?? []), ...(tired ? ROUGH_WHEN_TIRED : [])] };
 }
 
 export default function Coach() {

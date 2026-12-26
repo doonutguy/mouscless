@@ -10,12 +10,13 @@ import { useLoad } from '@/components/use-load';
 import { today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { isSession } from '@/lib/drills';
-import { roughFor } from '@/lib/gentle';
+import { ROUGH_WHEN_TIRED, roughFor } from '@/lib/gentle';
 import { doseOf } from '@/lib/library/dose';
 import { EXERCISES } from '@/lib/library/index';
 import { findSwaps, REASONS, toDrill, type Reason } from '@/lib/library/swap';
 import { saveSwap } from '@/lib/library/swap-db';
 import { AREAS, sorePlaces, type Area } from '@/lib/pain';
+import { isLowDay } from '@/lib/plan';
 import { loadPlanDay } from '@/lib/predator-db';
 
 /**
@@ -36,11 +37,12 @@ export default function SwapScreen() {
   if (!from) return <Screen><T>This exercise is not in the library.</T></Screen>;
   if (!data) return <Screen>{null}</Screen>;
 
+  const tired = isLowDay(data.checkIn) || data.sleep.care.tired.length > 0;
   const known = sorePlaces(data.checkIn);
   const sore = [...new Set([...known, ...(reason === 'pain' && area ? [area] : [])])];
   const ready = reason !== null && (reason !== 'pain' || area !== null || from.loads.some((a) => known.includes(a)));
   const found = ready
-    ? findSwaps(from, { reason, where: params.place ?? data.plan?.place ?? 'gym', sore, taken: params.taken?.split(','), avoid: roughFor(data.plan?.easyOn ?? []) })
+    ? findSwaps(from, { reason, where: params.place ?? data.plan?.place ?? 'gym', sore, taken: params.taken?.split(','), avoid: [...roughFor(data.plan?.easyOn ?? []), ...(tired ? ROUGH_WHEN_TIRED : [])] })
     : [];
   const inSession = params.session !== undefined && isSession(params.session);
 
