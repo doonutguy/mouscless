@@ -244,8 +244,11 @@ wait_for 'Performance'
 tap 'About you'
 wait_for 'Year of birth'
 scroll_to 'Check for updates'
+# All the way down, so the button isn't half off the screen.
+adb shell input swipe 500 1500 500 900 400
+sleep 1
 tap 'Check for updates'
-wait_for 'check right now'
+scroll_to 'check right now'
 adb exec-out screencap -p > screenshots/no-internet.png
 
 python3 -u -m http.server 8000 --directory server > server.log 2>&1 &
@@ -296,3 +299,14 @@ adb exec-out screencap -p > screenshots/widget-after-update.png
 
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped after the update'
 echo "::notice title=Opened and updated on Android::A food was saved, the app updated itself from build $before to $(installed), and the food was still there."
+
+# Temporary, to look at the pictures from the log.
+pip install --break-system-packages -q pillow
+python3 - <<'PY'
+import base64, io
+from PIL import Image
+for n in ['widget', 'widget-weight', 'widget-weigh-in', 'widget-food', 'widget-after-update']:
+    im = Image.open(f'screenshots/{n}.png').convert('RGB'); im.thumbnail((600, 1300))
+    b = io.BytesIO(); im.save(b, 'JPEG', quality=70)
+    print('PICTURE', n, base64.b64encode(b.getvalue()).decode())
+PY
