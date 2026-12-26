@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { Button, Card, Choice, Field, Row, Screen, T } from '@/components/ui';
+import { UpdateCard } from '@/components/update';
 import { useLoad } from '@/components/use-load';
 import type { Goal, Movement, Profile, Sex } from '@/lib/calories';
 import { today } from '@/lib/dates';
@@ -31,11 +32,13 @@ const load = async (db: Db) => ({ profile: await getProfile(db) });
 
 export default function Settings() {
   const { db, data, reload } = useLoad(load);
+  const router = useRouter();
   const [restored, setRestored] = useState(0);
   if (!data) return <Screen>{null}</Screen>;
   return (
     <Screen>
       <ProfileForm key={restored} db={db} profile={data.profile} />
+      <Button label="Devices" icon="watch" onPress={() => router.push('/devices')} />
       <BackupCard
         db={db}
         onRestored={async () => {
@@ -43,6 +46,7 @@ export default function Settings() {
           setRestored(restored + 1);
         }}
       />
+      <UpdateCard />
     </Screen>
   );
 }

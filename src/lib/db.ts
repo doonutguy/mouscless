@@ -1,7 +1,11 @@
 import type { Effort, Profile, Training, TrainingKind } from './calories.ts';
 import type { EatenDay } from './correction.ts';
 import type { Day } from './dates.ts';
+import { createDeviceTables, DEVICE_TABLES } from './device-db.ts';
 import type { Food, Unit } from './food.ts';
+import { addPredator } from './predator-db.ts';
+import type { Ingredient } from './ingredients.ts';
+import type { Kitchen } from './recipes.ts';
 import type { LoggedSet } from './records.ts';
 import { STARTER_FOODS } from './starter-foods.ts';
 import type { WeighIn } from './trend.ts';
@@ -17,7 +21,8 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-const SCHEMA_VERSION = 3;
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices. */
+const SCHEMA_VERSION = 6;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -40,12 +45,16 @@ export async function migrate(db: Db): Promise<void> {
   await db.execAsync('PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
   const version = row?.user_version ?? 0;
-  if (version >= SCHEMA_VERSION) return;
   await db.withTransactionAsync(async () => {
     if (version < 1) await createDiary(db);
     if (version < 2) await createFoodLog(db);
     if (version < 3) await addBarcodes(db);
-    await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
+    if (version < 5) await fixStarterSteak(db);
+    // These run on every start, so it doesn't matter which build was here before.
+    await addPredator(db);
+    await addKitchen(db);
+    await createDeviceTables(db);
+    if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
 }
 
@@ -142,6 +151,22 @@ async function addBarcodes(db: Db) {
   await db.execAsync(`
     ALTER TABLE foods ADD COLUMN barcode TEXT;
     CREATE UNIQUE INDEX foods_by_barcode ON foods(barcode);
+  `);
+}
+
+/** The starter steak had the numbers of a much fattier cut. A changed one is left alone. */
+async function fixStarterSteak(db: Db) {
+  await db.runAsync('UPDATE foods SET kcal = 183, protein_g = 30.6 WHERE name = ? AND kcal = 257', ['Beef steak, sirloin, cooked']);
+}
+
+async function addKitchen(db: Db) {
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS kitchen (
+      ingredient TEXT PRIMARY KEY,
+      state TEXT NOT NULL CHECK (state IN ('have', 'never'))
+    );
+    -- Scanned without internet, to look up later.
+    CREATE TABLE IF NOT EXISTS waiting_barcodes (barcode TEXT PRIMARY KEY);
   `);
 }
 
@@ -269,10 +294,11 @@ export type Activity = {
 };
 
 export async function addActivity(db: Db, a: Omit<Activity, 'id'>) {
-  await db.runAsync(
+  const result = await db.runAsync(
     'INSERT INTO activities (day, kind, minutes, effort, distance_km) VALUES (?, ?, ?, ?, ?)',
     [a.day, a.kind, a.minutes, a.effort, a.distance_km],
   );
+  return result.lastInsertRowId;
 }
 
 export async function deleteActivity(db: Db, id: number) {
@@ -424,6 +450,37 @@ export function listFullDays(db: Db, since: Day) {
   );
 }
 
+export function listFoodSince(db: Db, day: Day) {
+  return db.getAllAsync<FoodEntry>('SELECT * FROM food_entries WHERE day >= ? ORDER BY day, id', [day]);
+}
+
+// Kitchen
+
+export async function getKitchen(db: Db): Promise<Kitchen> {
+  const rows = await db.getAllAsync<{ ingredient: Ingredient; state: keyof Kitchen }>('SELECT ingredient, state FROM kitchen', []);
+  const pick = (state: keyof Kitchen) => new Set(rows.filter((r) => r.state === state).map((r) => r.ingredient));
+  return { have: pick('have'), never: pick('never') };
+}
+
+export async function setIngredient(db: Db, ingredient: Ingredient, state: keyof Kitchen | null) {
+  if (state) await db.runAsync('INSERT OR REPLACE INTO kitchen (ingredient, state) VALUES (?, ?)', [ingredient, state]);
+  else await db.runAsync('DELETE FROM kitchen WHERE ingredient = ?', [ingredient]);
+}
+
+// Barcodes scanned without internet
+
+export async function listWaitingBarcodes(db: Db) {
+  return (await db.getAllAsync<{ barcode: string }>('SELECT barcode FROM waiting_barcodes', [])).map((r) => r.barcode);
+}
+
+export async function addWaitingBarcode(db: Db, barcode: string) {
+  await db.runAsync('INSERT OR IGNORE INTO waiting_barcodes (barcode) VALUES (?)', [barcode]);
+}
+
+export async function removeWaitingBarcode(db: Db, barcode: string) {
+  await db.runAsync('DELETE FROM waiting_barcodes WHERE barcode = ?', [barcode]);
+}
+
 // Body measurements
 
 export const MEASURES = ['weight_kg', 'waist_cm', 'chest_cm', 'arm_cm', 'thigh_cm'] as const;
@@ -468,11 +525,22 @@ const TABLES = {
   foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g', 'barcode'],
   food_entries: ['id', 'day', 'food_id', 'name', 'amount', 'unit', 'kcal', 'protein_g'],
   full_days: ['day'],
+  checkins: ['day', 'energy', 'sleep_hours'],
+  pains: ['day', 'area', 'level'],
+  test_results: ['id', 'day', 'test', 'value'],
+  plan_settings: ['id', 'start_day', 'days', 'place'],
+  plan_done: ['day', 'session', 'workout_id', 'activity_id'],
+  kitchen: ['ingredient', 'state'],
+  waiting_barcodes: ['barcode'],
+  ...DEVICE_TABLES,
 } as const;
 type TableName = keyof typeof TABLES;
 const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /** Added in version 2. Older backups don't have them. */
 const FOOD_TABLES: TableName[] = ['foods', 'food_entries', 'full_days'];
+/** Added later. A backup without them restores them empty. */
+const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes',
+  ...(Object.keys(DEVICE_TABLES) as (keyof typeof DEVICE_TABLES)[])];
 
 type Row = Record<string, Value>;
 type Backup = { app: 'mouscless'; version: number; tables: Record<TableName, Row[]> };
@@ -511,6 +579,8 @@ export function readBackup(text: string): Backup {
       barcode: null,
     }));
   }
+  // A file with none of the old tables is still refused below.
+  for (const name of NEWER_TABLES) data.tables[name] ??= [];
   if (!TABLE_NAMES.every((name) => Array.isArray(data.tables?.[name]))) {
     throw new Error('This file is not a Mouscless backup.');
   }

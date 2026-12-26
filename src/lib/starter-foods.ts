@@ -10,7 +10,7 @@ export const STARTER_FOODS: [name: string, kcal: number, protein: number, piece:
   ['Chicken thigh, cooked', 179, 24.8, null],
   ['Turkey breast, cooked', 136, 29.5, null],
   ['Beef mince, 20% fat, cooked', 272, 27, null],
-  ['Beef steak, sirloin, cooked', 257, 26.8, null],
+  ['Beef steak, sirloin, cooked', 183, 30.6, null],
   ['Lamb mince, cooked', 283, 24.8, null],
   ['Salmon, cooked', 206, 22.1, null],
   ['Cod, cooked', 105, 22.8, null],

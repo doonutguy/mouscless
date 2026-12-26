@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { DiaryRow } from '@/components/diary-row';
 import { DayBars } from '@/components/gauges';
 import { Icon, KindTile } from '@/components/icon';
+import { PlanCard } from '@/components/plan-card';
 import { colors, KIND_COLOR } from '@/components/theme';
 import { Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
@@ -12,6 +13,7 @@ import { minutesByDay } from '@/components/week';
 import { formatDay, today, weekOf } from '@/lib/dates';
 import { getOpenWorkout, listDiary, listDiarySince, startWorkout, type Db, type DiaryEntry } from '@/lib/db';
 import { trim } from '@/lib/numbers';
+import { loadPlanDay } from '@/lib/predator-db';
 
 const PAGE = 30;
 const SPORTS = [
@@ -26,9 +28,15 @@ export default function Train() {
   const [limit, setLimit] = useState(PAGE);
   const load = useCallback(
     async (d: Db) => {
-      const week = weekOf(today());
-      const [entries, open, recent] = await Promise.all([listDiary(d, limit), getOpenWorkout(d), listDiarySince(d, week[0])]);
-      return { entries, open, week: minutesByDay(week, recent) };
+      const day = today();
+      const week = weekOf(day);
+      const [entries, open, recent, plan] = await Promise.all([
+        listDiary(d, limit),
+        getOpenWorkout(d),
+        listDiarySince(d, week[0]),
+        loadPlanDay(d, day),
+      ]);
+      return { day, entries, open, plan, week: minutesByDay(week, recent) };
     },
     [limit],
   );
@@ -53,6 +61,7 @@ export default function Train() {
   return (
     <Screen top>
       <PageTitle title="Train" />
+      {data ? <PlanCard data={data.plan} day={data.day} /> : null}
       {open ? (
         <Start
           bright

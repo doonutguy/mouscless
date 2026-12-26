@@ -3,8 +3,11 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { DrillList } from '@/components/drill-card';
 import { describeSet, EFFORTS, KIND_LABEL, RECORD_LABEL } from '@/components/labels';
+import { LiveHeart } from '@/components/live-heart';
 import { colors } from '@/components/theme';
+import { HeartBetween } from '@/components/track-numbers';
 import { Button, Card, Choice, Field, Row, Screen, Stepper, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import type { Effort } from '@/lib/calories';
@@ -22,7 +25,10 @@ import {
   type Exercise,
   type WorkoutSet,
 } from '@/lib/db';
+import { SESSIONS, type Drill } from '@/lib/drills';
 import { formatPace, parseInRange, trim } from '@/lib/numbers';
+import { buildSession, weekInfo } from '@/lib/plan';
+import { getSessionOfWorkout, loadPlanDay } from '@/lib/predator-db';
 import { findRecords } from '@/lib/records';
 
 export default function WorkoutScreen() {
@@ -30,7 +36,18 @@ export default function WorkoutScreen() {
   const load = useCallback(
     async (d: Db) => {
       const [workout, sets, exercises] = await Promise.all([getWorkout(d, id), listSets(d), listExercises(d)]);
-      return { workout, sets, exercises, recordSets: findRecords(sets).recordSets };
+      const planned = await getSessionOfWorkout(d, id);
+      const day = planned && (await loadPlanDay(d, planned.day));
+      const drills =
+        planned && day
+          ? buildSession(planned.session, planned.day, {
+              place: workout?.kind ?? 'gym',
+              checkIn: day.checkIn,
+              easyWeek: day.plan !== null && weekInfo(day.plan, planned.day).easy,
+              recentRuns: day.recentRuns,
+            }).drills
+          : [];
+      return { workout, sets, exercises, drills, title: planned && SESSIONS[planned.session].name, recordSets: findRecords(sets).recordSets };
     },
     [id],
   );
@@ -43,7 +60,7 @@ export default function WorkoutScreen() {
   const [deleting, setDeleting] = useState(false);
 
   if (!data?.workout) return <Screen>{null}</Screen>;
-  const { workout, sets, exercises, recordSets } = data;
+  const { workout, sets, exercises, recordSets, drills, title } = data;
   const mine = sets.filter((s) => s.workout_id === id);
   const active = workout.minutes === null;
   const current = exercise ?? exercises.find((e) => e.id === mine.at(-1)?.exercise_id) ?? null;
@@ -56,7 +73,14 @@ export default function WorkoutScreen() {
     setPicking(false);
   };
 
-  if (active && (picking || !current)) {
+  const pickDrill = async (d: Drill) => {
+    if (!d.log) return;
+    pick(await addExercise(db, d.log.name, d.log.bodyweight));
+    await reload();
+  };
+  const isCurrent = (d: Drill) => d.log?.name.toLowerCase() === current?.name.toLowerCase();
+
+  if (active && (picking || (!current && drills.length === 0))) {
     return (
       <ExercisePicker
         exercises={exercises}
@@ -65,7 +89,7 @@ export default function WorkoutScreen() {
           pick(await addExercise(db, name, bodyweight));
           await reload();
         }}
-        onCancel={current ? () => setPicking(false) : undefined}
+        onCancel={current || drills.length > 0 ? () => setPicking(false) : undefined}
       />
     );
   }
@@ -90,14 +114,31 @@ export default function WorkoutScreen() {
     <Screen footer={footer}>
       <Stack.Screen options={{ title: KIND_LABEL[workout.kind] }} />
       {active ? <KeepAwake /> : null}
+      {active ? <LiveHeart record /> : null}
       {active && last ? (
         <Card bright style={styles.rest}>
           <RestClock since={last.logged_at} />
           {finishing ? null : <Button label="Finish" icon="check" onPress={() => setFinishing(true)} />}
         </Card>
       ) : (
-        <T tone="quiet">{active ? 'Save your first set below.' : formatDay(workout.day)}</T>
+        <T tone="quiet">{active ? (current ? 'Save your first set below.' : 'Tap an exercise to log its sets.') : formatDay(workout.day)}</T>
       )}
+
+      {active && drills.length > 0 && !finishing ? (
+        <Card>
+          <T size="heading">{title}</T>
+          <DrillList
+            drills={drills}
+            pickedId={drills.find((d) => d.log && isCurrent(d))?.id}
+            onPick={pickDrill}
+            hint={(d) => {
+              const count = d.log ? mine.filter((s) => s.name.toLowerCase() === d.log!.name.toLowerCase()).length : 0;
+              return count > 0 ? `${count} ${count === 1 ? 'set' : 'sets'} saved` : null;
+            }}
+          />
+          <Button label="Another exercise" icon="add" onPress={() => setPicking(true)} />
+        </Card>
+      ) : null}
 
       {finishing ? (
         <FinishForm
@@ -114,6 +155,8 @@ export default function WorkoutScreen() {
       {!active ? (
         <T>{`${trim(workout.minutes!, 0)} minutes, ${EFFORTS.find((e) => e.value === workout.effort)!.label.toLowerCase()}`}</T>
       ) : null}
+
+      {!active ? <HeartBetween from={workout.started_at} to={workout.started_at + workout.minutes! * 60_000} /> : null}
 
       {[...groups].reverse().map(([exerciseId, list]) => (
         <Card key={exerciseId} style={styles.sets}>

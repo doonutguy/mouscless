@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { BarcodeScanner } from '@/components/barcode-scanner';
@@ -9,9 +9,24 @@ import { Button, Card, Choice, Field, Row, Screen, Stat, Stepper, T } from '@/co
 import { useLoad } from '@/components/use-load';
 import { lookUpBarcode } from '@/lib/barcode';
 import { formatDay, today } from '@/lib/dates';
-import { addFoodEntry, deleteFood, getLastAmount, listFoods, saveFood, type Db } from '@/lib/db';
+import {
+  addFoodEntry,
+  addWaitingBarcode,
+  deleteFood,
+  getLastAmount,
+  listFoods,
+  listWaitingBarcodes,
+  removeWaitingBarcode,
+  saveFood,
+  type Db,
+} from '@/lib/db';
 import { nutritionOf, unitsFor, type Food, type FoodDraft, type Per, type Unit } from '@/lib/food';
+import { searchBook, type BookFood } from '@/lib/food-book';
+import bookData from '@/lib/food-book.json';
 import { parseInRange, trim } from '@/lib/numbers';
+
+const BOOK = bookData as BookFood[];
+const CHECK_LABEL = 'Strangers typed these numbers in, so check them against the label.';
 
 const BLANK: FoodDraft = { name: '', per: '100g', kcal: null, protein_g: null, portion_g: null, barcode: null };
 
@@ -26,6 +41,25 @@ export default function AddFood() {
   const router = useRouter();
   const { db, data: foods, reload } = useLoad(listFoods);
   const [step, setStep] = useState<Step>({ at: 'pick' });
+  const [found, setFound] = useState<FoodDraft[]>([]);
+
+  // Packets scanned without internet are tried again each time this screen opens.
+  useEffect(() => {
+    let open = true;
+    (async () => {
+      for (const barcode of await listWaitingBarcodes(db)) {
+        const draft = await lookUpBarcode(barcode);
+        if (!open) return;
+        if (draft) setFound((all) => [...all, draft]);
+        else await removeWaitingBarcode(db, barcode);
+      }
+    })().catch(() => {
+      // Still offline. They stay in the queue for next time.
+    });
+    return () => {
+      open = false;
+    };
+  }, [db]);
   if (!foods) return <Screen>{null}</Screen>;
 
   const choose = async (food: Food) => setStep({ at: 'amount', food, last: await getLastAmount(db, food.id) });
@@ -42,11 +76,16 @@ export default function AddFood() {
             const draft = await lookUpBarcode(barcode);
             setStep(
               draft
-                ? { at: 'edit', draft, note: 'Strangers typed these numbers in, so check them against the label.' }
+                ? { at: 'edit', draft, note: CHECK_LABEL }
                 : { at: 'edit', draft: blank, note: 'This barcode is not in the database. Copy the numbers from the label once, and the app will remember them.' },
             );
           } catch {
-            setStep({ at: 'edit', draft: blank, note: 'The food database did not answer. Check your internet, or copy the numbers from the label.' });
+            await addWaitingBarcode(db, barcode);
+            setStep({
+              at: 'edit',
+              draft: blank,
+              note: 'No answer from the internet. Copy the numbers from the label now, or cancel, and the app looks this packet up when you are back online.',
+            });
           }
         }}
       />
@@ -59,6 +98,7 @@ export default function AddFood() {
         draft={step.draft}
         note={step.note}
         onSaved={async (food) => {
+          if (food.barcode) await removeWaitingBarcode(db, food.barcode);
           await reload();
           await choose(food);
         }}
@@ -90,11 +130,29 @@ export default function AddFood() {
       />
     );
   }
-  return <Picker foods={foods} onPick={choose} onScan={() => setStep({ at: 'scan' })} onNew={(name) => setStep({ at: 'edit', draft: { ...BLANK, name } })} />;
+  return (
+    <Picker
+      foods={foods}
+      found={found.filter((d) => !foods.some((f) => f.barcode === d.barcode))}
+      onFound={(draft) => setStep({ at: 'edit', draft, note: CHECK_LABEL })}
+      onBook={async ([name, energy, protein]) => {
+        const food = await saveFood(db, { ...BLANK, name, kcal: energy, protein_g: protein });
+        await reload();
+        if (food) await choose(food);
+      }}
+      onPick={choose}
+      onScan={() => setStep({ at: 'scan' })}
+      onNew={(name) => setStep({ at: 'edit', draft: { ...BLANK, name } })}
+    />
+  );
 }
 
-function Picker({ foods, onPick, onScan, onNew }: {
+function Picker({ foods, found: scanned, onFound, onBook, onPick, onScan, onNew }: {
   foods: Food[];
+  /** Packets scanned earlier without internet, and looked up since. */
+  found: FoodDraft[];
+  onFound: (draft: FoodDraft) => void;
+  onBook: (food: BookFood) => void;
   onScan: () => void;
   onPick: (food: Food) => void;
   onNew: (name: string) => void;
@@ -103,11 +161,18 @@ function Picker({ foods, onPick, onScan, onNew }: {
   const words = search.trim().toLowerCase().split(/\s+/);
   const found = foods.filter((f) => words.every((w) => f.name.toLowerCase().includes(w)));
   const isNew = !foods.some((f) => f.name.toLowerCase() === search.trim().toLowerCase());
+  const book = searchBook(BOOK, search, 25).filter(([name]) => !foods.some((f) => f.name.toLowerCase() === name.toLowerCase()));
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Add food' }} />
       <Field label="Search your foods" numeric={false} value={search} onChange={setSearch} />
       <Button label="Scan a barcode" icon="scan" onPress={onScan} />
+      {scanned.length > 0 ? (
+        <Card>
+          <T size="heading">Found since your last scan</T>
+          {scanned.map((d) => <Button key={d.barcode} label={d.name || `Packet ${d.barcode}`} onPress={() => onFound(d)} />)}
+        </Card>
+      ) : null}
       {isNew ? (
         <Button label={search.trim() ? `Add “${search.trim()}” as a new food` : 'New food or meal'} onPress={() => onNew(search.trim())} />
       ) : null}
@@ -124,6 +189,23 @@ function Picker({ foods, onPick, onScan, onNew }: {
             </Pressable>
           ))}
         </Card>
+      ) : null}
+      {book.length > 0 ? (
+        <>
+          <T size="heading">From the food book</T>
+          <Card style={styles.list}>
+            {book.map((food, i) => (
+              <Pressable
+                key={food[0]}
+                accessibilityRole="button"
+                onPress={() => onBook(food)}
+                style={[styles.option, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line }]}>
+                <T style={styles.fill}>{food[0]}</T>
+                <T size="small" tone="quiet">{`${kcal(food[1])} per 100 g`}</T>
+              </Pressable>
+            ))}
+          </Card>
+        </>
       ) : null}
     </Screen>
   );

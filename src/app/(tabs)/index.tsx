@@ -2,12 +2,14 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { DeviceToday } from '@/components/device-today';
 import { DiaryRow } from '@/components/diary-row';
 import { DayBars, Gauge, Sparkline } from '@/components/gauges';
-import { IconTile, type IconName } from '@/components/icon';
+import { Icon, IconTile, type IconName } from '@/components/icon';
 import { describeSet, kcal, roundTarget } from '@/components/labels';
 import { colors, FONT } from '@/components/theme';
 import { Bar, Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
+import { UpdateWhenReady } from '@/components/update';
 import { useLoad } from '@/components/use-load';
 import { minutesByDay } from '@/components/week';
 import type { Target } from '@/lib/calories';
@@ -16,18 +18,24 @@ import { loadDayTarget } from '@/lib/day-target';
 import { getOpenWorkout, listDiarySince, listFoodEntries, listSets, listWeighIns, type Db } from '@/lib/db';
 import { proteinTarget } from '@/lib/food';
 import { trim } from '@/lib/numbers';
+import { sorePlaces } from '@/lib/pain';
+import { planWeek } from '@/lib/plan';
+import { loadPlanDay, loadScoreInput } from '@/lib/predator-db';
+import { predatorScore, QUALITIES } from '@/lib/qualities';
 import { findRecords } from '@/lib/records';
 
 async function load(db: Db) {
   const day = today();
   const week = weekOf(day);
-  const [{ profile, weight, entries, target }, open, food, diary, weighIns, sets] = await Promise.all([
+  const [{ profile, weight, entries, target }, open, food, diary, weighIns, sets, planDay, scoreInput] = await Promise.all([
     loadDayTarget(db, day),
     getOpenWorkout(db),
     listFoodEntries(db, day),
     listDiarySince(db, week[0]),
     listWeighIns(db),
     listSets(db),
+    loadPlanDay(db, day),
+    loadScoreInput(db),
   ]);
   const { recordSets } = findRecords(sets);
   return {
@@ -41,21 +49,25 @@ async function load(db: Db) {
     protein: food.reduce((sum, e) => sum + e.protein_g, 0),
     week: minutesByDay(week, diary),
     weights: weighIns.slice(-8).map((w) => w.weight_kg),
+    planDay,
+    predator: scoreInput && predatorScore(scoreInput, day),
     record: sets.findLast((s) => recordSets.has(s.id)) ?? null,
   };
 }
 
 export default function Today() {
   const router = useRouter();
-  const { data } = useLoad(load);
+  const { data, reload } = useLoad(load);
   if (!data) return <Screen top>{null}</Screen>;
-  const { day, profile, weight, entries, open, target, eaten, protein, week, weights, record } = data;
+  const { day, profile, weight, entries, open, target, eaten, protein, week, weights, record, planDay, predator } = data;
   const minutes = week.reduce((sum, d) => sum + d.minutes, 0);
   return (
     <Screen top>
       <PageTitle title="Today" above={formatLongDay(day)}>
         <Button label="About you" icon="person" onPress={() => router.push('/settings')} />
       </PageTitle>
+
+      <UpdateWhenReady />
 
       <Row style={styles.week}>
         {week.map((d) => {
@@ -69,6 +81,8 @@ export default function Today() {
           );
         })}
       </Row>
+
+      <Predator day={day} planDay={planDay} score={predator} />
 
       {target ? (
         <Fuel aim={roundTarget(target.target)} eaten={eaten} />
@@ -109,7 +123,10 @@ export default function Today() {
         />
       )}
 
+      <Button label="Ask your coach" onPress={() => router.push('/coach')} />
+
       <T size="heading" style={styles.section}>Your numbers</T>
+      <DeviceToday onAdded={reload} />
       <Row style={styles.tiles}>
         <Tile
           title="This week"
@@ -154,6 +171,47 @@ export default function Today() {
 
       {target ? <TargetParts target={target} /> : null}
     </Screen>
+  );
+}
+
+/** The way into the scores, the check-in and today's session. */
+function Predator({ day, planDay, score }: Pick<Awaited<ReturnType<typeof load>>, 'day' | 'planDay'> & { score: Awaited<ReturnType<typeof load>>['predator'] }) {
+  const router = useRouter();
+  const { plan, checkIn, ticks } = planDay;
+  const session = (plan && planWeek(plan, day).find((d) => d.day === day)?.session) ?? 'armor';
+  const done = ticks.some((t) => t.day === day && t.session === session && t.done);
+  const sore = sorePlaces(checkIn);
+  return (
+    <Card>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/predator')} style={({ pressed }) => [styles.predator, pressed && { opacity: 0.8 }]}>
+        <Row>
+          <View style={styles.fill}>
+            <T size="heading">Predator score</T>
+            <T size="small" tone="quiet">{`${score?.measured ?? 0} of ${QUALITIES.length} qualities measured`}</T>
+          </View>
+          <T size="page">{score?.overall == null ? '–' : Math.round(score.overall)}</T>
+          <Icon name="next" color={colors.quiet} />
+        </Row>
+        <Bar share={(score?.overall ?? 0) / 100} color={colors.accent} ticks={40} />
+      </Pressable>
+      <Row>
+        <Button
+          label={checkIn ? 'Checked in' : 'Check in'}
+          icon={checkIn ? 'check' : 'energy'}
+          kind={checkIn ? 'plain' : 'main'}
+          onPress={() => router.push('/checkin')}
+          style={styles.fill}
+        />
+        <Button
+          label={!plan ? 'Set up plan' : session === 'armor' ? 'Armor' : done ? 'Trained' : 'Train now'}
+          icon={plan ? (done ? 'check' : 'play') : 'plan'}
+          kind={checkIn && !done ? 'main' : 'plain'}
+          onPress={() => (plan ? router.push({ pathname: '/session/[key]', params: { key: session, day } }) : router.push('/plan'))}
+          style={styles.fill}
+        />
+      </Row>
+      {sore.length > 0 ? <Button label="Pain and care" icon="care" onPress={() => router.push('/care')} /> : null}
+    </Card>
   );
 }
 
@@ -254,6 +312,7 @@ const signed = (n: number) => `${n > 0 ? '+' : '−'}${kcal(Math.abs(n))}`;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  predator: { gap: 12 },
   section: { marginTop: 10 },
   week: { gap: 6 },
   weekDay: {
