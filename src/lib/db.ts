@@ -8,6 +8,7 @@ import type { Ingredient } from './ingredients.ts';
 import { addSwaps } from './library/swap-db.ts';
 import type { Kitchen } from './recipes.ts';
 import type { LoggedSet } from './records.ts';
+import { createReportTables } from './report-db.ts';
 import { STARTER_FOODS } from './starter-foods.ts';
 import type { WeighIn } from './trend.ts';
 
@@ -22,8 +23,8 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan. */
-const SCHEMA_VERSION = 9;
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report. */
+const SCHEMA_VERSION = 10;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -58,6 +59,7 @@ export async function migrate(db: Db): Promise<void> {
     await addSides(db);
     await addSwaps(db);
     await addSports(db);
+    await createReportTables(db);
     if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
 }
@@ -560,6 +562,7 @@ const TABLES = {
   kitchen: ['ingredient', 'state'],
   waiting_barcodes: ['barcode'],
   swaps: ['day', 'session', 'from_id', 'to_id', 'reason'],
+  coach_questions: ['day', 'question'],
   ...DEVICE_TABLES,
 } as const;
 type TableName = keyof typeof TABLES;
@@ -567,7 +570,7 @@ const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /** Added in version 2. Older backups don't have them. */
 const FOOD_TABLES: TableName[] = ['foods', 'food_entries', 'full_days'];
 /** Added later. A backup without them restores them empty. */
-const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes', 'swaps',
+const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes', 'swaps', 'coach_questions',
   ...(Object.keys(DEVICE_TABLES) as (keyof typeof DEVICE_TABLES)[])];
 
 type Row = Record<string, Value>;
