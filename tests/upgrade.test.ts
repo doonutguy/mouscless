@@ -15,7 +15,7 @@ const tablesOf = (sqlite: DatabaseSync) =>
 const layout = (sqlite: DatabaseSync) =>
   tablesOf(sqlite).map((t) => [t, sqlite.prepare(`PRAGMA table_info(${t})`).all().map((c) => `${c.name} ${c.type} ${c.notnull}`)]);
 
-for (const version of ['0.1.0', '0.2.0', '0.6.0']) {
+for (const version of ['0.1.0', '0.2.0', '0.6.0', '0.7.0']) {
   test(`a diary from ${version} keeps every row`, async () => {
     const sqlite = new DatabaseSync(':memory:');
     sqlite.exec(read(`${version}.sql`));
@@ -34,7 +34,10 @@ for (const version of ['0.1.0', '0.2.0', '0.6.0']) {
     }
     // New in 0.7.0, and empty because nobody knows which side an old number was.
     for (const row of before.measurements) {
-      for (const pair of PAIRS) Object.assign(row, { [sideOf(pair, 'left')]: null, [sideOf(pair, 'right')]: null });
+      for (const pair of PAIRS) {
+        row[sideOf(pair, 'left')] ??= null;
+        row[sideOf(pair, 'right')] ??= null;
+      }
     }
     // New in 0.8.0. Empty for everything logged before.
     for (const row of before.activities) Object.assign(row, { sport: null });

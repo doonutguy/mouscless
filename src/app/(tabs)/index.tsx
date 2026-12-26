@@ -133,6 +133,7 @@ export default function Today() {
       )}
 
       <Button label="Ask your coach" onPress={() => router.push('/coach')} />
+      <Button label="Send my day to Claude" onPress={() => router.push('/report')} />
 
       <T size="heading" style={styles.section}>Your numbers</T>
       <DeviceToday onAdded={reload} />
