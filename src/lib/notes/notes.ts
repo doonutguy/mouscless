@@ -208,6 +208,11 @@ export const NOTES: Note[] = [
     text: 'It works like a train timetable: the old one is valid until the date the new one starts. So you can type a change of shift long before it happens.',
     steps: ['New hours, days off or a holiday? “Add a change of hours”.', 'Then set how long you want to sleep.', 'Between night shifts you can sleep right after work or in the afternoon. Pick what you can keep up.'],
   },
+  {
+    id: 'blocks', group: 'Sleep and work', title: 'Your daily blocks', screens: ['blocks'], open: '/blocks', needs: 'sleep',
+    text: 'Like packing a suitcase: the big things go in first. Sleep and work are already in, and here you add what else needs a place, such as a side job or a call.',
+    steps: ['Tap “Add a block” and say how long it takes.', '“Protect this time” gives it a spot before training, and keeps reminders quiet.'],
+  },
 
   // Devices
   {
@@ -236,6 +241,12 @@ export const NOTES: Note[] = [
     id: 'report', group: 'Coach', title: 'Send your day to Claude', screens: ['report'], open: '/report',
     text: 'The coach on your phone is the librarian. Claude is the one you can really talk to. This writes your day as a letter, and you are the postman: it goes nowhere until you paste it.',
     steps: ['First time only: “Copy the instructions” into a project in Claude.', 'Type your question whenever you think of it. It is kept.', 'Tap “Copy and open Claude”, then paste.'],
+  },
+
+  {
+    id: 'proof', group: 'Coach', title: 'The proof', screens: ['proof'], open: '/proof',
+    text: 'Like the list of ingredients on a packet: it shows what the advice in this app is made of. The dots say how sure science is, and it is not always sure.',
+    steps: ['Pick a topic at the top.', 'Tap “See the proof” under any advice to read what the papers found.', 'Only “Open the paper online” needs internet.'],
   },
 
   // Your data

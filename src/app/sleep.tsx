@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
+import { Sources } from '@/components/proof';
 import { DayLines, span, tiredText } from '@/components/sleep';
 import { colors } from '@/components/theme';
 import { Button, Card, Choice, Row, Screen, Stat, T } from '@/components/ui';
@@ -10,7 +11,7 @@ import { useLoad } from '@/components/use-load';
 import { askForReminders, planReminders } from '@/devices/reminders';
 import { addDays, calendarDay, formatDay, formatLongDay, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
-import { SOURCES, type SourceId } from '@/lib/library/sources';
+import type { SourceId } from '@/lib/library/sources';
 import { trim } from '@/lib/numbers';
 import { listSigns } from '@/lib/predator-db';
 import { getReminders, loadSleep, saveReminders } from '@/lib/shift-db';
@@ -209,7 +210,7 @@ function NightCard() {
       <T bold>When to get help</T>
       <T>If you still can’t sleep when you have the chance, or you nod off at work or at the wheel, see a doctor. Trouble from shift work is a known sleep disorder, and it can be treated.</T>
       <Button label={open ? 'Hide the studies' : 'Where this comes from'} onPress={() => setOpen(!open)} />
-      {open ? READING.map((id) => <T key={id} size="small" tone="quiet">{SOURCES[id]}</T>) : null}
+      {open ? <Sources ids={READING} /> : null}
     </Card>
   );
 }

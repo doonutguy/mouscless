@@ -15,7 +15,7 @@ const tablesOf = (sqlite: DatabaseSync) =>
 const layout = (sqlite: DatabaseSync) =>
   tablesOf(sqlite).map((t) => [t, sqlite.prepare(`PRAGMA table_info(${t})`).all().map((c) => `${c.name} ${c.type} ${c.notnull}`)]);
 
-for (const version of ['0.1.0', '0.2.0', '0.6.0', '0.7.0']) {
+for (const version of ['0.1.0', '0.2.0', '0.6.0', '0.7.0', '0.8.0']) {
   test(`a diary from ${version} keeps every row`, async () => {
     const sqlite = new DatabaseSync(':memory:');
     sqlite.exec(read(`${version}.sql`));
@@ -42,8 +42,11 @@ for (const version of ['0.1.0', '0.2.0', '0.6.0', '0.7.0']) {
       }
     }
     // New in 0.8.0. Empty for everything logged before.
-    for (const row of before.activities) Object.assign(row, { sport: null });
-    for (const row of before.plan_settings ?? []) Object.assign(row, { sports: null, easy_on: null, knee_side: null, longest: null, joints_first: null });
+    for (const row of before.activities) row.sport ??= null;
+    for (const row of before.plan_settings ?? []) {
+      row.sports ??= null;
+      Object.assign(row, { easy_on: null, knee_side: null, longest: null, joints_first: null });
+    }
     assert.deepEqual(after, before);
     assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), []);
 
