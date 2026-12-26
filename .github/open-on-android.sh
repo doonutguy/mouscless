@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the app on the running simulated phone, opens it, and walks to the
-# food log. Fails when a screen doesn't show up or the app stops.
+# food log. Then updates the app with its own button and checks the food is still
+# there. Fails when a screen doesn't show up or the app stops.
 set -uo pipefail
 APP=com.doonutguy.mouscless
 mkdir -p screenshots
@@ -31,15 +32,19 @@ tap() {
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
-adb install android/app/build/outputs/apk/release/app-release.apk || fail 'Install failed'
+adb install mouscless.apk || fail 'Install failed'
 adb shell pm grant "$APP" android.permission.CAMERA
+# On a real phone Android asks for this once, with a switch in its settings.
+adb shell appops set "$APP" REQUEST_INSTALL_PACKAGES allow
 # On a busy build machine the simulated phone's own home screen can hang, and its
 # "isn't responding" box would cover the app. If our app hangs or crashes, the
 # text below never shows up, so that still fails.
 adb shell settings put global hide_error_dialogs 1
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb logcat -c
-adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null
+open_app() { adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null; }
+installed() { adb shell dumpsys package "$APP" | grep -oE 'versionCode=[0-9]+' | head -1 | cut -d= -f2; }
+open_app
 
 wait_for 'Training today'
 adb exec-out screencap -p > screenshots/today.png
@@ -62,4 +67,95 @@ wait_for 'Is that everything you ate?'
 adb exec-out screencap -p > screenshots/food.png
 
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped'
-echo '::notice title=Opened on Android::The app opened, and a food was saved on Android 15.'
+
+# Devices. The simulated phone has no watch, so this checks that Health Connect
+# answers and that Bluetooth can search without a crash.
+for p in health.READ_STEPS health.READ_SLEEP health.READ_HEART_RATE health.READ_RESTING_HEART_RATE \
+  health.READ_WEIGHT health.READ_EXERCISE health.READ_DISTANCE BLUETOOTH_SCAN BLUETOOTH_CONNECT \
+  ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
+  adb shell pm grant "$APP" "android.permission.$p" || fail "Can't allow $p"
+done
+go_to() { adb shell am start -a android.intent.action.VIEW -d "mouscless://$1" "$APP" > /dev/null; }
+go_to devices
+wait_for 'Read now'
+tap 'Read now'
+sleep 5
+if screen | grep -qE 'did not (answer|work)'; then fail 'Health Connect could not be read'; fi
+adb exec-out screencap -p > screenshots/devices.png
+tap 'Find a sensor'
+sleep 4
+adb exec-out screencap -p > screenshots/find-sensor.png
+adb shell pidof "$APP" > /dev/null || fail 'The app stopped while looking for sensors'
+adb shell am force-stop "$APP"
+
+# A run of about 330 metres. The screen is off for the second half.
+adb shell cmd location set-location-enabled true
+step=0
+move() {
+  for _ in $(seq "$1"); do
+    step=$((step + 1))
+    adb emu geo fix 2.35 "$(awk "BEGIN { print 48.85 + $step * 0.00005 }")" 35 12 10 > /dev/null
+    sleep 1
+  done
+}
+move 3
+go_to 'track?kind=run'
+wait_for 'Track it with GPS'
+tap 'Start'
+move 30
+adb exec-out screencap -p > screenshots/run.png
+adb shell input keyevent SLEEP
+move 30
+adb shell input keyevent WAKEUP
+adb shell wm dismiss-keyguard
+sleep 3
+# The running clock keeps the screen busy, so its text can't be read until the pause.
+read -r wide high < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+adb shell input tap $((wide / 2)) $((high * 925 / 1000))
+wait_for 'How hard was it?'
+adb exec-out screencap -p > screenshots/run-paused.png
+metres=$(screen | grep -oE '"[0-9]+\.[0-9]{2} km"' | head -1 | tr -d '". km')
+[ "$((10#${metres:-0}))" -ge 25 ] && [ "$((10#$metres))" -le 45 ] || fail "The run should be about 0.33 km, not '$metres' hundredths"
+tap 'Save'
+wait_for 'Training today'
+wait_for 'Run'
+adb exec-out screencap -p > screenshots/today-with-run.png
+echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$metres km."
+
+# The server isn't running yet, which is the same to the app as no internet.
+tap 'Today'
+wait_for 'Training today'
+tap 'About you'
+wait_for 'Year of birth'
+for _ in 1 2 3; do adb shell input swipe 500 1600 500 500 300; done
+wait_for 'Check for updates'
+tap 'Check for updates'
+wait_for 'check right now'
+adb exec-out screencap -p > screenshots/no-internet.png
+
+python3 -m http.server 8000 --directory server > /dev/null 2>&1 &
+server=$!
+trap 'kill $server' EXIT
+adb shell input keyevent BACK
+wait_for 'is ready'
+wait_for 'A test note'
+adb exec-out screencap -p > screenshots/update.png
+before=$(installed)
+tap 'Update"'
+wait_for 'packageinstaller'
+sleep 2
+adb exec-out screencap -p > screenshots/android-asks.png
+tap 'Update'
+for _ in $(seq 30); do [ "$(installed)" -gt "$before" ] && break; sleep 2; done
+[ "$(installed)" -gt "$before" ] || fail "Still on build $before"
+
+adb shell input keyevent HOME
+open_app
+wait_for 'Training today'
+tap 'Food'
+wait_for 'Is that everything you ate?'
+wait_for 'Almonds'
+adb exec-out screencap -p > screenshots/after-update.png
+
+adb shell pidof "$APP" > /dev/null || fail 'The app stopped after the update'
+echo "::notice title=Opened and updated on Android::A food was saved, the app updated itself from build $before to $(installed), and the food was still there."

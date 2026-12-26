@@ -26,7 +26,7 @@ export default function Devices() {
   if (!data) return <Screen>{null}</Screen>;
   return (
     <Screen>
-      <T tone="quiet">Everything here works without internet, and nothing leaves your phone.</T>
+      <T tone="quiet">Everything here works without internet, and these readings are never sent anywhere.</T>
       <HealthCard db={db} status={data.health} days={data.days} reload={reload} />
       <SensorCard db={db} sensor={data.sensor} reload={reload} />
       <Card>

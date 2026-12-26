@@ -100,6 +100,7 @@ function Recording({ db, open, reload }: { db: Db; open: OpenTrack; reload: () =
       if (stopped) return;
       setTrack(working);
       setNow(Date.now());
+      if (paused) return;
       timer = setTimeout(tick, 1000);
     };
     tick();
@@ -107,7 +108,7 @@ function Recording({ db, open, reload }: { db: Db; open: OpenTrack; reload: () =
       stopped = true;
       clearTimeout(timer);
     };
-  }, [db, open.id, open.kind]);
+  }, [db, open.id, open.kind, paused]);
 
   // After a crash or a restart the clock still runs, but GPS may not.
   const revive = useCallback(async () => {

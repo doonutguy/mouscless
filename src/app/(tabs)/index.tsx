@@ -9,6 +9,7 @@ import { IconTile, type IconName } from '@/components/icon';
 import { describeSet, kcal, roundTarget } from '@/components/labels';
 import { colors, FONT } from '@/components/theme';
 import { Bar, Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
+import { UpdateWhenReady } from '@/components/update';
 import { useLoad } from '@/components/use-load';
 import { minutesByDay } from '@/components/week';
 import type { Target } from '@/lib/calories';
@@ -57,6 +58,8 @@ export default function Today() {
       <PageTitle title="Today" above={formatLongDay(day)}>
         <Button label="About you" icon="person" onPress={() => router.push('/settings')} />
       </PageTitle>
+
+      <UpdateWhenReady />
 
       <Row style={styles.week}>
         {week.map((d) => {

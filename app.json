@@ -11,8 +11,9 @@
     "ios": { "bundleIdentifier": "com.doonutguy.mouscless" },
     "android": {
       "package": "com.doonutguy.mouscless",
-      "versionCode": 6,
+      "versionCode": 4,
       "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES",
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_SLEEP",
         "android.permission.health.READ_HEART_RATE",

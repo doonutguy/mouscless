@@ -8,11 +8,15 @@ A training and food diary for your phone. It covers:
 - A food log with calories and protein, everyday foods built in, a barcode scanner, and your own foods and meals
 - A daily calorie target that follows your training and learns from your weight trend
 
-Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
+Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
 
 ## Get it on your phone
 
-Every push builds an install file. Open the repository's **Actions** tab, pick the latest **Android app** run, and download `mouscless.apk`. Installing it over an older version keeps your diary.
+Open the [latest release](https://github.com/doonutguy/mouscless/releases/latest) on the phone and download `mouscless.apk`. After that, new versions show up on **Today** with an Update button. You can also look for one under **About you > App version**. Android asks you to confirm each update, and your diary stays.
+
+## Publish a new version
+
+Every push to the default branch becomes a release once the tests pass and the app has opened on a simulated phone. That release is what the update button offers. Other branches only build a file to try, under **Actions**. GitHub sets the build number. Raise `version` in `app.json` and `package.json` when people should notice the change.
 
 ## Work on it
 
@@ -31,6 +35,7 @@ npm test
 | --- | --- |
 | `src/app` | Screens. Each file is one screen. |
 | `src/components` | Shared buttons, fields, colours and the chart |
+| `src/devices` | Health Connect, Bluetooth and GPS. The `.web.ts` files are stand-ins for the browser. |
 | `src/lib` | Storage, PR rules, calorie sums, starter foods. No screen code. |
 | `tests` | Tests for `src/lib` |
 
@@ -41,3 +46,5 @@ The calorie target is resting burn (Mifflin-St Jeor), plus everyday movement, pl
 The starter foods use USDA FoodData Central values (SR Legacy, public domain).
 
 A PR is a heavier weight, a higher estimated one-rep max (Epley, up to 12 reps), or more bodyweight reps. The first set of an exercise is the starting point, not a PR.
+
+GPS distance leaves out readings vaguer than 25 metres, moves under 5 metres and impossible jumps. A top speed must hold for three readings in a row, about 3 seconds. The limits are our own, in `src/lib/track.ts`. The percentage of your likely highest heart rate uses Tanaka's formula, which can be off by 10 beats or more.
