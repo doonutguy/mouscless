@@ -71,6 +71,7 @@ export default function FoodScreen() {
           </View>
         )}
         <Button label="Add food" icon="add" kind="main" onPress={() => router.push({ pathname: '/add-food', params: { day } })} />
+        <Button label="What can I cook?" onPress={() => router.push('/recipes')} />
       </Card>
 
       {entries.length > 0 ? (
