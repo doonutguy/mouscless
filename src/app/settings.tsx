@@ -122,7 +122,7 @@ function BackupCard({ db, onRestored }: { db: Db; onRestored: () => Promise<void
   return (
     <Card>
       <T size="heading">Backup</T>
-      <T tone="quiet">Your diary lives only on this phone. Save a copy somewhere else, such as Google Drive, in case you lose it.</T>
+      <T tone="quiet">Your diary is stored on this phone. Save a copy somewhere else, such as Google Drive, in case you lose it.</T>
       {picked ? (
         <>
           <T>{`This backup has ${picked.tables.workouts.length} workouts and ${picked.tables.activities.length} other activities. Restoring replaces everything in the app now.`}</T>

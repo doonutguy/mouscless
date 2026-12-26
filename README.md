@@ -7,7 +7,7 @@ A training diary for your phone. Version one covers:
 - Weight and body measurements, with a trend line
 - A daily calorie target that follows your training
 
-Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone. Nothing is sent anywhere. Use **About you > Backup** to save a copy.
+Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
 
 ## Get it on your phone
 
