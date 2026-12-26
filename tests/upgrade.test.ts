@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import * as store from '../src/lib/db.ts';
+import { PAIRS, sideOf } from '../src/lib/sides.ts';
 import { openTestDb, wrapSqlite } from './helpers.ts';
 
 // Diaries and backups written by the real code of those versions. Never edit them.
@@ -30,6 +31,10 @@ for (const version of ['0.1.0', '0.2.0', '0.6.0']) {
     for (const row of [...(before.foods ?? [])]) {
       // The one starter food whose numbers were wrong. Fixed in 0.6.0.
       if (row.name === 'Beef steak, sirloin, cooked') Object.assign(row, { kcal: 183, protein_g: 30.6 });
+    }
+    // New in 0.7.0, and empty because nobody knows which side an old number was.
+    for (const row of before.measurements) {
+      for (const pair of PAIRS) Object.assign(row, { [sideOf(pair, 'left')]: null, [sideOf(pair, 'right')]: null });
     }
     assert.deepEqual(after, before);
     assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), []);

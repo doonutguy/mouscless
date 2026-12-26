@@ -7,6 +7,7 @@ import type { Area } from '@/lib/pain';
 import type { Focus } from '@/lib/plan';
 import type { Quality, Test } from '@/lib/qualities';
 import type { RecordKind } from '@/lib/records';
+import type { Gap, Pair } from '@/lib/sides';
 
 import type { IconName } from './icon';
 
@@ -56,9 +57,42 @@ export const MEASURE_LABEL: Record<Measure, { label: string; unit: string }> = {
   weight_kg: { label: 'Weight', unit: 'kg' },
   waist_cm: { label: 'Waist', unit: 'cm' },
   chest_cm: { label: 'Chest', unit: 'cm' },
-  arm_cm: { label: 'Arm', unit: 'cm' },
-  thigh_cm: { label: 'Thigh', unit: 'cm' },
+  arm_cm: { label: 'Arm, side not noted', unit: 'cm' },
+  thigh_cm: { label: 'Thigh, side not noted', unit: 'cm' },
+  arm_left_cm: { label: 'Left arm', unit: 'cm' },
+  arm_right_cm: { label: 'Right arm', unit: 'cm' },
+  thigh_left_cm: { label: 'Left thigh', unit: 'cm' },
+  thigh_right_cm: { label: 'Right thigh', unit: 'cm' },
+  calf_left_cm: { label: 'Left calf', unit: 'cm' },
+  calf_right_cm: { label: 'Right calf', unit: 'cm' },
 };
+
+export const HOW = {
+  weight_kg: 'In the morning, after the toilet and before you eat.',
+  waist_cm: 'Halfway between your lowest rib and the top of your hip bone, usually around the belly button. Keep the tape level and breathe out normally.',
+  chest_cm: 'Around the chest at nipple height. Let your arms hang and breathe out normally.',
+};
+
+export const PAIR: Record<Pair, { one: string; many: string; how: string }> = {
+  arm: {
+    one: 'arm',
+    many: 'Arms',
+    how: 'The distance around your upper arm, halfway between shoulder and elbow. Let the arm hang loose.',
+  },
+  thigh: {
+    one: 'thigh',
+    many: 'Thighs',
+    how: 'Around the thigh, halfway between hip bone and kneecap. Stand with your weight on both feet.',
+  },
+  calf: { one: 'calf', many: 'Calves', how: 'Around the thickest part of the lower leg. Stand with your weight on both feet.' },
+};
+
+export function describeGap({ size, cm, bigger }: Gap, pair: Pair): string {
+  if (size === 'none') return 'Both sides are the same, as far as a tape measure can tell.';
+  const gap = `Your ${bigger} ${PAIR[pair].one} is ${trim(cm)} cm bigger.`;
+  if (size === 'small') return `${gap} A small gap like this is normal.`;
+  return `${gap} That is a fairly big gap, so measure both again at the same spot. If one side swelled up quickly or hurts, show it to a doctor.`;
+}
 
 export function describeEntry(e: DiaryEntry): string {
   const parts: string[] = [];

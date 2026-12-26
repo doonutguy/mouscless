@@ -21,8 +21,8 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices. */
-const SCHEMA_VERSION = 6;
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements. */
+const SCHEMA_VERSION = 7;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -54,6 +54,7 @@ export async function migrate(db: Db): Promise<void> {
     await addPredator(db);
     await addKitchen(db);
     await createDeviceTables(db);
+    await addSides(db);
     if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
 }
@@ -157,6 +158,14 @@ async function addBarcodes(db: Db) {
 /** The starter steak had the numbers of a much fattier cut. A changed one is left alone. */
 async function fixStarterSteak(db: Db) {
   await db.runAsync('UPDATE foods SET kcal = 183, protein_g = 30.6 WHERE name = ? AND kcal = 257', ['Beef steak, sirloin, cooked']);
+}
+
+/** The old single arm and thigh numbers stay as they are, because nobody knows which side they were. */
+async function addSides(db: Db) {
+  const there = (await db.getAllAsync<{ name: string }>('PRAGMA table_info(measurements)', [])).map((c) => c.name);
+  for (const column of SIDED) {
+    if (!there.includes(column)) await db.execAsync(`ALTER TABLE measurements ADD COLUMN ${column} REAL;`);
+  }
 }
 
 async function addKitchen(db: Db) {
@@ -483,17 +492,18 @@ export async function removeWaitingBarcode(db: Db, barcode: string) {
 
 // Body measurements
 
-export const MEASURES = ['weight_kg', 'waist_cm', 'chest_cm', 'arm_cm', 'thigh_cm'] as const;
+const SIDED = ['arm_left_cm', 'arm_right_cm', 'thigh_left_cm', 'thigh_right_cm', 'calf_left_cm', 'calf_right_cm'] as const;
+export const MEASURES = ['weight_kg', 'waist_cm', 'chest_cm', 'arm_cm', 'thigh_cm', ...SIDED] as const;
 export type Measure = (typeof MEASURES)[number];
 export type Measurement = { day: Day } & Record<Measure, number | null>;
 
 /** Saves one day. Values left empty keep what was saved earlier that day. */
-export async function saveMeasurement(db: Db, m: Measurement) {
+export async function saveMeasurement(db: Db, m: { day: Day } & Partial<Measurement>) {
   await db.runAsync(
-    `INSERT INTO measurements (day, ${MEASURES.join(', ')}) VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO measurements (day, ${MEASURES.join(', ')}) VALUES (?, ${MEASURES.map(() => '?').join(', ')})
      ON CONFLICT(day) DO UPDATE SET
      ${MEASURES.map((c) => `${c} = COALESCE(excluded.${c}, ${c})`).join(', ')}`,
-    [m.day, ...MEASURES.map((c) => m[c])],
+    [m.day, ...MEASURES.map((c) => m[c] ?? null)],
   );
 }
 
