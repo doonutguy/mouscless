@@ -10,7 +10,7 @@ import { AppState } from 'react-native';
 
 import { addDays, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
-import { isDone, planWeek } from '@/lib/plan';
+import { isDone, planWeek, sessionLimit } from '@/lib/plan';
 import { loadPlanDay } from '@/lib/predator-db';
 import { getReminders, getSchedule } from '@/lib/shift-db';
 import { anyReminder, remindersFor, type Reminder } from '@/lib/shifts';
@@ -80,7 +80,7 @@ async function replan(db: Db) {
     return session && !isDone(session, day, ticks, diary);
   });
   const wanted = hold?.emergency ? { ...want, stand_min: 0 } : want;
-  for (const r of remindersFor(schedule, wanted, days, trainDays, new Date())) {
+  for (const r of remindersFor(schedule, wanted, days, trainDays, new Date(), sessionLimit(plan))) {
     const words = (want.strict ? STRICT : GENTLE)[r.kind];
     await Notifications.scheduleNotificationAsync({
       content: { ...words, title: r.name ? `${r.name}: ${words.title.toLowerCase()}` : words.title, data: { url: URL[r.kind] } },

@@ -201,12 +201,12 @@ export const NOTES: Note[] = [
   {
     id: 'sleep', group: 'Sleep and work', title: 'Your sleep plan', screens: ['sleep'], open: '/sleep', needs: 'sleep',
     text: 'Sleep is the charger and work is the thing that moves the socket. The app looks at your work hours and finds the best time to sleep, to train and for the last coffee.',
-    steps: ['The bright block is your next sleep.', 'A body clock turns slowly, like a big ship. Before new hours, follow the steps for the days before.'],
+    steps: ['The bright block is your next sleep.', 'You get one good time to train. Another moment in the window is fine too.', 'A body clock turns slowly, like a big ship. Before new hours, follow the steps for the days before.'],
   },
   {
     id: 'dayturn', group: 'Sleep and work', title: 'When your day begins', screens: ['sleep'], open: '/sleep', needs: 'sleep',
-    text: 'For most people a new page starts at midnight. If you work at night, that would tear your day in half. So your page turns in the middle of your sleep, when nothing happens.',
-    steps: ['A meal at 2 at night still counts for the same day.', 'A night shift is listed on the day it ends.', 'Without work hours, the day turns at midnight.'],
+    text: 'For most people a new page starts at midnight. If you are still up then, that would tear your day in half. So your page turns in the middle of your sleep, when nothing happens.',
+    steps: ['A meal at 2 at night still counts for the same day.', 'Work that runs past midnight stays in one piece.', 'Without work hours, the day turns at midnight.'],
   },
   {
     id: 'reminders', group: 'Sleep and work', title: 'Reminders', screens: ['sleep'], open: '/sleep', needs: 'sleep',

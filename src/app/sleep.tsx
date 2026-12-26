@@ -4,7 +4,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Sources } from '@/components/proof';
-import { DayLines, span, tiredText } from '@/components/sleep';
+import { DayLines, span, tiredText, trainingOn } from '@/components/sleep';
 import { colors } from '@/components/theme';
 import { Button, Card, Choice, Row, Screen, Stat, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
@@ -13,22 +13,22 @@ import { addDays, calendarDay, formatDay, formatLongDay, today } from '@/lib/dat
 import type { Db } from '@/lib/db';
 import type { SourceId } from '@/lib/library/sources';
 import { trim } from '@/lib/numbers';
-import { listSigns } from '@/lib/predator-db';
+import { getPlan, listSigns } from '@/lib/predator-db';
 import { getReminders, loadSleep, saveReminders } from '@/lib/shift-db';
 import { holdOf } from '@/lib/signs';
-import { anyReminder, clock, dayTurn, GENTLE, nightOn, NO_REMINDERS, planDay, SERGEANT, sleepBefore, workOn, type DayPlan, type ReminderSettings, type Schedule } from '@/lib/shifts';
+import { anyReminder, clock, dayInOrder, dayTurn, GENTLE, hoursAhead, nightAhead, nightsNear, NO_REMINDERS, planDay, SERGEANT, sleepBefore, workOn, type DayPlan, type ReminderSettings, type Schedule, type WorkHours } from '@/lib/shifts';
 
 const load = async (db: Db) => {
   const day = today();
-  const [sleep, reminders, signs] = await Promise.all([loadSleep(db, day, addDays(day, -27)), getReminders(db), listSigns(db)]);
-  return { day, ...sleep, reminders, hold: holdOf(signs) !== null };
+  const [sleep, reminders, signs, training] = await Promise.all([loadSleep(db, day, addDays(day, -27)), getReminders(db), listSigns(db), getPlan(db)]);
+  return { day, ...sleep, reminders, training, hold: holdOf(signs) !== null };
 };
 
 export default function SleepScreen() {
   const router = useRouter();
   const { db, data, reload } = useLoad(load);
   if (!data) return <Screen>{null}</Screen>;
-  const { day, schedule, nights, care, reminders, hold } = data;
+  const { day, schedule, nights, care, reminders, training, hold } = data;
   if (!schedule) {
     return (
       <Screen>
@@ -41,11 +41,12 @@ export default function SleepScreen() {
     );
   }
   const plan = planDay(schedule, day);
-  const week = Array.from({ length: 10 }, (_, i) => planDay(schedule, addDays(day, i)));
-  const change = week.find((p) => p.change === 'first night');
-  // For someone who already works nights every week, this is no change.
-  const isNew = ![0, 1, 2, 3, 4].some((n) => nightOn(schedule, addDays(day, -n)));
-  const nightsNow = week.some((p) => p.work.some((w) => w.night));
+  const week = Array.from({ length: 7 }, (_, i) => planDay(schedule, addDays(day, i + 1)));
+  // A change is only mentioned when there is something to do about it. Until then, today's hours count.
+  const firstNight = nightAhead(schedule, day);
+  // Further away, the list only says why a bedtime in it moves.
+  const moves = firstNight ? undefined : week.find((p) => nightAhead(schedule, p.day));
+  const newHours = firstNight ? null : hoursAhead(schedule, day);
   return (
     <Screen>
       <Card bright>
@@ -63,26 +64,26 @@ export default function SleepScreen() {
         {calendarDay(new Date()) !== day || dayTurn(schedule, day) < 0 ? (
           <T size="small" tone="quiet">{`Your day in this app began at ${clock(dayTurn(schedule, day))}${dayTurn(schedule, day) < 0 ? ' the evening before' : ''}, in the middle of your sleep, and not at midnight. So one shift, with its meals and training, stays on one day.`}</T>
         ) : null}
-        <DayLines plan={plan} hold={hold} />
+        <DayLines plan={plan} training={trainingOn(training, day)} hold={hold} />
         {care.tired.length > 0 ? <T tone="accent" bold>{tiredText(care)}</T> : null}
       </Card>
 
-      {change && isNew ? <ChangeCard schedule={schedule} first={change} /> : null}
+      {firstNight ? <ChangeCard schedule={schedule} first={planDay(schedule, firstNight)} /> : null}
+      {newHours ? <NewHoursCard hours={newHours} /> : null}
 
       <Card>
         <T size="heading">The next days</T>
-        {week.slice(1, 8).map((p) => (
+        {week.map((p) => (
           <View key={p.day} style={styles.day}>
-            <Row>
-              <T bold style={styles.fill}>{formatDay(p.day)}</T>
-              <T bold tone="accent">{p.sleep.end === p.sleep.start ? 'Straight to work' : `${p.sleep.nap ? 'Nap' : 'Sleep'} ${span(p.sleep)}`}</T>
-            </Row>
-            <T size="small" tone="quiet">
-              {[p.work.length > 0 ? `Work ${p.work.map(span).join(' and ')}` : 'No work', ...(hold ? [] : [p.train ? `train ${span(p.train)}` : 'no room to train'])].join(', ')}
-            </T>
+            <T bold>{formatDay(p.day)}</T>
+            {p.work.length === 0 && p.until === p.next.start && !p.next.nap ? <T size="small" tone="quiet">No work</T> : null}
+            {dayInOrder(p, hold ? null : trainingOn(training, p.day)).map(({ text, sleep }) => (
+              <T key={text} size="small" bold={sleep} tone={sleep ? 'accent' : 'quiet'}>{text}</T>
+            ))}
           </View>
         ))}
-        <T size="small" tone="quiet">A night shift is listed on the day it ends. The sleep is the one before that day.</T>
+        {moves ? <T size="small">{`From ${formatDay(moves.day)} bedtime moves later, step by step, to get you ready for the night shift after it. Until then nothing changes.`}</T> : null}
+        <T size="small" tone="quiet">{`Each day runs from waking up to the next sleep.${week.some((p) => p.work.some((w) => w.night)) ? ' A night shift is listed on the day it ends.' : ''}`}</T>
       </Card>
 
       <Card>
@@ -103,10 +104,20 @@ export default function SleepScreen() {
       </Card>
 
       <ReminderCard db={db} saved={reminders} onSaved={reload} />
-      {nightsNow ? <NightCard /> : null}
+      {nightsNear(schedule, day) ? <NightCard /> : null}
       <Button label="My daily blocks" icon="timer" onPress={() => router.push('/blocks')} />
       <Button label="Change work and sleep hours" onPress={() => router.push('/work-hours')} />
     </Screen>
+  );
+}
+
+function NewHoursCard({ hours }: { hours: WorkHours }) {
+  const off = hours.weekdays.length === 0;
+  return (
+    <Card>
+      <T size="heading">{`${off ? 'No work' : 'New work hours'} from ${formatDay(hours.from_day)}`}</T>
+      <T>{off ? 'Your sleep and training times below already fit your free days.' : `You work ${span({ start: hours.start_min, end: hours.end_min })} then. Your sleep and training times below already fit that.`}</T>
+    </Card>
   );
 }
 
@@ -121,7 +132,7 @@ function ChangeCard({ schedule, first }: { schedule: Schedule; first: DayPlan })
       <T size="heading">{`Night shift starts ${start === today() ? 'today' : formatDay(start)} at ${clock(shift.start)}`}</T>
       <T>Your body clock is like a big ship: it turns slowly, and later is easier than earlier. So go to bed a bit later each day before it starts.</T>
       {steps.map((d) => (
-        <T key={d} tone="quiet">{`${formatDay(d)}: sleep ${span(sleepBefore(schedule, d))}${workOn(schedule, d).length > 0 ? ', then work' : ''}`}</T>
+        <T key={d} tone="quiet">{`Wake up on ${formatDay(d)} at ${clock(sleepBefore(schedule, d).end)}, after going to bed at ${clock(sleepBefore(schedule, d).start)}${workOn(schedule, d).length > 0 ? '. Then work' : ''}`}</T>
       ))}
       <T>
         {naps

@@ -13,7 +13,7 @@ import { loadPlanDay, saveCheckIn } from '../src/lib/predator-db.ts';
 import { loadReport } from '../src/lib/report-db.ts';
 import { writeReport } from '../src/lib/report.ts';
 import * as shiftDb from '../src/lib/shift-db.ts';
-import { clock, GENTLE, NO_REMINDERS, parseClock, planDay, remindersFor, SERGEANT, sleepCare, sleepWindow, USUAL_SLEEP, type Schedule, type Span } from '../src/lib/shifts.ts';
+import { clock, dayInOrder, GENTLE, hoursAhead, nightAhead, nightsNear, NO_REMINDERS, parseClock, planDay, remindersFor, SERGEANT, sleepCare, sleepWindow, suggestTraining, USUAL_SLEEP, type Schedule, type Span } from '../src/lib/shifts.ts';
 import { openTestDb } from './helpers.ts';
 
 afterEach(() => setDayTurns(null));
@@ -240,4 +240,69 @@ test('work hours survive a backup, and restoring one sets the day again', async 
 
 test('times can be typed in several ways', () => {
   assert.deepEqual(['22:00', '7', '7.30', '0730', '24:00', '9:7', 'x', ''].map(parseClock), [1320, 420, 450, 450, null, null, null, null]);
+});
+
+test('a day is listed in the order it happens, and ends with its own sleep', () => {
+  const open = { rest: false, most: 60 };
+  const lines = (s: Schedule, day: string, t: Parameters<typeof dayInOrder>[1] = open) => dayInOrder(planDay(s, day), t).map((x) => x.text);
+  // A Monday with work until 21:00. The bed after it waits for the way home and half an hour of rest.
+  assert.deepEqual(lines(worker, '2026-05-11'), ['Train 60 min at 09:00 (window 08:00 to 12:15)', 'Work 13:00 to 21:00', 'Then sleep 23:00 to 07:00']);
+  // At home at once: still half an hour between work and bed, also on the first work day of the week.
+  const late: Schedule = { work: [{ ...WORK[0], start_min: 15 * 60, end_min: 23 * 60 + 15 }], sleep: { ...USUAL_SLEEP, home_min: 0 } };
+  for (const day of ['2026-05-11', '2026-05-12', '2026-05-15']) assert.equal(lines(late, day).at(-1), 'Then sleep 23:45 to 07:45', day);
+  // A night shift comes first on the day it ends.
+  assert.deepEqual(lines(worker, '2026-06-10'), ['Work 23:00 to 07:00', 'Train 60 min at 08:00 (window 08:00 to 11:45)', 'Then sleep 13:45 to 21:45']);
+  assert.ok(lines(worker, '2026-06-10', { rest: true, most: 60 }).includes('No training planned'));
+  assert.ok(lines(worker, '2026-06-10', { rest: false, most: null })[1].startsWith('Train 60 min at'));
+  assert.ok(!lines(worker, '2026-06-10', null).some((x) => /train/i.test(x)));
+  // Without naps, the day before the first night runs straight into it.
+  const noNaps: Schedule = { ...worker, sleep: { ...USUAL_SLEEP, naps: false } };
+  assert.equal(lines(noNaps, '2026-06-08').at(-1), 'First night shift at 23:00');
+});
+
+test('one suggested training time, always inside the window', () => {
+  const best = (start: number, end: number, when: 'before' | 'after' | 'free', most: number | null, hardUntil: number | null = null) =>
+    text(suggestTraining({ train: { start, end, when }, hardUntil }, most));
+  assert.equal(best(8 * 60, 13 * 60, 'before', 60), '09:00-10:00');
+  assert.equal(best(8 * 60 + 5, 13 * 60, 'before', null), '09:15-10:15');
+  assert.equal(best(8 * 60, 13 * 60, 'after', 90), '08:00-09:30');
+  // A short window: earlier, and shorter if it must.
+  assert.equal(best(8 * 60, 9 * 60 + 30, 'before', 60), '08:30-09:30');
+  assert.equal(best(8 * 60, 8 * 60 + 50, 'before', 60), '08:00-08:50');
+  // Done before hard training has to stop. When that can't be, the start of the window.
+  assert.equal(best(8 * 60, 13 * 60, 'free', 60, 9 * 60 + 30), '08:30-09:30');
+  assert.equal(best(8 * 60, 13 * 60, 'free', 60, 8 * 60 + 10), '08:00-09:00');
+  assert.equal(suggestTraining({ train: null, hardUntil: null }, 60), null);
+  // The reminder rings then.
+  const train = remindersFor(worker, { ...NO_REMINDERS, train: true }, ['2026-05-11'], ['2026-05-11'], new Date(2026, 4, 1), 60);
+  assert.deepEqual(train.map((r) => r.at), [timeOn('2026-05-11', 9 * 60)]);
+});
+
+test('a change of hours stays in the background until it is close', () => {
+  // The first night starts on Monday 8 June and is listed on the 9th.
+  for (const naps of [true, false]) {
+    const s: Schedule = { ...worker, sleep: { ...USUAL_SLEEP, naps } };
+    const opens = naps ? '2026-06-05' : '2026-06-04';
+    const usual = planDay(s, '2026-05-13');
+    for (let day = '2026-05-18'; day < opens; day = addDays(day, 1)) {
+      const p = planDay(s, day);
+      assert.equal(nightAhead(s, day), null, day);
+      assert.equal(nightsNear(s, day), false, day);
+      assert.equal(hoursAhead(s, day), null, day);
+      // Until then every time comes from the hours of that day.
+      assert.equal(text(p.next), text(usual.next), day);
+      if (p.work.length > 0) assert.deepEqual([p.work.map(text), text(p.train), p.coffee], [usual.work.map(text), text(usual.train), usual.coffee], day);
+    }
+    // From here the next sleep is the first one that moves.
+    assert.equal(nightAhead(s, opens), '2026-06-09');
+    assert.notEqual(text(planDay(s, opens).next), text(usual.next));
+    assert.ok(nightsNear(s, '2026-06-11'));
+    // Already working nights: no news about nights.
+    assert.equal(nightAhead(s, '2026-06-14'), null);
+  }
+  // Back to day work on Monday 22 June.
+  assert.equal(hoursAhead(worker, '2026-06-18'), null);
+  assert.equal(hoursAhead(worker, '2026-06-19')?.start_min, 8 * 60);
+  assert.equal(hoursAhead(worker, '2026-06-22'), null);
+  assert.equal(nightsNear(worker, '2026-06-25'), false);
 });

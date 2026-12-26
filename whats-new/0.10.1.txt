@@ -1,0 +1,4 @@
+One suggested time to train, such as 60 min at 10:00, next to your whole window
+The training reminder rings at that time
+A new shift stays in the background until it is a few days away
+The next days are listed in order: train, work, then sleep

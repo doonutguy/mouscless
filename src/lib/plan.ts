@@ -39,6 +39,9 @@ export type PlanSettings = {
   jointsFirst: boolean;
 };
 
+/** The longest choice is also the one nobody has to make, so it says nothing about how long someone trains. */
+export const sessionLimit = (plan: PlanSettings | null): number | null => (plan && plan.longest < LONGEST[LONGEST.length - 1] ? plan.longest : null);
+
 export type Focus = 'strength' | 'power' | 'engine';
 const ORDER: Focus[] = ['strength', 'power', 'engine'];
 export const WEEKS_PER_BLOCK = 4;
