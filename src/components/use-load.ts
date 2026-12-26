@@ -1,12 +1,13 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
+import { AppState } from 'react-native';
 
 import type { Db } from '@/lib/db';
 
 /**
  * Loads data each time the screen comes into view, so a change made on one
- * screen shows on the next. `load` must be defined outside the component or
+ * screen, or on the home screen widget, shows on the next. `load` must be defined outside the component or
  * wrapped in useCallback.
  */
 export function useLoad<V>(load: (db: Db) => Promise<V>) {
@@ -23,6 +24,10 @@ export function useLoad<V>(load: (db: Db) => Promise<V>) {
   useFocusEffect(
     useCallback(() => {
       reload();
+      const listener = AppState.addEventListener('change', (s) => {
+        if (s === 'active') reload();
+      });
+      return () => listener.remove();
     }, [reload]),
   );
   // Handing the error to React shows the error screen instead of a blank one.

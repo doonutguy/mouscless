@@ -6,6 +6,7 @@ import { StyleSheet } from 'react-native';
 
 import { Button, Card, Choice, Field, Row, Screen, T } from '@/components/ui';
 import { UpdateCard } from '@/components/update';
+import { WidgetCard } from '@/components/widget-card';
 import { useLoad } from '@/components/use-load';
 import type { Goal, Movement, Profile, Sex } from '@/lib/calories';
 import { today } from '@/lib/dates';
@@ -39,6 +40,7 @@ export default function Settings() {
     <Screen>
       <ProfileForm key={restored} db={db} profile={data.profile} />
       <Button label="Devices" icon="watch" onPress={() => router.push('/devices')} />
+      <WidgetCard />
       <BackupCard
         db={db}
         onRestored={async () => {

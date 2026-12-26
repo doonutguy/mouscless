@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the app on the running simulated phone, opens it, checks in, and walks
-# to the food log. Then updates the app with its own button and checks the food is still
-# there. Fails when a screen doesn't show up or the app stops.
+# to the food log. Answers the home screen widget's questions. Then updates the app with its own
+# button and checks the food and the widget are still there. Fails when a screen doesn't show up or the app stops.
 set -uo pipefail
 APP=com.doonutguy.mouscless
 mkdir -p screenshots
@@ -197,6 +197,46 @@ scroll_to 'text="Run'
 adb exec-out screencap -p > screenshots/today-with-run.png
 echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$((10#$metres)) km."
 
+# The home screen widget. The app is killed first, so the taps have to work without it.
+home() {
+  adb shell input keyevent HOME
+  sleep 2
+  screen | grep -qF 'Open Mouscless' && return
+  adb shell input swipe 950 1200 150 1200 200
+  sleep 2
+}
+go_to settings
+scroll_to 'Add the widget'
+tap 'Add the widget'
+sleep 4
+adb exec-out screencap -p > screenshots/widget-android-asks.png
+tap 'Add to home screen'
+sleep 3
+adb shell input keyevent BACK
+home
+wait_for 'Slept 7 hours'
+adb exec-out screencap -p > screenshots/widget.png
+adb shell am kill "$APP"
+tap 'Slept 7 hours'
+wait_for 'Type it'
+wait_for '2 of 4 done'
+adb exec-out screencap -p > screenshots/widget-weight.png
+adb shell am kill "$APP"
+tap 'Type it'
+wait_for 'In the morning, after'
+adb shell input text 80
+sleep 1
+adb exec-out screencap -p > screenshots/widget-weigh-in.png
+tap 'Save'
+wait_for 'Yes, all of it'
+wait_for '3 of 4 done'
+adb exec-out screencap -p > screenshots/widget-food.png
+open_app
+wait_for 'Performance'
+scroll_to 'Checked in'
+scroll_to 'text="80'
+adb exec-out screencap -p > screenshots/today-after-widget.png
+
 # The server isn't running yet, which is the same to the app as no internet.
 tap 'Today'
 scroll_up
@@ -245,6 +285,14 @@ tap 'Food'
 wait_for 'Is that everything you ate?'
 wait_for 'Almonds'
 adb exec-out screencap -p > screenshots/after-update.png
+
+# The new build is the first to draw the widget now.
+home
+wait_for '3 of 4 done'
+adb shell am kill "$APP"
+tap 'Yes, all of it'
+wait_for '4 of 4 done'
+adb exec-out screencap -p > screenshots/widget-after-update.png
 
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped after the update'
 echo "::notice title=Opened and updated on Android::A food was saved, the app updated itself from build $before to $(installed), and the food was still there."

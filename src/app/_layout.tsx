@@ -8,7 +8,8 @@ import { StatusBar } from 'expo-status-bar';
 import { colors, FONT } from '@/components/theme';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { DeviceSync } from '@/devices/sync';
-import { migrate } from '@/lib/db';
+import { WidgetSync } from '@/widget/sync';
+import { prepareDiary } from '@/widget/diary';
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
@@ -23,6 +24,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+/** A screen opened from the widget gets the tabs behind it, so there is a way back. */
+export const unstable_settings = { anchor: '(tabs)' };
+
 const THEME = {
   ...DarkTheme,
   colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.background, card: colors.background, text: colors.text, border: colors.line },
@@ -34,8 +38,9 @@ export default function RootLayout() {
   if (!ready && !failed) return null;
   return (
     <ThemeProvider value={THEME}>
-      <SQLiteProvider databaseName="mouscless.db" onInit={migrate}>
+      <SQLiteProvider databaseName="mouscless.db" onInit={prepareDiary}>
         <DeviceSync />
+        <WidgetSync />
         <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: FONT.score, fontSize: 28 } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
@@ -49,6 +54,7 @@ export default function RootLayout() {
           <Stack.Screen name="session/[key]" options={{ title: '' }} />
           <Stack.Screen name="plan" options={{ title: 'My plan' }} />
           <Stack.Screen name="checkin" options={{ title: 'Check in' }} />
+          <Stack.Screen name="weigh-in" options={{ title: 'Weight' }} />
           <Stack.Screen name="care" options={{ title: 'Pain and care' }} />
           <Stack.Screen name="recipes" options={{ title: 'What can I cook?' }} />
           <Stack.Screen name="coach" options={{ title: 'Coach' }} />

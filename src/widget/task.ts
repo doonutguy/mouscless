@@ -1,0 +1,34 @@
+import { Platform } from 'react-native';
+
+import { answer, loadDaily, readTap, type Question } from '@/lib/daily';
+
+import { DailyWidget, WidgetProblem } from './daily-widget';
+import { openDiary } from './diary';
+import { keepDraft, readDraft } from './draft';
+
+type Task = import('react-native-android-widget').WidgetTaskHandlerProps;
+
+/** Android calls this for a tap, once an hour, after a restart and after an update. No screen is open. */
+async function handle({ widgetInfo, widgetAction, clickActionData, renderWidget }: Task) {
+  if (widgetAction === 'WIDGET_DELETED') return;
+  try {
+    const db = await openDiary();
+    let draft = await readDraft();
+    let ask: Question | undefined;
+    const tap = widgetAction === 'WIDGET_CLICK' ? readTap(clickActionData) : null;
+    if (tap) {
+      ({ draft, ask } = await answer(db, draft, tap));
+      await keepDraft(draft);
+    }
+    renderWidget(DailyWidget({ daily: await loadDaily(db, draft, ask), size: widgetInfo }));
+  } catch {
+    renderWidget(WidgetProblem());
+  }
+}
+
+if (Platform.OS === 'android') {
+  // Two quick taps wait for each other, so the second one sees what the first one saved.
+  let last: Promise<void> = Promise.resolve();
+  const { registerWidgetTaskHandler } = require('react-native-android-widget') as typeof import('react-native-android-widget');
+  registerWidgetTaskHandler((task) => (last = last.then(() => handle(task))));
+}
