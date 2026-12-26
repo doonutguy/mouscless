@@ -33,6 +33,11 @@ tap() {
 
 adb install android/app/build/outputs/apk/release/app-release.apk || fail 'Install failed'
 adb shell pm grant "$APP" android.permission.CAMERA
+# On a busy build machine the simulated phone's own home screen can hang, and its
+# "isn't responding" box would cover the app. If our app hangs or crashes, the
+# text below never shows up, so that still fails.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb logcat -c
 adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null
 
