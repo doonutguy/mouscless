@@ -129,7 +129,8 @@ jobs:
             echo "::notice::$last is already out and newer, so this build is not published."
             exit 0
           fi
-          notes=$(git log --no-merges --format=%s -8 ${last:+"$last..HEAD"})
+          # Changes to tests, builds and texts for developers mean nothing to the person updating.
+          notes=$(git log --no-merges --format=%s -8 ${last:+"$last..HEAD"} -- src assets app.json package.json)
           bash .github/make-release-files.sh "$(find built -name '*.apk')" "$BUILD_NUMBER" "$notes"
           [ "$PUBLISH" = true ] || exit 0
           version=$(jq -r .version release/update.json)

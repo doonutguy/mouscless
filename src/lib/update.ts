@@ -12,6 +12,8 @@ export type Update = {
   version: string;
   /** Size of the install file in bytes. */
   size: number;
+  /** Fingerprint of the install file, to spot a damaged download. */
+  sha256: string;
   /** What changed, one line each. */
   notes: string[];
 };
@@ -36,9 +38,11 @@ export async function findUpdate(build: number): Promise<Update | null> {
 }
 
 export function readUpdate(answer: any): Update {
-  const { build, version, size, notes } = answer ?? {};
-  if (!Number.isInteger(build) || build < 1 || !Number.isInteger(size) || size < 1 || typeof version !== 'string') {
+  const { build, version, size, sha256, notes } = answer ?? {};
+  const complete =
+    Number.isInteger(build) && build > 0 && Number.isInteger(size) && size > 0 && typeof version === 'string' && /^[0-9a-f]{64}$/.test(sha256);
+  if (!complete) {
     throw new Error('The update information is not readable.');
   }
-  return { build, version, size, notes: Array.isArray(notes) ? notes.filter((n) => typeof n === 'string') : [] };
+  return { build, version, size, sha256, notes: Array.isArray(notes) ? notes.filter((n) => typeof n === 'string') : [] };
 }
