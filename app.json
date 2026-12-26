@@ -45,6 +45,7 @@
       ["react-native-ble-manager", { "neverForLocation": true }],
       "react-native-health-connect",
       "./plugins/find-claude.js",
+      "./plugins/open-asked-screen.js",
       [
         "react-native-android-widget",
         {
