@@ -10,9 +10,10 @@ import { findSwaps } from '@/lib/library/swap';
 import { CARE } from '@/lib/drills';
 import type { Area } from '@/lib/pain';
 
-import { Amount, ExerciseRow, lastTime, Mistakes, Sources, Steps } from './exercise';
+import { Amount, ExerciseRow, lastTime, Mistakes, Steps } from './exercise';
 import { Figure } from './figure';
 import { AREA_LABEL } from './labels';
+import { Sources } from './proof';
 import { Button, Card, Field, T } from './ui';
 
 type Props = {

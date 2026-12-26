@@ -39,6 +39,7 @@ export default function Settings() {
     <Screen>
       <ProfileForm key={restored} db={db} profile={data.profile} />
       <Button label="Devices" icon="watch" onPress={() => router.push('/devices')} />
+      <Button label="The proof behind the advice" onPress={() => router.push('/proof')} />
       <BackupCard
         db={db}
         onRestored={async () => {
