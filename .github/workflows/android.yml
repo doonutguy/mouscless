@@ -7,6 +7,12 @@ on:
 permissions:
   contents: read
 
+# Android only accepts an update with a higher number. GitHub counts the runs of
+# this workflow across all branches, so every build is newer than the last one.
+# Don't rename this file: the count would start again at 1.
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,8 +32,10 @@ jobs:
       - run: npm test
       - run: npx expo prebuild --platform android --no-install
       # arm64 only: that is what the Xiaomi 13 uses, and it keeps the file small.
-      # The file is signed with Expo's shared test key. That is fine for your own
-      # phone, but the Play Store needs a private key.
+      # The file is signed with Expo's shared test key, which anyone can get. So
+      # install this app only from this repository's releases or the app itself.
+      # A different key needs a signed handover (apksigner rotate), or Android
+      # refuses to update the app people already have.
       - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
         working-directory: android
       - run: mv android/app/build/outputs/apk/release/app-release.apk mouscless.apk
@@ -38,11 +46,15 @@ jobs:
           archive: false
           if-no-files-found: error
 
-  # Opens the app on a simulated phone. The tests above can't catch a crash on
-  # start. Simulated phones need x86_64, so this is a second build.
+  # Opens the app on a simulated phone, then updates it with its own Update
+  # button. The tests above can't catch a crash on start. Simulated phones need
+  # x86_64, so these are separate builds.
   open-on-android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      # The build machine, as the simulated phone sees it.
+      EXPO_PUBLIC_RELEASES_URL: http://10.0.2.2:8000/releases
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,8 +67,20 @@ jobs:
           java-version: 17
       - run: npm ci
       - run: npx expo prebuild --platform android --no-install
+      # Only this test build may use plain http.
+      - run: sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
       - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
         working-directory: android
+      - run: mv android/app/build/outputs/apk/release/app-release.apk mouscless.apk
+      - name: Build the same app again as the next version
+        run: |
+          sed -i "s/versionCode $BUILD_NUMBER\$/versionCode $((BUILD_NUMBER + 1))/" android/app/build.gradle
+          grep -q "versionCode $((BUILD_NUMBER + 1))" android/app/build.gradle
+          (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon)
+          bash .github/make-release-files.sh android/app/build/outputs/apk/release/app-release.apk $((BUILD_NUMBER + 1)) 'A test note'
+          mkdir -p server/releases/latest/download server/releases/download/build-$((BUILD_NUMBER + 1))
+          mv release/update.json server/releases/latest/download/
+          mv release/mouscless.apk server/releases/download/build-$((BUILD_NUMBER + 1))/
       - name: Let the simulated phone use hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -78,3 +102,36 @@ jobs:
           name: screenshots
           path: screenshots
           if-no-files-found: ignore
+
+  # Hands the new version to the Update button, but only from the default branch.
+  # Other branches stop just before that. It waits until the app has opened and
+  # updated itself, because an app that crashes on start can't fetch its repair.
+  release:
+    needs: [build, open-on-android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: mouscless.apk
+          path: built
+      - env:
+          PUBLISH: ${{ github.ref_name == github.event.repository.default_branch }}
+        run: |
+          last=$(git tag --list 'build-*' --sort=-version:refname | head -1)
+          if [ -n "$last" ] && [ "${last#build-}" -ge "$BUILD_NUMBER" ]; then
+            echo "::notice::$last is already out and newer, so this build is not published."
+            exit 0
+          fi
+          notes=$(git log --no-merges --format=%s -8 ${last:+"$last..HEAD"})
+          bash .github/make-release-files.sh "$(find built -name '*.apk')" "$BUILD_NUMBER" "$notes"
+          [ "$PUBLISH" = true ] || exit 0
+          version=$(jq -r .version release/update.json)
+          gh release create "build-$BUILD_NUMBER" release/mouscless.apk release/update.json \
+            --target "$GITHUB_SHA" --title "$version ($BUILD_NUMBER)" --notes "$notes" --latest
