@@ -89,7 +89,7 @@ test('the correction moves the target but never below the resting burn', () => {
 });
 
 test('a scanned product fills in what the database knows', () => {
-  // Shape and values from Open Food Facts, December 2026.
+  // The shape Open Food Facts answers in. It sends serving_quantity as text or a number.
   const mars = { product: { product_name: 'Mars', brands: 'Mars, Mars Wrigley', serving_quantity: '51', nutriments: { 'energy-kcal_100g': 450, proteins_100g: 4 } } };
   assert.deepEqual(readProduct('5000159407236', mars), {
     name: 'Mars', per: '100g', kcal: 450, protein_g: 4, portion_g: 51, barcode: '5000159407236',
