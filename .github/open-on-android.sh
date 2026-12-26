@@ -72,6 +72,21 @@ tap 'Add to today'
 wait_for 'Is that everything you ate?'
 adb exec-out screencap -p > screenshots/food.png
 
+tap 'What can I cook'
+wait_for 'I have this'
+tap 'Chicken breast'
+tap 'Show recipes'
+wait_for 'Chicken rice bowl'
+adb exec-out screencap -p > screenshots/recipes.png
+adb shell input keyevent BACK
+wait_for 'Is that everything you ate?'
+tap 'Today'
+wait_for 'Ask your coach'
+tap 'Ask your coach'
+wait_for 'What should I eat now?'
+adb exec-out screencap -p > screenshots/coach.png
+adb shell input keyevent BACK
+
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped'
 
 # The server isn't running yet, which is the same to the app as no internet.

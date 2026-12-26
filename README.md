@@ -9,6 +9,8 @@ A training and food diary for your phone. It covers:
 - A score from 0 to 100 for twelve qualities, from strength to top speed, that comes only from tests, logged training and check-ins
 - A 12-week training plan that takes turns between strength, speed, and heart and lungs, with a short daily routine for neck, back and joints
 - A pain check that leaves out exercises for a sore area and says when to see a professional
+- Recipes from what is in your kitchen, that fit the calories you have left
+- A coach that answers from your diary with fixed rules, on the phone
 - A daily calorie target that follows your training and learns from your weight trend
 
 Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.

@@ -70,7 +70,10 @@ export default function FoodScreen() {
             <T tone="quiet">{`${kcal(protein)} g protein`}</T>
           </View>
         )}
-        <Button label="Add food" icon="add" kind="main" onPress={() => router.push({ pathname: '/add-food', params: { day } })} />
+        <Row>
+          <Button label="Add food" icon="add" kind="main" onPress={() => router.push({ pathname: '/add-food', params: { day } })} style={styles.fill} />
+          <Button label="What can I cook?" onPress={() => router.push('/recipes')} style={styles.fill} />
+        </Row>
       </Card>
 
       {entries.length > 0 ? (

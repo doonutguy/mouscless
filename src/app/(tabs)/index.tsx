@@ -122,6 +122,8 @@ export default function Today() {
         />
       )}
 
+      <Button label="Ask your coach" onPress={() => router.push('/coach')} />
+
       <T size="heading" style={styles.section}>Your numbers</T>
       <Row style={styles.tiles}>
         <Tile
