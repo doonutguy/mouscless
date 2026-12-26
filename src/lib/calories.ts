@@ -32,8 +32,27 @@ export const ADULT_AGE = 18;
 /** Ordinary daily movement, without training. Ours, based on common practice. */
 const MOVEMENT_FACTOR: Record<Movement, number> = { low: 1.2, medium: 1.35, high: 1.5 };
 
-/** Calories added or removed for the goal. Ours. */
-export const GOAL_CALORIES: Record<Goal, number> = { lose: -400, keep: 0, gain: 250 };
+/** Extra calories to gain muscle. Ours. Bigger extras mostly add fat (Helms and others, 2023). */
+const GAIN_KCAL = 250;
+/**
+ * What comes off to lose fat, as a share of the day's burn, so that a small
+ * person doesn't get a big person's cut. The share is ours. Around 500 a day
+ * less, muscle stops growing (Murphy and Koehler, 2022), so that is the most.
+ */
+const LOSE_SHARE = 0.175;
+const MAX_LOSE_KCAL = 500;
+
+function goalCalories(goal: Goal, burned: number): number {
+  if (goal === 'lose') return -Math.min(MAX_LOSE_KCAL, burned * LOSE_SHARE);
+  return goal === 'gain' ? GAIN_KCAL : 0;
+}
+
+/** Below this body mass index an adult counts as underweight (World Health Organization). */
+const MIN_BMI = 18.5;
+
+export function tooLightToLose(heightCm: number, weightKg: number): boolean {
+  return weightKg / (heightCm / 100) ** 2 < MIN_BMI;
+}
 
 const MET: Record<TrainingKind, Record<Effort, number>> = {
   gym: { easy: 3.5, moderate: 5, hard: 6 },
@@ -116,6 +135,8 @@ export type Target = Burn & {
   target: number;
   /** True when the sum would have pushed the target below the resting burn. */
   raisedToResting: boolean;
+  /** True when the goal is to lose fat, but the person is too light for that. Nothing is taken off then. */
+  tooLight: boolean;
 };
 
 /** Null when the person is under 18, because the formula was made for adults. */
@@ -128,13 +149,16 @@ export function dailyTarget(
 ): Target | null {
   if (year - profile.birth_year < ADULT_AGE) return null;
   const burn = dailyBurn(profile, weightKg, trainings, year);
-  const goal = GOAL_CALORIES[profile.goal];
-  const wanted = burn.resting + burn.movement + burn.training + correction + goal;
+  const burned = burn.resting + burn.movement + burn.training + correction;
+  const tooLight = profile.goal === 'lose' && tooLightToLose(profile.height_cm, weightKg);
+  const goal = tooLight ? 0 : goalCalories(profile.goal, burned);
+  const wanted = burned + goal;
   return {
     ...burn,
     correction,
     goal,
     target: Math.max(wanted, burn.resting),
     raisedToResting: wanted < burn.resting,
+    tooLight,
   };
 }

@@ -8,11 +8,12 @@ import { isFullDay, listFoodEntries, listWeighIns, setFullDay, type Db } from '.
 import { isSession, SESSIONS, type SessionKey } from './drills.ts';
 import { AREAS, type Area, type CheckIn } from './pain.ts';
 import { isDone, planWeek } from './plan.ts';
-import { loadPlanDay, saveCheckIn, tickSession, untickSession } from './predator-db.ts';
+import { listSigns, loadPlanDay, saveCheckIn, tickSession, untickSession } from './predator-db.ts';
+import { shouldAsk } from './signs.ts';
 
 export const ITEMS = ['checkin', 'sleep', 'weight', 'train', 'food'] as const;
 export type Item = (typeof ITEMS)[number];
-export type Question = Exclude<Item, 'checkin'> | 'energy' | 'pain' | 'nothing';
+export type Question = Exclude<Item, 'checkin'> | 'energy' | 'pain' | 'signs' | 'nothing';
 type Skippable = 'sleep' | 'weight';
 
 /**
@@ -34,7 +35,7 @@ export type Tap =
 
 export type Daily = {
   day: Day;
-  /** Without a plan there is no training to ask about. */
+  /** Without a plan, or while someone should get help first, there is no training to ask about. */
   items: { item: Item; done: boolean; skipped: boolean }[];
   question: Question;
   energy: number | null;
@@ -42,7 +43,7 @@ export type Daily = {
   /** The newest check-in with pain, from the last week. */
   lastPains: CheckIn['pains'] | null;
   lastWeight: { day: Day; weight_kg: number } | null;
-  training: { session: SessionKey; done: boolean; /** Only a tick, so it can be undone here. */ ticked: boolean } | null;
+  training: { session: SessionKey; done: boolean; /** Only the easy version, until a doctor or physio has looked. */ gentle: boolean; /** Only a tick, so it can be undone here. */ ticked: boolean } | null;
   food: { eaten: number; entries: number; full: boolean; target: number | null };
 };
 
@@ -55,17 +56,20 @@ const SAME_PAIN_DAYS = 7;
 export async function loadDaily(db: Db, saved: Draft | null, ask?: Question): Promise<Daily> {
   const day = today();
   const draft = fresh(saved, day);
-  const [{ plan, checkIns, checkIn, ticks, diary }, weighIns, { target }, entries, full] = await Promise.all([
+  const [{ plan, checkIns, checkIn, ticks, diary, hold }, signs, weighIns, { target }, entries, full] = await Promise.all([
     loadPlanDay(db, day),
+    listSigns(db),
     listWeighIns(db),
     loadDayTarget(db, day),
     listFoodEntries(db, day),
     isFullDay(db, day),
   ]);
-  const session = plan && (planWeek(plan, day).find((d) => d.day === day)?.session ?? 'armor');
+  const session = plan && !hold?.emergency ? (planWeek(plan, day).find((d) => d.day === day)?.session ?? 'armor') : null;
   const sleep = checkIn?.sleep_hours ?? draft.sleep ?? null;
+  // The same question the app asks after a check-in. It is about safety, so it goes first.
+  const unsure = checkIn !== null && shouldAsk(signs, checkIn.pains, day);
   const done: Record<Item, boolean> = {
-    checkin: checkIn !== null,
+    checkin: checkIn !== null && !unsure,
     sleep: sleep !== null,
     weight: weighIns.some((w) => w.day === day),
     train: session !== null && (isDone(session, day, ticks, diary) || diary.some((e) => e.day === day && e.minutes !== null)),
@@ -81,7 +85,7 @@ export async function loadDaily(db: Db, saved: Draft | null, ask?: Question): Pr
   return {
     day,
     items,
-    question: ask ?? (next === 'checkin' ? (energy === null ? 'energy' : 'pain') : (next ?? 'nothing')),
+    question: ask ?? (unsure ? 'signs' : next === 'checkin' ? (energy === null ? 'energy' : 'pain') : (next ?? 'nothing')),
     energy,
     sleep,
     lastPains: checkIns.findLast((c) => Object.keys(c.pains).length > 0 && daysBetween(c.day, day) < SAME_PAIN_DAYS)?.pains ?? null,
@@ -89,7 +93,8 @@ export async function loadDaily(db: Db, saved: Draft | null, ask?: Question): Pr
     training: session && {
       session,
       done: done.train,
-      ticked: SESSIONS[session].saveAs === null && ticks.some((t) => t.day === day && t.session === session),
+      gentle: hold !== null,
+      ticked: (hold !== null || SESSIONS[session].saveAs === null) && ticks.some((t) => t.day === day && t.session === session),
     },
     food: { eaten: entries.reduce((sum, e) => sum + e.kcal, 0), entries: entries.length, full, target: target?.target ?? null },
   };

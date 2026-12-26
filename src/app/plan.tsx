@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Icon } from '@/components/icon';
+import { HealthAsk, type Health } from '@/components/health-ask';
 import { FOCUS_LABEL } from '@/components/labels';
 import { SessionRow } from '@/components/plan-card';
-import { Bar, Button, Card, Choice, Row, Screen, T } from '@/components/ui';
+import { Bar, Button, Card, Choice, Row, Screen, T, Tick } from '@/components/ui';
 import { colors } from '@/components/theme';
 import { useLoad } from '@/components/use-load';
-import { addDays, today } from '@/lib/dates';
+import { addDays, today, weekOf } from '@/lib/dates';
 import type { Db } from '@/lib/db';
-import { DAY_COUNTS, isDone, planWeek, SPORTS, weekInfo, type DayCount, type Place, type PlanSettings, type Sport } from '@/lib/plan';
+import { GENTLE_AREAS, type GentleArea } from '@/lib/gentle';
+import type { Area } from '@/lib/pain';
+import { DAY_COUNTS, HEART_GOAL, heartWeek, isDone, legDays, LONGEST, planWeek, SPORTS, weekInfo, type DayCount, type KneeSide, type Longest, type Place, type PlanSettings, type Sport } from '@/lib/plan';
 import { loadPlanDay, savePlan } from '@/lib/predator-db';
 
 const DAYS = DAY_COUNTS.map((n) => ({ value: String(n) as `${DayCount}`, label: String(n) }));
@@ -17,9 +19,16 @@ const PLACES: { value: Place; label: string }[] = [
   { value: 'gym', label: 'Gym' },
   { value: 'home', label: 'Home' },
 ];
+const LENGTHS = LONGEST.map((n) => ({ value: `${n}` as `${Longest}`, label: `${n} min` }));
+const SIDES: { value: KneeSide; label: string }[] = [
+  { value: 'left', label: 'Left' },
+  { value: 'right', label: 'Right' },
+  { value: 'both', label: 'Both' },
+];
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const SPORT_LABEL: Record<Sport, string> = { run: 'Running and jogging', swim: 'Swimming', calis: 'Calisthenics', climb: 'Climbing' };
+const EASY_LABEL: Record<GentleArea, string> = { knee: 'Knees', back: 'Lower back', neck: 'Neck', elbow: 'Elbows', wrist: 'Wrists', ankle: 'Ankles and feet' };
 /** Each pair does the same job in the plan, so one of the two has to stay. */
 const PAIR_OF: Record<Sport, Sport> = { run: 'swim', swim: 'run', calis: 'climb', climb: 'calis' };
 
@@ -45,6 +54,8 @@ export default function Plan() {
   }
   const day = addDays(today(), ahead * 7);
   const info = weekInfo(plan, day);
+  const heart = heartWeek(plan, day, data.recentRuns, data.recentSwims);
+  const legs = data.hold ? [] : legDays(plan, day);
   const focus = FOCUS_LABEL[info.focus];
   return (
     <Screen>
@@ -70,6 +81,19 @@ export default function Plan() {
         )}
       </Card>
       <Card>
+        <T size="heading">Heart minutes</T>
+        <T>{`This week’s plan gives your heart about ${heart.planned} easy minutes. A hard minute counts for two. The World Health Organization asks for at least ${HEART_GOAL}.`}</T>
+        {heart.walks ? <T bold tone="accent">{`Fill it up with ${heart.walks.days} brisk walks of ${heart.walks.minutes} minutes, on the other days.`}</T> : null}
+        {heart.walks ? <T size="small" tone="quiet">Brisk means you can talk but not sing. Two short walks count as one long one, and soccer counts too.</T> : null}
+      </Card>
+      {legs.length > 0 ? (
+        <Card>
+          <T size="heading">Slow leg work for your knees</T>
+          <T>{`On ${legs.map((d) => NAMES[weekOf(d).indexOf(d)]).join(', ')}. A tendon is like a rope that learns to hold more: load it slowly, then leave it alone for a day.`}</T>
+          <T size="small" tone="quiet">Experts say to give it at least 12 weeks. Getting worse, or no better by then? Let a physio look.</T>
+        </Card>
+      ) : null}
+      <Card>
         <T size="heading">Why it takes turns</T>
         <T>Training everything at full power at once is like cooking 12 meals on one stove: they all come out half done. So one group gets the big flame for 4 weeks while the others simmer, and then they swap. Weights never get more than two days a week, and Sunday is for loosening up.</T>
         <View style={styles.blocks}>
@@ -80,6 +104,7 @@ export default function Plan() {
             </View>
           ))}
         </View>
+        <T size="small" tone="quiet">The order and the easy fourth week are our own choice. Coaches like easy weeks for getting rid of tiredness, but nobody has proven that they make you stronger.</T>
         <T size="small" tone="quiet">Playing soccer this week? Let the match replace the speed session or a hard run or swim. Log it, and the app ticks that day off.</T>
       </Card>
       <Button label="Change my plan" onPress={() => setEditing(true)} />
@@ -91,11 +116,16 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
   const [days, setDays] = useState<`${DayCount}`>(plan ? `${plan.days}` : '4');
   const [place, setPlace] = useState<Place>(plan?.place ?? 'gym');
   const [sports, setSports] = useState<Sport[]>(plan?.sports ?? [...SPORTS]);
+  const [easyOn, setEasyOn] = useState<Area[]>(plan?.easyOn ?? []);
+  const [longest, setLongest] = useState<`${Longest}`>(`${plan?.longest ?? 120}`);
+  const [kneeSide, setKneeSide] = useState<KneeSide>(plan?.kneeSide ?? 'both');
+  const [jointsFirst, setJointsFirst] = useState(plan?.jointsFirst ?? false);
+  const [health, setHealth] = useState<Health>(null);
   const [saving, setSaving] = useState(false);
   const save = async (start_day: string) => {
     setSaving(true);
     try {
-      await onSave({ start_day, days: Number(days) as DayCount, place, sports });
+      await onSave({ start_day, days: Number(days) as DayCount, place, sports, easyOn, kneeSide, longest: Number(longest) as Longest, jointsFirst });
     } finally {
       setSaving(false);
     }
@@ -110,25 +140,39 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
           {SPORTS.map((s) => {
             const on = sports.includes(s);
             const needed = on && !sports.includes(PAIR_OF[s]);
-            return (
-              <Pressable
-                key={s}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on, disabled: needed }}
-                disabled={needed}
-                onPress={() => setSports(SPORTS.filter((x) => (x === s ? !on : sports.includes(x))))}
-                style={[styles.sport, on && { backgroundColor: colors.text }]}>
-                <T bold={on} style={[styles.fill, on && { color: colors.background }]}>{SPORT_LABEL[s]}</T>
-                {on ? <Icon name="check" color={colors.background} size={22} /> : null}
-              </Pressable>
-            );
+            return <Tick key={s} label={SPORT_LABEL[s]} on={on} locked={needed} onPress={() => setSports(SPORTS.filter((x) => (x === s ? !on : sports.includes(x))))} />;
           })}
           <T size="small" tone="quiet">The plan needs running or swimming for your heart, and calisthenics or climbing for body control.</T>
         </View>
+        <Choice label="Your longest session" options={LENGTHS} value={longest} onChange={setLongest} />
+        <View style={styles.sports}>
+          <T size="small" tone="quiet">What matters first?</T>
+          <Tick label="Joints that don’t hurt" on={jointsFirst} onPress={() => setJointsFirst(!jointsFirst)} />
+          <T size="small" tone="quiet">Doubles the daily work for your neck, back and joints, to about 15 minutes.</T>
+        </View>
+        <View style={styles.sports}>
+          <T size="small" tone="quiet">Go easy on</T>
+          {GENTLE_AREAS.map((a) => {
+            const on = easyOn.includes(a);
+            return <Tick key={a} label={EASY_LABEL[a]} on={on} onPress={() => setEasyOn(on ? easyOn.filter((x) => x !== a) : [...easyOn, a])} />;
+          })}
+          {easyOn.includes('knee') ? <Choice label="Which knee?" options={SIDES} value={kneeSide} onChange={setKneeSide} /> : null}
+          <T size="small" tone="quiet">For spots that hurt often. The plan then picks kinder exercises. It is not a treatment: pain that stays for weeks or gets worse needs a doctor or physio.</T>
+        </View>
         <T size="small" tone="quiet">Pick what you can do on a bad week. Four days you do beat six days you skip. New to training? Start with 3.</T>
-        <Button label={plan ? 'Save' : 'Start my plan'} kind="main" disabled={saving} onPress={() => save(plan?.start_day ?? today())} />
-        {plan ? <Button label="Save and start again from week 1" disabled={saving} onPress={() => save(today())} /> : null}
       </Card>
+      {health === 'fine' ? null : (
+        <HealthAsk title="The plan has hard days. Do you have one of these?" health={health} onAnswer={setHealth}>
+          <T>Hard running and heavy weights may be fine for you, but a doctor should say so, not an app. Easy walks are a good start until then.</T>
+          <Button label="A doctor said hard training is fine" onPress={() => setHealth('fine')} />
+        </HealthAsk>
+      )}
+      {health === 'fine' ? (
+        <>
+          <Button label={plan ? 'Save' : 'Start my plan'} kind="main" disabled={saving} onPress={() => save(plan?.start_day ?? today())} />
+          {plan ? <Button label="Save and start again from week 1" disabled={saving} onPress={() => save(today())} /> : null}
+        </>
+      ) : null}
     </Screen>
   );
 }
@@ -137,7 +181,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   week: { gap: 8 },
   sports: { gap: 8 },
-  sport: { flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.field },
   name: { width: 36 },
   rest: { minHeight: 40, paddingHorizontal: 14, gap: 10 },
   blocks: { flexDirection: 'row', gap: 10, alignItems: 'flex-end' },

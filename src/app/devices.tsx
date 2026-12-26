@@ -6,20 +6,24 @@ import { kcal } from '@/components/labels';
 import { LiveHeart } from '@/components/live-heart';
 import { Button, Card, Row, Screen, Stat, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
-import { connectHealth, getHealthStatus, openHealthSettings, type HealthStatus } from '@/devices/health-connect';
+import { connectHealth, getHealthStatus, latestWeight, openHealthSettings, type HealthStatus, type ScaleWeight } from '@/devices/health-connect';
 import { findSensors, stopFinding, useHeart } from '@/devices/heart-rate';
 import { syncDevices } from '@/devices/sync';
-import { addDays, formatDay, today } from '@/lib/dates';
+import { addDays, dayOf, formatDay, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { getSensor, listDeviceDays, setSensor, type Sensor } from '@/lib/device-db';
 import { appName } from '@/lib/health-map';
 import { trim } from '@/lib/numbers';
 
-const load = async (db: Db) => ({
-  days: await listDeviceDays(db, addDays(today(), -29)),
-  sensor: await getSensor(db),
-  health: await getHealthStatus().catch((): HealthStatus => 'missing'),
-});
+const load = async (db: Db) => {
+  const health = await getHealthStatus().catch((): HealthStatus => 'missing');
+  return {
+    days: await listDeviceDays(db, addDays(today(), -29)),
+    sensor: await getSensor(db),
+    health,
+    weight: health === 'on' ? await latestWeight().catch(() => null) : null,
+  };
+};
 
 export default function Devices() {
   const { db, data, reload } = useLoad(load);
@@ -27,7 +31,7 @@ export default function Devices() {
   return (
     <Screen>
       <T tone="quiet">Everything here works without internet, and these readings are never sent anywhere.</T>
-      <HealthCard db={db} status={data.health} days={data.days} reload={reload} />
+      <HealthCard db={db} status={data.health} days={data.days} weight={data.weight} reload={reload} />
       <SensorCard db={db} sensor={data.sensor} reload={reload} />
       <Card>
         <T size="heading">GPS</T>
@@ -39,10 +43,11 @@ export default function Devices() {
   );
 }
 
-function HealthCard({ db, status, days, reload }: {
+function HealthCard({ db, status, days, weight, reload }: {
   db: Db;
   status: HealthStatus;
   days: Awaited<ReturnType<typeof listDeviceDays>>;
+  weight: ScaleWeight;
   reload: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -77,8 +82,13 @@ function HealthCard({ db, status, days, reload }: {
               </Row>
               <T size="small" tone="quiet">{`${formatDay(latest.day)}. Read from ${sources.join(', ')}.`}</T>
             </>
+          ) : null}
+          {weight === 'blocked' ? (
+            <T>Weight is switched off for this app. Open Health Connect and allow it to let your scale in.</T>
+          ) : weight ? (
+            <Stat label="Last weigh-in shared" value={trim(weight.kg)} unit="kg" note={`${formatDay(dayOf(new Date(weight.at)))}, from ${appName(weight.source)}`} />
           ) : (
-            <T>Connected, but nothing has come in yet. The app of your watch or scale has to share with Health Connect too.</T>
+            <T>No weight has come in yet. Step on your scale, open its own app, and turn on Health Connect there. If that app has no such switch, type your weight under Body.</T>
           )}
           <T tone="quiet">For a Xiaomi band or watch: open Mi Fitness and look for Health Connect in its profile settings.</T>
           <Row>

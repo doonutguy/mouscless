@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { answer, loadDaily, readTap, writeTap, type Draft, type Tap } from '../src/lib/daily.ts';
-import { addDays, today } from '../src/lib/dates.ts';
+import { addDays, setDayTurns, today } from '../src/lib/dates.ts';
 import * as store from '../src/lib/db.ts';
-import { listCheckIns, saveCheckIn } from '../src/lib/predator-db.ts';
+import { listCheckIns, saveCheckIn, saveSigns } from '../src/lib/predator-db.ts';
+import { saveWorkHours } from '../src/lib/shift-db.ts';
 import { openTestDb } from './helpers.ts';
 
 const day = today();
@@ -126,4 +127,42 @@ test('a tap survives the trip through Android, and nonsense is ignored', () => {
   for (const bad of [undefined, {}, { tap: '{' }, { tap: 'null' }, { tap: '{"do":"energy","value":99}' }, { tap: '{"do":"pain","pains":{"tail":3}}' }, { tap: '{"do":"tick","day":"x","session":"armor"}' }]) {
     assert.equal(readTap(bad), null);
   }
+});
+
+test('a sore back or neck brings the question about weakness, also from the widget', async () => {
+  const { db, tap, look } = await widget();
+  await tap({ do: 'energy', value: 5 });
+  const asked = await tap({ do: 'pain', pains: { back: 3 } });
+  assert.equal(asked.question, 'signs');
+  assert.equal(asked.items[0].done, false);
+  await saveSigns(db, day, []);
+  assert.equal((await look()).question, 'sleep');
+});
+
+test('training waits after a sign of weakness', async () => {
+  const { db, look } = await widget();
+  await plan(db);
+  await saveSigns(db, day, ['leg']);
+  assert.equal((await look()).training?.gentle, true);
+  await saveSigns(db, day, ['bothlegs']);
+  const daily = await look();
+  assert.equal(daily.training, null);
+  assert.ok(!daily.items.some((i) => i.item === 'train'));
+});
+
+test('one night at work is one day on the widget', async (t) => {
+  t.after(() => setDayTurns(null));
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 2, 9, 20, 0) });
+  const { db, tap, look } = await widget();
+  await saveWorkHours(db, { from_day: '2027-03-01', start_min: 23 * 60, end_min: 7 * 60, weekdays: [0, 1, 2, 3, 4, 5, 6] });
+  const night = today();
+  await tap({ do: 'energy', value: 5 });
+  // After midnight the answer from the evening still counts.
+  t.mock.timers.setTime(new Date(2027, 2, 10, 2, 0).getTime());
+  assert.equal((await look()).question, 'pain');
+  await tap({ do: 'pain', pains: {} });
+  assert.deepEqual((await listCheckIns(db)).map((c) => c.day), [night]);
+  t.mock.timers.setTime(new Date(2027, 2, 10, 20, 0).getTime());
+  assert.equal((await look()).day, addDays(night, 1));
+  assert.equal((await look()).question, 'energy');
 });

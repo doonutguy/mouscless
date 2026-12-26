@@ -1,10 +1,17 @@
 import { Platform } from 'react-native';
 
 import { answer, loadDaily, readTap, type Question } from '@/lib/daily';
+import type { Db } from '@/lib/db';
 
 import { DailyWidget, WidgetProblem } from './daily-widget';
 import { openDiary } from './diary';
 import { keepDraft, readDraft } from './draft';
+
+/** So the phone doesn't call for training that is done. Loaded late, because it brings the screens along. */
+function replanReminders(db: Db) {
+  const { planReminders } = require('@/devices/reminders') as typeof import('@/devices/reminders');
+  planReminders(db).catch(() => undefined);
+}
 
 type Task = import('react-native-android-widget').WidgetTaskHandlerProps;
 
@@ -19,6 +26,7 @@ async function handle({ widgetInfo, widgetAction, clickActionData, renderWidget 
     if (tap) {
       ({ draft, ask } = await answer(db, draft, tap));
       await keepDraft(draft);
+      if (tap.do === 'tick') replanReminders(db);
     }
     renderWidget(DailyWidget({ daily: await loadDaily(db, draft, ask), size: widgetInfo }));
   } catch {

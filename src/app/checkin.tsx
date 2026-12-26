@@ -10,19 +10,20 @@ import { today, type Day } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { parseInRange, trim } from '@/lib/numbers';
 import { AREAS, PAIN_STOP, type Area, type CheckIn } from '@/lib/pain';
-import { listCheckIns, saveCheckIn } from '@/lib/predator-db';
+import { shouldAsk, type SignsAnswer } from '@/lib/signs';
+import { listCheckIns, listSigns, saveCheckIn } from '@/lib/predator-db';
 
-const load = (db: Db) => listCheckIns(db);
+const load = async (db: Db) => ({ checkIns: await listCheckIns(db), signs: await listSigns(db) });
 
 export default function CheckInScreen() {
   const { db, data } = useLoad(load);
   const [day, setDay] = useState(today);
   if (!data) return <Screen>{null}</Screen>;
   // Another day gets a fresh form, filled with what was saved for it.
-  return <Form key={day} db={db} day={day} setDay={setDay} saved={data.find((c) => c.day === day) ?? null} />;
+  return <Form key={day} db={db} day={day} setDay={setDay} signs={data.signs} saved={data.checkIns.find((c) => c.day === day) ?? null} />;
 }
 
-function Form({ db, day, setDay, saved }: { db: Db; day: Day; setDay: (day: Day) => void; saved: CheckIn | null }) {
+function Form({ db, day, setDay, saved, signs }: { signs: SignsAnswer[]; db: Db; day: Day; setDay: (day: Day) => void; saved: CheckIn | null }) {
   const router = useRouter();
   // Already answered on the home screen widget, but not saved yet.
   const widget = useLocalSearchParams<{ energy?: string; sleep?: string }>();
@@ -46,7 +47,8 @@ function Form({ db, day, setDay, saved }: { db: Db; day: Day; setDay: (day: Day)
     setSaving(true);
     try {
       await saveCheckIn(db, { day, energy, sleep_hours: hours, pains });
-      router.back();
+      if (day === today() && shouldAsk(signs, pains, day)) router.replace('/signs');
+      else router.back();
     } finally {
       setSaving(false);
     }
@@ -62,7 +64,7 @@ function Form({ db, day, setDay, saved }: { db: Db; day: Day; setDay: (day: Day)
           <T size="small" tone="quiet">0 is empty</T>
           <T size="small" tone="quiet">10 is full</T>
         </Row>
-        <Field label="Sleep last night, if you know it" unit="hours" placeholder="Optional" value={sleep} onChange={setSleep} />
+        <Field label="Your last long sleep, if you know it" unit="hours" placeholder="Optional" value={sleep} onChange={setSleep} />
       </Card>
       <Card>
         <T size="heading">Does anything hurt?</T>

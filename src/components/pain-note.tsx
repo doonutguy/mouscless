@@ -29,7 +29,7 @@ export function PainNote({ checkIns, day }: { checkIns: CheckIn[]; day: Day }) {
 }
 
 const EMERGENCY = [
-  'Numbness around your genitals or bottom, or trouble peeing, pooping or holding it in',
+  'Numbness around your genitals or bottom, less feeling during sex, or trouble peeing, pooping or holding it in',
   'Pain, tingling, weakness or numbness in both legs',
   'New weakness or numbness in your face, an arm or a leg, slurred speech or double vision',
   'Chest pain, fainting, or being badly out of breath when you should have recovered',

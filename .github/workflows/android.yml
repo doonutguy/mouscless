@@ -72,6 +72,7 @@ jobs:
       - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
         working-directory: android
       - run: mv android/app/build/outputs/apk/release/app-release.apk mouscless.apk
+      - run: bash .github/fake-scale/build.sh
       - name: Build the same app again as the next version
         run: |
           sed -i "s/versionCode $BUILD_NUMBER\$/versionCode $((BUILD_NUMBER + 1))/" android/app/build.gradle

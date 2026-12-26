@@ -106,6 +106,11 @@ function ask(daily: Daily): Asked {
         ],
       };
     }
+    case 'signs':
+      return {
+        title: 'Anything weak or numb too?',
+        answers: [<Answer key="look" label="Answer it" note="Before you train" press={{ open: 'signs' }} />],
+      };
     case 'sleep':
       return {
         title: 'Hours of sleep?',
@@ -130,8 +135,9 @@ function ask(daily: Daily): Asked {
       };
     case 'train': {
       if (!training) return { title: 'No plan yet', answers: [<Answer key="plan" label="Set up a plan" press={{ open: 'plan' }} />] };
-      const { session, done, ticked } = training;
-      const { name, saveAs } = SESSIONS[session];
+      const { session, done, ticked, gentle } = training;
+      const name = gentle ? 'the gentle version' : SESSIONS[session].name;
+      const saveAs = gentle ? null : SESSIONS[session].saveAs;
       const link = `session/${session}?day=${day}`;
       const answers = [<Answer key="see" label={saveAs === 'workout' && !done ? 'Start' : 'Show me'} press={{ open: link }} />];
       if (ticked) answers.push(<Answer key="undo" label="Undo" press={{ tap: { do: 'tick', day, session, done: false } }} />);
@@ -186,7 +192,7 @@ function Header({ day, food }: Daily) {
   );
 }
 
-const ITEM_OF: Partial<Record<Daily['question'], Item>> = { energy: 'checkin', pain: 'checkin', sleep: 'sleep', weight: 'weight', train: 'train', food: 'food' };
+const ITEM_OF: Partial<Record<Daily['question'], Item>> = { energy: 'checkin', pain: 'checkin', signs: 'checkin', sleep: 'sleep', weight: 'weight', train: 'train', food: 'food' };
 
 const lit = (done: boolean, now: boolean) => paint(done ? colors.accent : now ? colors.text : colors.field);
 
