@@ -7,6 +7,7 @@ import { StyleSheet } from 'react-native';
 import { AvoidCard } from '@/components/avoid-card';
 import { Button, Card, Choice, Field, Row, Screen, T } from '@/components/ui';
 import { UpdateCard } from '@/components/update';
+import { WidgetCard } from '@/components/widget-card';
 import { useLoad } from '@/components/use-load';
 import { tooLightToLose, type Goal, type Movement, type Profile, type Sex } from '@/lib/calories';
 import { today } from '@/lib/dates';
@@ -42,6 +43,7 @@ export default function Settings() {
       <ProfileForm key={restored} db={db} profile={data.profile} weight={data.weight} />
       <AvoidCard db={db} avoid={data.avoid} onChange={reload} />
       <Button label="Devices" icon="watch" onPress={() => router.push('/devices')} />
+      <WidgetCard />
       <Button label="The proof behind the advice" onPress={() => router.push('/proof')} />
       <BackupCard
         db={db}

@@ -68,6 +68,21 @@ export const MEASURE_LABEL: Record<Measure, { label: string; unit: string }> = {
   calf_right_cm: { label: 'Right calf', unit: 'cm' },
 };
 
+/** Anything outside this is a typing mistake. */
+export const MEASURE_LIMITS: Record<Measure, [number, number]> = {
+  weight_kg: [25, 350],
+  waist_cm: [30, 250],
+  chest_cm: [30, 250],
+  arm_cm: [10, 100],
+  thigh_cm: [20, 150],
+  arm_left_cm: [10, 100],
+  arm_right_cm: [10, 100],
+  thigh_left_cm: [20, 150],
+  thigh_right_cm: [20, 150],
+  calf_left_cm: [15, 100],
+  calf_right_cm: [15, 100],
+};
+
 export const HOW = {
   weight_kg: 'In the morning, after the toilet and before you eat.',
   waist_cm: 'Halfway between your lowest rib and the top of your hip bone, usually around the belly button. Keep the tape level and breathe out normally.',

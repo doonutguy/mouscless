@@ -187,6 +187,11 @@ export const NOTES: Note[] = [
 
   // Body
   {
+    id: 'widget', group: 'The start', title: 'Your day on the home screen', screens: ['weigh-in'], open: '/settings',
+    text: 'Like a sticky note on the fridge that asks one question at a time. Tap the answer and the next one comes. The app can stay closed.',
+    steps: ['Under “About you”, tap “Add the widget”.', 'A lime bar means done, a dark one is still missing.', 'Only your weight, new pain and food open a small screen.'],
+  },
+  {
     id: 'body', group: 'Body', title: 'Weight and tape measure', screens: ['body'], open: '/body',
     text: 'Your weight jumps up and down like waves, mostly from water. The trend is the tide, and the tide is what counts. So don’t worry about one day.',
     steps: ['Weigh in the morning, before you eat.', 'Fill in only what you measured. The rest can stay empty.', 'Measure left and right on the same day to compare them.'],

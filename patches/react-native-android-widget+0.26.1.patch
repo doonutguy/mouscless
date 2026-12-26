@@ -1,0 +1,39 @@
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
+index df7e6a6..9a85f11 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
+@@ -229,13 +229,27 @@ public class RNWidget {
+             intent.putExtra("clickAction", clickableView.getClickAction());
+             intent.putExtra("clickActionData", Arguments.toBundle(clickableView.getClickActionData()));
+         }
+-        PendingIntent pendingIntent = PendingIntent.getBroadcast(
+-            appContext,
+-            0,
+-            intent,
+-            PendingIntent.FLAG_UPDATE_CURRENT
+-                | PendingIntent.FLAG_MUTABLE
+-        );
++        PendingIntent pendingIntent;
++        if (clickableView != null && "OPEN_URI".equals(clickableView.getClickAction())) {
++            // Xiaomi blocks a screen that a receiver opens from the background. This way the home screen opens it.
++            Intent screen = new Intent(Intent.ACTION_VIEW, Uri.parse(clickableView.getClickActionData().getString("uri")));
++            screen.setPackage(appContext.getPackageName());
++            screen.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++            pendingIntent = PendingIntent.getActivity(
++                appContext,
++                0,
++                screen,
++                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
++            );
++        } else {
++            pendingIntent = PendingIntent.getBroadcast(
++                appContext,
++                0,
++                intent,
++                PendingIntent.FLAG_UPDATE_CURRENT
++                    | PendingIntent.FLAG_MUTABLE
++            );
++        }
+         widgetView.setOnClickPendingIntent(button, pendingIntent);
+     }
+ 

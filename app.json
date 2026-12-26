@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mouscless",
     "slug": "mouscless",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mouscless",
@@ -45,6 +45,32 @@
       ["react-native-ble-manager", { "neverForLocation": true }],
       "react-native-health-connect",
       "./plugins/find-claude.js",
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/barlow/500Medium/Barlow_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/barlow/700Bold/Barlow_700Bold.ttf",
+            "./node_modules/@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "Daily",
+              "label": "My day",
+              "description": "Check in, tick off training and add food without opening the app",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "600dp",
+              "maxResizeHeight": "400dp",
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/images/widget-preview.png",
+              "updatePeriodMillis": 3600000
+            }
+          ]
+        }
+      ],
       [
         "expo-camera",
         { "cameraPermission": "Scan the barcode on a food packet.", "microphonePermission": false, "recordAudioAndroid": false }

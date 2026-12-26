@@ -137,13 +137,15 @@ export function Choice<V extends string>({ label, options, value, onChange }: {
   );
 }
 
-export function Field({ label, unit, value, onChange, numeric = true, multiline = false, style, placeholder, inputStyle, onSubmit }: {
+export function Field({ label, unit, value, onChange, numeric = true, multiline = false, autoFocus, style, placeholder, inputStyle, onSubmit }: {
   label: string;
   unit?: string;
   value: string;
   onChange: (text: string) => void;
   numeric?: boolean;
   multiline?: boolean;
+  /** Opens the keyboard straight away. */
+  autoFocus?: boolean;
   style?: StyleProp<ViewStyle>;
   placeholder?: string;
   inputStyle?: StyleProp<TextStyle>;
@@ -160,6 +162,7 @@ export function Field({ label, unit, value, onChange, numeric = true, multiline 
         inputMode={numeric ? 'decimal' : 'text'}
         selectTextOnFocus={numeric}
         multiline={multiline}
+        autoFocus={autoFocus}
         placeholder={placeholder}
         onSubmitEditing={onSubmit}
         placeholderTextColor={colors.quiet}

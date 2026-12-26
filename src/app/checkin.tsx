@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -25,8 +25,11 @@ export default function CheckInScreen() {
 
 function Form({ db, day, setDay, saved, signs }: { signs: SignsAnswer[]; db: Db; day: Day; setDay: (day: Day) => void; saved: CheckIn | null }) {
   const router = useRouter();
-  const [energy, setEnergy] = useState<number | null>(saved?.energy ?? null);
-  const [sleep, setSleep] = useState(saved?.sleep_hours == null ? '' : trim(saved.sleep_hours, 2));
+  // Already answered on the home screen widget, but not saved yet.
+  const widget = useLocalSearchParams<{ energy?: string; sleep?: string }>();
+  const answered = day === today() ? widget : {};
+  const [energy, setEnergy] = useState<number | null>(saved?.energy ?? (answered.energy ? Number(answered.energy) : null));
+  const [sleep, setSleep] = useState(saved?.sleep_hours == null ? (answered.sleep ?? '') : trim(saved.sleep_hours, 2));
   const [pains, setPains] = useState<Partial<Record<Area, number>>>(saved?.pains ?? {});
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
