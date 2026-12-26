@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { describeSet, EFFORTS, KIND_LABEL, RECORD_LABEL } from '@/components/labels';
+import { LiveHeart } from '@/components/live-heart';
 import { colors } from '@/components/theme';
+import { HeartBetween } from '@/components/track-numbers';
 import { Button, Card, Choice, Field, Row, Screen, Stepper, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import type { Effort } from '@/lib/calories';
@@ -90,6 +92,7 @@ export default function WorkoutScreen() {
     <Screen footer={footer}>
       <Stack.Screen options={{ title: KIND_LABEL[workout.kind] }} />
       {active ? <KeepAwake /> : null}
+      {active ? <LiveHeart record /> : null}
       {active && last ? (
         <Card bright style={styles.rest}>
           <RestClock since={last.logged_at} />
@@ -114,6 +117,8 @@ export default function WorkoutScreen() {
       {!active ? (
         <T>{`${trim(workout.minutes!, 0)} minutes, ${EFFORTS.find((e) => e.value === workout.effort)!.label.toLowerCase()}`}</T>
       ) : null}
+
+      {!active ? <HeartBetween from={workout.started_at} to={workout.started_at + workout.minutes! * 60_000} /> : null}
 
       {[...groups].reverse().map(([exerciseId, list]) => (
         <Card key={exerciseId} style={styles.sets}>

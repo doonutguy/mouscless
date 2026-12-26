@@ -1,6 +1,7 @@
 import type { Effort, Profile, Training, TrainingKind } from './calories.ts';
 import type { EatenDay } from './correction.ts';
 import type { Day } from './dates.ts';
+import { createDeviceTables, DEVICE_TABLES } from './device-db.ts';
 import type { Food, Unit } from './food.ts';
 import type { LoggedSet } from './records.ts';
 import { STARTER_FOODS } from './starter-foods.ts';
@@ -17,7 +18,8 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-const SCHEMA_VERSION = 3;
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices. */
+const SCHEMA_VERSION = 6;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -40,6 +42,7 @@ export async function migrate(db: Db): Promise<void> {
   await db.execAsync('PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
   const version = row?.user_version ?? 0;
+  await createDeviceTables(db);
   if (version >= SCHEMA_VERSION) return;
   await db.withTransactionAsync(async () => {
     if (version < 1) await createDiary(db);
@@ -468,6 +471,7 @@ const TABLES = {
   foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g', 'barcode'],
   food_entries: ['id', 'day', 'food_id', 'name', 'amount', 'unit', 'kcal', 'protein_g'],
   full_days: ['day'],
+  ...DEVICE_TABLES,
 } as const;
 type TableName = keyof typeof TABLES;
 const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -511,6 +515,8 @@ export function readBackup(text: string): Backup {
       barcode: null,
     }));
   }
+  // Backups from before these features lack their tables.
+  for (const name of Object.keys(DEVICE_TABLES) as TableName[]) data.tables[name] ??= [];
   if (!TABLE_NAMES.every((name) => Array.isArray(data.tables?.[name]))) {
     throw new Error('This file is not a Mouscless backup.');
   }

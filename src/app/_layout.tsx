@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { colors, FONT } from '@/components/theme';
 import { Button, Card, Screen, T } from '@/components/ui';
+import { DeviceSync } from '@/devices/sync';
 import { migrate } from '@/lib/db';
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -34,10 +35,13 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={THEME}>
       <SQLiteProvider databaseName="mouscless.db" onInit={migrate}>
+        <DeviceSync />
         <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: FONT.score, fontSize: 28 } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="activity" options={{ title: 'Activity' }} />
+          <Stack.Screen name="track" options={{ title: 'GPS' }} />
+          <Stack.Screen name="devices" options={{ title: 'Devices' }} />
           <Stack.Screen name="add-food" options={{ title: 'Add food' }} />
           <Stack.Screen name="settings" options={{ title: 'About you' }} />
         </Stack>

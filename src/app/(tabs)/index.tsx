@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { DeviceToday } from '@/components/device-today';
 import { DiaryRow } from '@/components/diary-row';
 import { DayBars, Gauge, Sparkline } from '@/components/gauges';
 import { IconTile, type IconName } from '@/components/icon';
@@ -47,7 +48,7 @@ async function load(db: Db) {
 
 export default function Today() {
   const router = useRouter();
-  const { data } = useLoad(load);
+  const { data, reload } = useLoad(load);
   if (!data) return <Screen top>{null}</Screen>;
   const { day, profile, weight, entries, open, target, eaten, protein, week, weights, record } = data;
   const minutes = week.reduce((sum, d) => sum + d.minutes, 0);
@@ -110,6 +111,7 @@ export default function Today() {
       )}
 
       <T size="heading" style={styles.section}>Your numbers</T>
+      <DeviceToday onAdded={reload} />
       <Row style={styles.tiles}>
         <Tile
           title="This week"

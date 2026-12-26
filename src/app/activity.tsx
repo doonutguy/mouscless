@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { EFFORTS, KIND_LABEL } from '@/components/labels';
+import { TrackDetails } from '@/components/track-numbers';
 import { Button, Card, Choice, DayPicker, Field, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import type { Effort } from '@/lib/calories';
@@ -54,6 +55,9 @@ function Add({ kind }: { kind: ActivityKind }) {
   return (
     <Screen footer={<Button label="Save" kind="main" disabled={saving} onPress={save} />}>
       <Stack.Screen options={{ title: KIND_LABEL[kind] }} />
+      {swim ? null : (
+        <Button label="Track with GPS" icon="gps" onPress={() => router.replace({ pathname: '/track', params: { kind } })} />
+      )}
       <Card>
         <DayPicker day={day} onChange={setDay} />
         <Row>
@@ -108,6 +112,7 @@ function Saved({ id }: { id: number }) {
           <Button label="Delete" kind="danger" onPress={() => setSure(true)} />
         )}
       </Card>
+      <TrackDetails activityId={id} />
     </Screen>
   );
 }

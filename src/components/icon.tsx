@@ -30,6 +30,9 @@ const ICONS = {
   run: both('directions_run', 'figure.run'),
   soccer: both('sports_soccer', 'soccerball'),
   other: both('bolt', 'bolt'),
+  heart: both('favorite', 'heart.fill'),
+  watch: both('watch', 'applewatch'),
+  gps: both('my_location', 'location'),
 };
 export type IconName = keyof typeof ICONS;
 
