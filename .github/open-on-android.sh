@@ -61,9 +61,11 @@ open_app
 
 wait_for 'Performance'
 adb exec-out screencap -p > screenshots/today.png
-# The performance map waits on both sides of the calories. A swipe that doesn't
-# arrive leaves the calories on screen. When neither page can be found, the app
-# moved without noticing it, and that is a bug.
+# The performance map waits on both sides of the calories. When neither page can
+# be found, the app moved without noticing it.
+# The swipes are as slow as a calm thumb. In 20 tries, all 12 swipes of 300 ms or
+# more arrived, but 2 of the 8 faster ones did nothing: the simulated phone then
+# passes on too few touch points for Android to see a swipe.
 page() {
   for _ in 1 2 3 4; do
     seen=$(screen)
@@ -73,22 +75,16 @@ page() {
   done
   echo lost
 }
-result=''
-for ms in 150 200 300 400 600; do
-  for way in '150 900 950 900' '950 900 150 900'; do
-    adb shell input swipe $way "$ms"
-    sleep 2
-    now=$(page)
-    result="$result $ms:$now"
-    [ "$now" = lost ] && fail "The $ms ms swipe ($way) got lost. So far:$result"
-    [ "$now" = map ] && adb exec-out screencap -p > screenshots/performance.png
-    tap 'Calories"'
-    sleep 2
-    [ "$(page)" = calories ] || fail "The calories did not come back. So far:$result"
-  done
+for way in '150 900 950 900' '950 900 150 900'; do
+  adb shell input swipe $way 500
+  sleep 2
+  now=$(page)
+  [ "$now" = map ] || fail "The swipe $way ended on: $now"
+  adb exec-out screencap -p > screenshots/performance.png
+  tap 'Calories"'
+  sleep 2
+  [ "$(page)" = calories ] || fail "The calories did not come back after the swipe $way"
 done
-echo "::notice title=Swipes to the performance map::$result"
-grep -q map <<< "$result" || fail "No swipe reached the map:$result"
 scroll_to 'Check in'
 tap 'Check in'
 wait_for 'How full is your battery'
