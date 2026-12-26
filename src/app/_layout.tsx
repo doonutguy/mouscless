@@ -4,8 +4,11 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
+import type { ReactNode } from 'react';
 
+import { HowTo } from '@/components/how-to';
 import { colors, FONT } from '@/components/theme';
+import { TopSlot } from '@/components/top-slot';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { Reminders } from '@/devices/reminders';
 import { DeviceSync } from '@/devices/sync';
@@ -29,6 +32,10 @@ const THEME = {
   colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.background, card: colors.background, text: colors.text, border: colors.line },
 };
 
+const HOW_TO = <HowTo />;
+/** Puts the how-to notes at the top of each screen. */
+const withNotes = ({ children }: { children: ReactNode }) => <TopSlot value={HOW_TO}>{children}</TopSlot>;
+
 export default function RootLayout() {
   const [ready, failed] = useFonts({ Barlow_500Medium, Barlow_700Bold, BarlowCondensed_700Bold });
   // If the font can't load, the phone's own font takes over.
@@ -37,8 +44,9 @@ export default function RootLayout() {
     <ThemeProvider value={THEME}>
       <SQLiteProvider databaseName="mouscless.db" onInit={migrate}>
         <DeviceSync />
-        <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: FONT.score, fontSize: 28 } }}>
+        <Stack screenLayout={withNotes} screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: FONT.score, fontSize: 28 } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="guide" options={{ title: 'How it works' }} />
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="activity" options={{ title: 'Activity' }} />
           <Stack.Screen name="track" options={{ title: 'GPS' }} />
