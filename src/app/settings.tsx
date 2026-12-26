@@ -4,12 +4,13 @@ import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { AvoidCard } from '@/components/avoid-card';
 import { Button, Card, Choice, Field, Row, Screen, T } from '@/components/ui';
 import { UpdateCard } from '@/components/update';
 import { useLoad } from '@/components/use-load';
 import type { Goal, Movement, Profile, Sex } from '@/lib/calories';
 import { today } from '@/lib/dates';
-import { exportBackup, getProfile, readBackup, restoreBackup, saveProfile, type Db } from '@/lib/db';
+import { exportBackup, getAvoided, getProfile, readBackup, restoreBackup, saveProfile, type Db } from '@/lib/db';
 import { parseInRange, trim } from '@/lib/numbers';
 
 const SEXES: { value: Sex; label: string }[] = [
@@ -28,7 +29,7 @@ const GOALS: { value: Goal; label: string }[] = [
 ];
 
 // Wrapped so that "loaded, but no profile yet" differs from "still loading".
-const load = async (db: Db) => ({ profile: await getProfile(db) });
+const load = async (db: Db) => ({ profile: await getProfile(db), avoid: await getAvoided(db) });
 
 export default function Settings() {
   const { db, data, reload } = useLoad(load);
@@ -38,6 +39,7 @@ export default function Settings() {
   return (
     <Screen>
       <ProfileForm key={restored} db={db} profile={data.profile} />
+      <AvoidCard db={db} avoid={data.avoid} onChange={reload} />
       <Button label="Devices" icon="watch" onPress={() => router.push('/devices')} />
       <BackupCard
         db={db}

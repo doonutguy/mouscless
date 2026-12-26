@@ -1,3 +1,4 @@
+import { packWarnings, warningsIn, type Warning } from './avoid.ts';
 import type { FoodDraft } from './food.ts';
 
 /**
@@ -5,7 +6,7 @@ import type { FoodDraft } from './food.ts';
  * under the barcode is sent. https://openfoodfacts.github.io/openfoodfacts-server/api
  */
 const PRODUCT_URL = 'https://world.openfoodfacts.org/api/v2/product/';
-const FIELDS = 'product_name,brands,serving_quantity,nutriments';
+const FIELDS = 'product_name,brands,serving_quantity,nutriments,allergens_tags,ingredients_tags,categories_tags';
 const TIMEOUT_MS = 12_000;
 const KJ_PER_KCAL = 4.184;
 
@@ -43,7 +44,19 @@ export function readProduct(barcode: string, answer: any): FoodDraft | null {
     protein_g: inRange(facts.proteins_100g, 0, 100),
     portion_g: inRange(product.serving_quantity, 1, 5000),
     barcode,
+    contains: packWarnings(readContents(product)),
   };
+}
+
+/** Tags look like "en:peanuts". A packet without tags says nothing, so its name has to do. */
+function readContents(product: any): Warning[] {
+  const read = (tags: unknown) =>
+    (Array.isArray(tags) ? tags : []).flatMap((tag) => warningsIn(String(tag).replace(/^\w+:/, '').replace(/-/g, ' ')));
+  return [
+    ...read(product.allergens_tags),
+    ...read(product.ingredients_tags),
+    ...read(product.categories_tags).filter((w) => w.sure && w.what === 'alcohol'),
+  ];
 }
 
 function inRange(value: unknown, min: number, max: number): number | null {

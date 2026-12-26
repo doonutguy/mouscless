@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { warningsFor } from '../src/lib/avoid.ts';
 import { isBarcode, readProduct } from '../src/lib/barcode.ts';
 import { dailyTarget, type Profile } from '../src/lib/calories.ts';
 import { burnCorrection } from '../src/lib/correction.ts';
 import { addDays } from '../src/lib/dates.ts';
+import * as store from '../src/lib/db.ts';
 import { nutritionOf, unitsFor } from '../src/lib/food.ts';
 import { STARTER_FOODS } from '../src/lib/starter-foods.ts';
+import { openTestDb } from './helpers.ts';
 
 const profile: Profile = { birth_year: 1996, sex: 'male', height_cm: 180, movement: 'low', goal: 'keep' };
 /** What the formula gives this person at 80 kg, without training. */
@@ -92,7 +95,7 @@ test('a scanned product fills in what the database knows', () => {
   // The shape Open Food Facts answers in. It sends serving_quantity as text or a number.
   const mars = { product: { product_name: 'Mars', brands: 'Mars, Mars Wrigley', serving_quantity: '51', nutriments: { 'energy-kcal_100g': 450, proteins_100g: 4 } } };
   assert.deepEqual(readProduct('5000159407236', mars), {
-    name: 'Mars', per: '100g', kcal: 450, protein_g: 4, portion_g: 51, barcode: '5000159407236',
+    name: 'Mars', per: '100g', kcal: 450, protein_g: 4, portion_g: 51, barcode: '5000159407236', contains: null,
   });
   assert.equal(readProduct('1', { status: 0 }), null);
 });
@@ -109,4 +112,21 @@ test('missing and impossible numbers are left for the person', () => {
 test('barcodes are 8 to 14 digits', () => {
   assert.ok(isBarcode('96385074') && isBarcode('3017620422003'));
   assert.ok(!isBarcode('123') && !isBarcode('../../x') && !isBarcode(''));
+});
+
+test('a scanned packet brings its own warnings, and keeps them', async () => {
+  // Tags as Open Food Facts answered them for Nutella and 1664 beer.
+  const read = (product: object) => readProduct('3017620422003', { product: { product_name: 'Packet', ...product } })!;
+  assert.equal(read({ allergens_tags: ['en:milk', 'en:nuts'], ingredients_tags: ['en:hazelnut', 'en:cocoa'] }).contains, 'nuts');
+  assert.equal(read({ ingredients_tags: ['en:e428', 'en:gelatin'] }).contains, 'pork?');
+  assert.equal(read({ allergens_tags: ['fr:alcool'], categories_tags: ['en:beverages', 'en:beers'] }).contains, 'alcohol');
+  assert.equal(read({ categories_tags: ['en:non-alcoholic-beverages'], ingredients_tags: ['en:coconut'] }).contains, null);
+  assert.equal(read({ ingredients_tags: ['en:pork-gelatin'] }).contains, 'pork');
+
+  const db = await openTestDb();
+  const draft = read({ ingredients_tags: ['en:gelatin'] });
+  const saved = await store.saveFood(db, { ...draft, kcal: 100, protein_g: 1 });
+  const [food] = (await store.listFoods(db)).filter((f) => f.id === saved!.id);
+  assert.deepEqual(warningsFor(food, new Set(['pork'])), [{ what: 'pork', sure: false }]);
+  assert.deepEqual(warningsFor(food, new Set(['nuts'])), []);
 });

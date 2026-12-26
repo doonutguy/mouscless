@@ -2,6 +2,7 @@
  * The daily report for a coach in the Claude app, as plain text to paste. The
  * words are made here, on the phone. Nothing in this file sends anything.
  */
+import type { Avoid } from './avoid.ts';
 import type { Effort, Profile, TrainingKind } from './calories.ts';
 import { formatLongDay, type Day } from './dates.ts';
 import type { DiaryEntry, FoodEntry, Measure, Measurement, WorkoutSet } from './db.ts';
@@ -18,6 +19,7 @@ export type ReportEntry = DiaryEntry & {
 export type ReportData = {
   day: Day;
   profile: Profile | null;
+  avoid: ReadonlySet<Avoid>;
   weight: { day: Day; kg: number } | null;
   /** Kilograms a week. */
   weightChange: number | null;
@@ -47,6 +49,8 @@ const KIND: Record<TrainingKind, string> = {
 };
 const EFFORT: Record<Effort, string> = { easy: 'easy', moderate: 'medium effort', hard: 'hard' };
 const GOAL: Record<Profile['goal'], string> = { lose: 'lose fat', keep: 'keep my weight', gain: 'gain muscle' };
+
+const AVOID: Record<Avoid, string> = { nuts: 'nuts and peanuts', pork: 'pork', alcohol: 'alcohol' };
 
 const whole = (n: number) => String(Math.round(n));
 
@@ -109,12 +113,13 @@ function feeling({ checkIn, device }: ReportData): string[] {
   return lines.length > 0 ? lines : ['I did not check in.'];
 }
 
-function aboutMe({ day, profile, weight, weightChange }: ReportData): string[] {
+function aboutMe({ day, profile, avoid, weight, weightChange }: ReportData): string[] {
   const lines: string[] = [];
   if (profile) {
     const age = Number(day.slice(0, 4)) - profile.birth_year;
     lines.push(`- About ${age} years old, ${profile.sex}, ${trim(profile.height_cm)} cm, goal: ${GOAL[profile.goal]}`);
   }
+  if (avoid.size > 0) lines.push(`- Never suggest: ${[...avoid].map((a) => AVOID[a]).join(', ')}`);
   if (weight) lines.push(`- Weight: ${trim(weight.kg)} kg${weight.day === day ? '' : ` (weighed on ${weight.day})`}`);
   if (weightChange !== null) {
     const amount = trim(Math.abs(weightChange), 2);

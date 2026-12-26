@@ -32,6 +32,8 @@ for (const version of ['0.1.0', '0.2.0', '0.6.0', '0.7.0']) {
       // The one starter food whose numbers were wrong. Fixed in 0.6.0.
       if (row.name === 'Beef steak, sirloin, cooked') Object.assign(row, { kcal: 183, protein_g: 30.6 });
     }
+    // What is in a food is only known for packets scanned since then.
+    for (const row of before.foods ?? []) Object.assign(row, { contains: null });
     // New in 0.7.0, and empty because nobody knows which side an old number was.
     for (const row of before.measurements) {
       for (const pair of PAIRS) {

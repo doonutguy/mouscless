@@ -11,6 +11,7 @@ A training and food diary for your phone. It covers:
 - A performance map: six sides drawn from the twelve scores, one swipe from the calories
 - A pain check that leaves out exercises for a sore area and says when to see a professional
 - Recipes from what is in your kitchen, that fit the calories you have left
+- Foods you avoid (nuts, pork, alcohol) stay out of recipes and get a warning in the food log. It is a preference, not allergy protection
 - A library of 160 exercises for gym, calisthenics, running, jumping, swimming, climbing and mobility, each with a moving drawing, the common mistakes and how much to do
 - A swap button for an exercise that is too hard, hurts, or needs something you don't have
 - A coach on the phone that answers typed questions from that library and from your diary, with fixed rules, and says when it doesn't know

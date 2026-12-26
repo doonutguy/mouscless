@@ -11,6 +11,8 @@ export type Food = {
   /** What one portion weighs, when that is known. */
   portion_g: number | null;
   barcode: string | null;
+  /** What the barcode database says is in it, packed by avoid.ts. Empty when nobody knows. */
+  contains?: string | null;
 };
 
 /** A food being filled in. Null means the number isn't known yet. */
