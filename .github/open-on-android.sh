@@ -275,11 +275,14 @@ adb exec-out screencap -p > screenshots/widget.png
 show widget # temporary
 adb shell am kill "$APP"
 tap 'Slept 7 hours'
-wait_for 'Type it'
-wait_for '2 of 4 done'
+# The weight is already in, from the scale. A tap on its name goes back to it.
+wait_for '3 of 4 done'
+adb shell am kill "$APP"
+tap 'Weight, done'
+wait_for 'Fix it'
 adb exec-out screencap -p > screenshots/widget-weight.png
 adb shell am kill "$APP"
-tap 'Type it'
+tap 'Fix it'
 wait_for 'Your day on the home screen'
 tap 'Got it'
 wait_for 'In the morning, after'
