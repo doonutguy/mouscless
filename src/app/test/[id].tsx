@@ -18,6 +18,13 @@ import { findTest } from '@/lib/qualities';
 
 const load = async (db: Db) => ({ results: await listResults(db), checkIns: await listCheckIns(db), plan: await getPlan(db), sleep: (await loadPlanDay(db, today())).sleep, hold: holdOf(await listSigns(db)) });
 
+const HEALTH_ASKS = [
+  'Chest pain or pressure, at rest or when you move',
+  'Fainting, or getting dizzy when you train',
+  'A known heart, lung or kidney disease',
+  'Diabetes',
+];
+
 export default function TestScreen() {
   const test = findTest(useLocalSearchParams<{ id: string }>().id);
   const router = useRouter();
@@ -25,6 +32,7 @@ export default function TestScreen() {
   const [day, setDay] = useState(today);
   const [value, setValue] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [health, setHealth] = useState<'fine' | 'ask' | null>(null);
   const [saving, setSaving] = useState(false);
   if (!data || !test?.range) return <Screen>{null}</Screen>;
 
@@ -40,6 +48,9 @@ export default function TestScreen() {
     (test.allOut || test.quality === 'explosiveness') &&
     (data.sleep.care.tired.length > 0 || isLowDay(data.checkIns.find((c) => c.day === today()) ?? null));
 
+  // An earlier result is already run, so only today's effort waits for the answer.
+  const asks = test.allOut === true && day === today() && health !== 'fine' && !tired && !data.hold && sore.length === 0;
+
   const save = async () => {
     const number = parseInRange(value, low, high);
     if (number === null) return setProblem(`Type a number from ${trim(low)} to ${trim(high)}.`);
@@ -53,7 +64,7 @@ export default function TestScreen() {
   };
 
   return (
-    <Screen footer={sore.length > 0 || data.hold || (tired && day === today()) ? undefined : <Button label="Save result" kind="main" disabled={saving} onPress={save} />}>
+    <Screen footer={sore.length > 0 || data.hold || (tired && day === today()) || asks ? undefined : <Button label="Save result" kind="main" disabled={saving} onPress={save} />}>
       <Stack.Screen options={{ title: test.name }} />
       {data.hold ? <HoldCard hold={data.hold} ending={{ db, onClear: reload }} /> : null}
       {sore.length > 0 ? (
@@ -72,6 +83,20 @@ export default function TestScreen() {
         <Card>
           <T size="heading">{`Go easy on your ${careful.map((a) => AREA_LABEL[a].toLowerCase()).join(' and ')}`}</T>
           <T>This test asks a lot of it. Skipping is fine: the side stays a question mark, not a zero. If you do it, warm up well and stop when pain goes over 3.</T>
+        </Card>
+      ) : null}
+      {asks ? (
+        <Card>
+          <T size="heading">{health === 'ask' ? 'Ask a doctor first' : 'Before you go all out: do you have one of these?'}</T>
+          {health === 'ask' ? (
+            <T>This test pushes your heart to its limit. A doctor can tell you if that is fine for you. Until then the side stays a question mark, not a zero. Chest pain right now? Call emergency services.</T>
+          ) : (
+            <>
+              {HEALTH_ASKS.map((q) => <T key={q}>{`• ${q}`}</T>)}
+              <Button label="None of these" onPress={() => setHealth('fine')} />
+              <Button label="One or more" onPress={() => setHealth('ask')} />
+            </>
+          )}
         </Card>
       ) : null}
       <Card>

@@ -8,6 +8,8 @@
 import { addDays, daysBetween, weekOf, type Day } from './dates.ts';
 import type { TrainingKind } from './calories.ts';
 import { ARMOR, DRILLS, SESSIONS, SWAP, type Dose, type Drill, type SessionKey } from './drills.ts';
+import { EXERCISES } from './library/index.ts';
+import { toDrill } from './library/swap.ts';
 import { kinder, whenTired } from './gentle.ts';
 import { sorePlaces, type Area, type CheckIn } from './pain.ts';
 
@@ -102,6 +104,55 @@ export function planWeek(settings: PlanSettings, day: Day): PlannedDay[] {
   });
 }
 
+/** Slow leg work goes with these first: weights, then your own body, then speed. */
+const LEG_SLOTS = ['U', 'K', 'S', 'N', 'G'];
+
+/**
+ * Days with slow, heavy leg work when the plan goes easy on knees: 2 or 3 a
+ * week with a day between, because sore tendons did better with rest days than
+ * with training every day (Pavlova and others, BJSM 2023). The leg days of the
+ * plan count. The others get a short block of about 10 minutes.
+ */
+export function legDays(settings: PlanSettings, day: Day): Day[] {
+  if (!settings.easyOn.includes('knee')) return [];
+  const slots = [...WEEKS[weekInfo(settings, day).focus][settings.days]];
+  const on = slots.flatMap((s, i) => (s === 'L' ? [i] : []));
+  for (const slot of LEG_SLOTS) {
+    // Hard and easy heart days only help out to reach two.
+    const enough = slot === 'N' || slot === 'G' ? 2 : 3;
+    slots.forEach((s, i) => {
+      if (s === slot && on.length < enough && !on.some((d) => Math.abs(d - i) < 2)) on.push(i);
+    });
+  }
+  const week = weekOf(day);
+  return on.sort((a, b) => a - b).map((i) => week[i]);
+}
+
+/** Does this session carry the leg work of its day? */
+export const hasLegWork = (settings: PlanSettings | null, day: Day, key: SessionKey): boolean =>
+  settings !== null &&
+  legDays(settings, day).includes(day) &&
+  planWeek(settings, day).some((d) => d.day === day && d.session !== null && (d.session === key || SWAP[d.session] === key));
+
+/** What the World Health Organization asks for in a week. A hard minute counts for two. */
+export const HEART_GOAL = 150;
+/** Easy minutes for the heart, warm-up included. Rough, and ours. */
+const HEART: Partial<Record<SessionKey, number>> = { intervals: 45, swimhard: 25 };
+
+/** Heart minutes in a planned week, and the walks that fill the rest of it. */
+export function heartWeek(settings: PlanSettings, day: Day, recentRuns: number[], recentSwims: number[]) {
+  const { easy } = weekInfo(settings, day);
+  const minutes = planWeek(settings, day).map(({ session }) => {
+    if (session === 'long') return Math.min(settings.longest, longRunMinutes(recentRuns, easy));
+    if (session === 'swimeasy') return Math.min(settings.longest, swimMinutes(recentSwims, easy));
+    return Math.round((session ? (HEART[session] ?? 0) : 0) * (easy ? 0.6 : 1));
+  });
+  const planned = minutes.reduce((sum, m) => sum + m, 0);
+  const free = minutes.filter((m) => m === 0).length;
+  const gap = Math.max(0, HEART_GOAL - planned);
+  return { planned, walks: gap > 0 ? { days: free, minutes: Math.ceil(gap / free / 5) * 5 } : null };
+}
+
 /** Training that counts for a planned session, also when it was logged on its own. */
 const COUNTS_FOR: Partial<Record<SessionKey, TrainingKind[]>> = {
   lower: ['gym', 'home'],
@@ -174,14 +225,22 @@ export type SessionPlan = {
   /** Kinder exercises that took the place of others. */
   kinder: { from: Drill; to: Drill }[];
   light: boolean;
+  /** A speed day whose running and jumping all had to go for sore spots. */
+  noSpeed: boolean;
   /** Low energy or short of sleep, so nothing where a clumsy moment hurts. */
   tired: boolean;
 };
 
+const SLOW = 'Count 3 seconds down and 3 seconds up, always on both legs. Pain up to 3 of 10 is fine. Heavier only when the next morning feels normal. Tendons are slow learners: give it 12 weeks or more.';
+const SLOW_PRESS: Drill = { ...toDrill(EXERCISES.legpress!), dose: { sets: 3, each: '8 slow reps' }, how: `${toDrill(EXERCISES.legpress!).how} ${SLOW}` };
+const SLOW_SIT: Drill = { ...DRILLS.wallsit, dose: { sets: 4, each: '30 to 45 s' }, how: `${DRILLS.wallsit.how} Both feet on the floor. Pain up to 3 of 10 is fine. Tendons are slow learners: give it 12 weeks or more.` };
+/** On a speed day the bike is for short bursts, not for long intervals. */
+const FAST_BIKE: Drill = { ...toDrill(EXERCISES.bikehard!), name: 'Fast bike bursts', dose: { sets: 6, each: '10 s fast, then 2 min easy' }, how: 'Light gear, legs as fast as you can without bouncing on the saddle. Then ride easily until you are fresh again.' };
+
 export function buildSession(
   key: SessionKey,
   day: Day,
-  options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[]; easyOn?: Area[]; longest?: Longest; jointsFirst?: boolean; /** Waiting for a doctor, so nothing hard. See signs.ts. */ hold?: boolean; /** Short of sleep, see shifts.ts. */ tired?: boolean },
+  options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[]; easyOn?: Area[]; longest?: Longest; jointsFirst?: boolean; /** Waiting for a doctor, so nothing hard. See signs.ts. */ hold?: boolean; /** Short of sleep, see shifts.ts. */ tired?: boolean; /** Add the slow leg work for sore knees. */ legs?: boolean },
 ): SessionPlan {
   const tired = isLowDay(options.checkIn) || options.tired === true;
   const light = options.hold || options.easyWeek || tired;
@@ -222,12 +281,23 @@ export function buildSession(
           ? { minutes: Math.min(options.longest ?? LONGEST_RUN, swimMinutes(options.recentSwims ?? [], light)) }
           : swap.dose;
     if (swap.id !== usual.id) changed.push({ from: usual, to: swap });
-    if (key === 'desk' && 'sets' in dose) drills.push({ ...swap, dose: { ...dose, sets: 1 } });
+    if (key === 'speed' && swap.id === 'bikehard') drills.push({ ...FAST_BIKE, dose: light ? lighter(FAST_BIKE.dose) : FAST_BIKE.dose });
+    else if (key === 'desk' && 'sets' in dose) drills.push({ ...swap, dose: { ...dose, sets: 1 } });
     else drills.push({ ...swap, dose: light && key !== 'armor' && key !== 'flow' ? lighter(dose) : dose });
   }
+  if (options.legs && !options.hold && key !== 'lower') {
+    const legs = options.place === 'gym' && (key === 'upper' || key === 'calis') ? SLOW_PRESS : SLOW_SIT;
+    const areas = legs.loads.filter((a) => sore.includes(a));
+    if (areas.length > 0) leftOut.push({ drill: legs, areas });
+    else if (!drills.some((d) => d.id === legs.id)) {
+      const end = drills.at(-1)?.id === 'cooldown' ? drills.length - 1 : drills.length;
+      drills.splice(end, 0, { ...legs, dose: light ? lighter(legs.dose) : legs.dose });
+    }
+  }
   // A warm-up with nothing after it is not a session, and neither is a stretch alone.
+  const noSpeed = key === 'speed' && !tired && !options.hold && !drills.some((d) => ['sprints', 'hillsprints', 'jumps', 'jumpsup'].includes(d.id));
   const real = drills.some((d) => options.hold || key === 'flow' || key === 'desk' || !EXTRAS.includes(d.id));
-  return { drills: real ? drills : [], leftOut, kinder: changed, light, tired };
+  return { drills: real ? drills : [], leftOut, kinder: changed, light, tired, noSpeed };
 }
 
 /** Speed grows over the block, so hamstrings can get used to it. */

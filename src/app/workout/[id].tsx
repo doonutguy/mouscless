@@ -33,7 +33,7 @@ import { toDrill, withSwaps } from '@/lib/library/swap';
 import { listSwaps } from '@/lib/library/swap-db';
 import { formatPace, parseInRange, trim } from '@/lib/numbers';
 import { sorePlaces } from '@/lib/pain';
-import { buildSession, weekInfo } from '@/lib/plan';
+import { buildSession, hasLegWork, weekInfo } from '@/lib/plan';
 import { getSessionOfWorkout, loadPlanDay } from '@/lib/predator-db';
 import { findRecords } from '@/lib/records';
 
@@ -55,6 +55,7 @@ export default function WorkoutScreen() {
               recentSwims: day.recentSwims,
               easyOn: day.plan?.easyOn,
               tired: day.sleep.care.tired.length > 0,
+              legs: hasLegWork(day.plan, planned.day, planned.session),
               longest: day.plan?.longest,
               hold: day.hold !== null,
             })

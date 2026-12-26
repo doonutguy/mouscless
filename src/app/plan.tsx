@@ -6,11 +6,11 @@ import { SessionRow } from '@/components/plan-card';
 import { Bar, Button, Card, Choice, Row, Screen, T, Tick } from '@/components/ui';
 import { colors } from '@/components/theme';
 import { useLoad } from '@/components/use-load';
-import { addDays, today } from '@/lib/dates';
+import { addDays, today, weekOf } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { GENTLE_AREAS, type GentleArea } from '@/lib/gentle';
 import type { Area } from '@/lib/pain';
-import { DAY_COUNTS, isDone, LONGEST, planWeek, SPORTS, weekInfo, type DayCount, type KneeSide, type Longest, type Place, type PlanSettings, type Sport } from '@/lib/plan';
+import { DAY_COUNTS, HEART_GOAL, heartWeek, isDone, legDays, LONGEST, planWeek, SPORTS, weekInfo, type DayCount, type KneeSide, type Longest, type Place, type PlanSettings, type Sport } from '@/lib/plan';
 import { loadPlanDay, savePlan } from '@/lib/predator-db';
 
 const DAYS = DAY_COUNTS.map((n) => ({ value: String(n) as `${DayCount}`, label: String(n) }));
@@ -53,6 +53,8 @@ export default function Plan() {
   }
   const day = addDays(today(), ahead * 7);
   const info = weekInfo(plan, day);
+  const heart = heartWeek(plan, day, data.recentRuns, data.recentSwims);
+  const legs = data.hold ? [] : legDays(plan, day);
   const focus = FOCUS_LABEL[info.focus];
   return (
     <Screen>
@@ -78,6 +80,19 @@ export default function Plan() {
         )}
       </Card>
       <Card>
+        <T size="heading">Heart minutes</T>
+        <T>{`This week’s plan gives your heart about ${heart.planned} easy minutes. A hard minute counts for two. The World Health Organization asks for at least ${HEART_GOAL}.`}</T>
+        {heart.walks ? <T bold tone="accent">{`Fill it up with ${heart.walks.days} brisk walks of ${heart.walks.minutes} minutes, on the other days.`}</T> : null}
+        {heart.walks ? <T size="small" tone="quiet">Brisk means you can talk but not sing. Two short walks count as one long one, and soccer counts too.</T> : null}
+      </Card>
+      {legs.length > 0 ? (
+        <Card>
+          <T size="heading">Slow leg work for your knees</T>
+          <T>{`On ${legs.map((d) => NAMES[weekOf(d).indexOf(d)]).join(', ')}. A tendon is like a rope that learns to hold more: load it slowly, then leave it alone for a day.`}</T>
+          <T size="small" tone="quiet">Experts say to give it at least 12 weeks. Getting worse, or no better by then? Let a physio look.</T>
+        </Card>
+      ) : null}
+      <Card>
         <T size="heading">Why it takes turns</T>
         <T>Training everything at full power at once is like cooking 12 meals on one stove: they all come out half done. So one group gets the big flame for 4 weeks while the others simmer, and then they swap. Weights never get more than two days a week, and Sunday is for loosening up.</T>
         <View style={styles.blocks}>
@@ -88,6 +103,7 @@ export default function Plan() {
             </View>
           ))}
         </View>
+        <T size="small" tone="quiet">The order and the easy fourth week are our own choice. Coaches like easy weeks for getting rid of tiredness, but nobody has proven that they make you stronger.</T>
         <T size="small" tone="quiet">Playing soccer this week? Let the match replace the speed session or a hard run or swim. Log it, and the app ticks that day off.</T>
       </Card>
       <Button label="Change my plan" onPress={() => setEditing(true)} />

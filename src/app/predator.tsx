@@ -64,7 +64,7 @@ export default function Predator() {
         <QualityRow key={id} score={score.qualities.find((q) => q.quality === id)!} />
       ))}
       <T size="small" tone="quiet">
-        {`100 is a very fit amateur, not a world record. Results count for ${FRESH_DAYS} days, then you test again. No test, no score.`}
+        {`100 is a very fit amateur, not a world record. Results count for ${FRESH_DAYS} days, then you test again. No test, no score. Where 100 sits is our own choice, partly based on published numbers. It is a target, not a medical grade.`}
       </T>
     </Screen>
   );

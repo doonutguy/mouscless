@@ -13,7 +13,7 @@ export const SIGNS = {
   arm: 'A weak, numb or tingling arm or hand',
   bothlegs: 'Weakness, numbness or pain in both legs',
   worse: 'Weakness that came suddenly or is getting worse',
-  saddle: 'Numbness around the genitals or bottom',
+  saddle: 'Numbness around the genitals or bottom, or less feeling during sex',
   toilet: 'Trouble peeing or pooping, or holding it in',
 } as const;
 export type Sign = keyof typeof SIGNS;
