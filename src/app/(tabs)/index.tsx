@@ -15,7 +15,6 @@ import type { Target } from '@/lib/calories';
 import { formatDay, formatLongDay, today, weekOf } from '@/lib/dates';
 import { loadDayTarget } from '@/lib/day-target';
 import { getOpenWorkout, listDiarySince, listFoodEntries, listSets, listWeighIns, type Db } from '@/lib/db';
-import { SESSIONS } from '@/lib/drills';
 import { proteinTarget } from '@/lib/food';
 import { trim } from '@/lib/numbers';
 import { sorePlaces } from '@/lib/pain';
@@ -200,7 +199,7 @@ function Predator({ day, planDay, score }: Pick<Awaited<ReturnType<typeof load>>
           style={styles.fill}
         />
         <Button
-          label={!plan ? 'Set up plan' : session === 'armor' ? SESSIONS.armor.name : 'Today’s plan'}
+          label={!plan ? 'Set up plan' : session === 'armor' ? 'Armor' : done ? 'Trained' : 'Train now'}
           icon={plan ? (done ? 'check' : 'play') : 'plan'}
           kind={checkIn && !done ? 'main' : 'plain'}
           onPress={() => (plan ? router.push({ pathname: '/session/[key]', params: { key: session, day } }) : router.push('/plan'))}
