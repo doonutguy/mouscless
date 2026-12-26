@@ -17,7 +17,7 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -44,6 +44,7 @@ export async function migrate(db: Db): Promise<void> {
   await db.withTransactionAsync(async () => {
     if (version < 1) await createDiary(db);
     if (version < 2) await createFoodLog(db);
+    if (version < 3) await addBarcodes(db);
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
 }
@@ -135,6 +136,13 @@ async function createFoodLog(db: Db) {
       piece,
     ]);
   }
+}
+
+async function addBarcodes(db: Db) {
+  await db.execAsync(`
+    ALTER TABLE foods ADD COLUMN barcode TEXT;
+    CREATE UNIQUE INDEX foods_by_barcode ON foods(barcode);
+  `);
 }
 
 // Profile
@@ -321,7 +329,7 @@ export function finishedTrainings(entries: DiaryEntry[]): Training[] {
 /** Eaten most recently first, then by name. */
 export function listFoods(db: Db) {
   return db.getAllAsync<Food>(
-    `SELECT f.id, f.name, f.per, f.kcal, f.protein_g, f.portion_g FROM foods f
+    `SELECT f.id, f.name, f.per, f.kcal, f.protein_g, f.portion_g, f.barcode FROM foods f
      LEFT JOIN food_entries e ON e.food_id = f.id
      GROUP BY f.id ORDER BY MAX(e.id) IS NULL, MAX(e.id) DESC, f.name`,
     [],
@@ -333,16 +341,16 @@ export async function saveFood(db: Db, food: Omit<Food, 'id'> & { id?: number })
   const name = food.name.trim();
   const other = await db.getFirstAsync<{ id: number }>('SELECT id FROM foods WHERE name = ?', [name]);
   if (other && other.id !== food.id) return null;
-  const values = [name, food.per, food.kcal, food.protein_g, food.portion_g];
+  const values = [name, food.per, food.kcal, food.protein_g, food.portion_g, food.barcode];
   if (food.id !== undefined) {
-    await db.runAsync('UPDATE foods SET name = ?, per = ?, kcal = ?, protein_g = ?, portion_g = ? WHERE id = ?', [
+    await db.runAsync('UPDATE foods SET name = ?, per = ?, kcal = ?, protein_g = ?, portion_g = ?, barcode = ? WHERE id = ?', [
       ...values,
       food.id,
     ]);
     return { ...food, name, id: food.id };
   }
   const result = await db.runAsync(
-    'INSERT INTO foods (name, per, kcal, protein_g, portion_g) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO foods (name, per, kcal, protein_g, portion_g, barcode) VALUES (?, ?, ?, ?, ?, ?)',
     values,
   );
   return { ...food, name, id: result.lastInsertRowId };
@@ -457,7 +465,7 @@ const TABLES = {
   sets: ['id', 'workout_id', 'exercise_id', 'weight_kg', 'reps', 'logged_at'],
   activities: ['id', 'day', 'kind', 'minutes', 'effort', 'distance_km'],
   measurements: ['day', ...MEASURES],
-  foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g'],
+  foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g', 'barcode'],
   food_entries: ['id', 'day', 'food_id', 'name', 'amount', 'unit', 'kcal', 'protein_g'],
   full_days: ['day'],
 } as const;
@@ -500,6 +508,7 @@ export function readBackup(text: string): Backup {
       kcal,
       protein_g,
       portion_g,
+      barcode: null,
     }));
   }
   if (!TABLE_NAMES.every((name) => Array.isArray(data.tables?.[name]))) {

@@ -10,6 +10,14 @@ export type Food = {
   protein_g: number;
   /** What one portion weighs, when that is known. */
   portion_g: number | null;
+  barcode: string | null;
+};
+
+/** A food being filled in. Null means the number isn't known yet. */
+export type FoodDraft = Omit<Food, 'id' | 'kcal' | 'protein_g'> & {
+  id?: number;
+  kcal: number | null;
+  protein_g: number | null;
 };
 
 /** Ways this food can be counted, the handiest first. */
@@ -18,7 +26,7 @@ export function unitsFor(food: Pick<Food, 'per' | 'portion_g'>): Unit[] {
   return food.portion_g ? ['portion', 'g'] : ['g'];
 }
 
-export function nutritionOf(food: Omit<Food, 'id' | 'name'>, amount: number, unit: Unit) {
+export function nutritionOf(food: Pick<Food, 'per' | 'kcal' | 'protein_g' | 'portion_g'>, amount: number, unit: Unit) {
   const times =
     food.per === 'portion' ? amount : (unit === 'g' ? amount : amount * (food.portion_g ?? 0)) / 100;
   return { kcal: food.kcal * times, protein_g: food.protein_g * times };

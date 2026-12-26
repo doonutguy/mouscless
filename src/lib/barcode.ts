@@ -1,0 +1,53 @@
+import type { FoodDraft } from './food.ts';
+
+/**
+ * Open Food Facts, a free food database that anyone can edit. Only the number
+ * under the barcode is sent. https://openfoodfacts.github.io/openfoodfacts-server/api
+ */
+const PRODUCT_URL = 'https://world.openfoodfacts.org/api/v2/product/';
+const FIELDS = 'product_name,brands,serving_quantity,nutriments';
+const TIMEOUT_MS = 12_000;
+const KJ_PER_KCAL = 4.184;
+
+export const isBarcode = (text: string) => /^\d{8,14}$/.test(text);
+
+/** Null when the database doesn't have the product. Throws when it can't be reached. */
+export async function lookUpBarcode(barcode: string): Promise<FoodDraft | null> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(`${PRODUCT_URL}${barcode}?fields=${FIELDS}`, { signal: stop.signal });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`Open Food Facts answered ${response.status}`);
+    return readProduct(barcode, await response.json());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Numbers that are missing or impossible come back as null, for the person to fill in. */
+export function readProduct(barcode: string, answer: any): FoodDraft | null {
+  const product = answer?.product;
+  if (!product) return null;
+  const facts = product.nutriments ?? {};
+  const kj = inRange(facts['energy-kj_100g'] ?? facts.energy_100g, 0, 3800);
+  const name = [product.brands?.split(',')[0], product.product_name]
+    .map((part) => part?.trim())
+    // "Nutella" by "Nutella" needs its name only once.
+    .filter((part, i, all) => part && !(i === 0 && all[1]?.toLowerCase().includes(part.toLowerCase())))
+    .join(' ');
+  return {
+    name,
+    per: '100g',
+    kcal: inRange(facts['energy-kcal_100g'], 0, 900) ?? (kj === null ? null : Math.round(kj / KJ_PER_KCAL)),
+    protein_g: inRange(facts.proteins_100g, 0, 100),
+    portion_g: inRange(product.serving_quantity, 1, 5000),
+    barcode,
+  };
+}
+
+function inRange(value: unknown, min: number, max: number): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return number >= min && number <= max ? number : null;
+}

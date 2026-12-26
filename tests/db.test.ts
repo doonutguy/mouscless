@@ -92,7 +92,7 @@ test('other files are refused', () => {
   }
 });
 
-const rice = { name: 'Rice', per: '100g', kcal: 130, protein_g: 2.7, portion_g: null } as const;
+const rice = { name: 'Rice', per: '100g', kcal: 130, protein_g: 2.7, portion_g: null, barcode: null } as const;
 const eat = (day: string, food_id: number | null, kcal: number) => ({
   day, food_id, name: 'Rice', amount: 100, unit: 'g' as const, kcal, protein_g: 3,
 });
@@ -104,6 +104,14 @@ test('a phone with version one keeps its diary and gets the food log', async () 
   await store.migrate(db);
   assert.equal((await store.listActivities(db)).length, 1);
   assert.ok((await store.listFoods(db)).length > 50);
+});
+
+test('a food log from before barcodes gets them', async () => {
+  const db = await openTestDb();
+  await db.execAsync('DROP INDEX foods_by_barcode; ALTER TABLE foods DROP COLUMN barcode; PRAGMA user_version = 2;');
+  await store.migrate(db);
+  await store.saveFood(db, { ...rice, barcode: '3017620422003' });
+  assert.ok((await store.listFoods(db)).some((f) => f.barcode === '3017620422003'));
 });
 
 test('a version one backup still restores', async () => {

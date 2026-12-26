@@ -23,6 +23,10 @@
       "expo-sqlite",
       "expo-sharing",
       [
+        "expo-camera",
+        { "cameraPermission": "Scan the barcode on a food packet.", "microphonePermission": false, "recordAudioAndroid": false }
+      ],
+      [
         "expo-splash-screen",
         { "backgroundColor": "#14181A", "image": "./assets/images/icon-foreground.png", "imageWidth": 160 }
       ]

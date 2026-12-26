@@ -5,10 +5,10 @@ A training and food diary for your phone. It covers:
 - Gym and home workouts, with a rest clock and automatic PRs
 - Swimming, running, soccer and other activities
 - Weight and body measurements, with a trend line
-- A food log with calories and protein, everyday foods built in, and your own foods and meals
+- A food log with calories and protein, everyday foods built in, a barcode scanner, and your own foods and meals
 - A daily calorie target that follows your training and learns from your weight trend
 
-Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
+Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
 
 ## Get it on your phone
 

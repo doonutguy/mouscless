@@ -32,6 +32,7 @@ tap() {
 }
 
 adb install android/app/build/outputs/apk/release/app-release.apk || fail 'Install failed'
+adb shell pm grant "$APP" android.permission.CAMERA
 adb logcat -c
 adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null
 
@@ -43,6 +44,12 @@ tap 'Add food'
 wait_for 'Search your foods'
 wait_for 'Almonds'
 adb exec-out screencap -p > screenshots/add-food.png
+tap 'Scan a barcode'
+wait_for 'Point the camera'
+sleep 5
+adb exec-out screencap -p > screenshots/scan.png
+tap 'Back to foods'
+wait_for 'Almonds'
 tap 'Almonds'
 wait_for 'Add to today'
 tap 'Add to today'

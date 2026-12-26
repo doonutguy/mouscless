@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { isBarcode, readProduct } from '../src/lib/barcode.ts';
 import { dailyTarget, type Profile } from '../src/lib/calories.ts';
 import { burnCorrection } from '../src/lib/correction.ts';
 import { addDays } from '../src/lib/dates.ts';
@@ -85,4 +86,27 @@ test('the correction moves the target but never below the resting burn', () => {
   const low = dailyTarget(profile, 80, [], 2026, -500)!;
   assert.equal(low.target, 1780);
   assert.equal(low.raisedToResting, true);
+});
+
+test('a scanned product fills in what the database knows', () => {
+  // Shape and values from Open Food Facts, December 2026.
+  const mars = { product: { product_name: 'Mars', brands: 'Mars, Mars Wrigley', serving_quantity: '51', nutriments: { 'energy-kcal_100g': 450, proteins_100g: 4 } } };
+  assert.deepEqual(readProduct('5000159407236', mars), {
+    name: 'Mars', per: '100g', kcal: 450, protein_g: 4, portion_g: 51, barcode: '5000159407236',
+  });
+  assert.equal(readProduct('1', { status: 0 }), null);
+});
+
+test('missing and impossible numbers are left for the person', () => {
+  const read = (nutriments: object) => readProduct('1', { product: { product_name: 'Cola', brands: 'Acme', nutriments } })!;
+  assert.equal(read({}).name, 'Acme Cola');
+  assert.equal(read({}).kcal, null);
+  assert.equal(read({ 'energy-kcal_100g': 4500 }).kcal, null);
+  assert.equal(read({ energy_100g: 418.4 }).kcal, 100);
+  assert.equal(read({ proteins_100g: 0 }).protein_g, 0);
+});
+
+test('barcodes are 8 to 14 digits', () => {
+  assert.ok(isBarcode('96385074') && isBarcode('3017620422003'));
+  assert.ok(!isBarcode('123') && !isBarcode('../../x') && !isBarcode(''));
 });

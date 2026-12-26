@@ -2,18 +2,23 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BarcodeScanner } from '@/components/barcode-scanner';
 import { describeAmount, kcal, PERS, UNITS } from '@/components/labels';
 import { useColors } from '@/components/theme';
 import { Button, Card, Choice, Field, Row, Screen, Stepper, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
+import { lookUpBarcode } from '@/lib/barcode';
 import { formatDay, today } from '@/lib/dates';
 import { addFoodEntry, deleteFood, getLastAmount, listFoods, saveFood, type Db } from '@/lib/db';
-import { nutritionOf, unitsFor, type Food, type Per, type Unit } from '@/lib/food';
+import { nutritionOf, unitsFor, type Food, type FoodDraft, type Per, type Unit } from '@/lib/food';
 import { parseInRange, trim } from '@/lib/numbers';
+
+const BLANK: FoodDraft = { name: '', per: '100g', kcal: null, protein_g: null, portion_g: null, barcode: null };
 
 type Step =
   | { at: 'pick' }
-  | { at: 'edit'; food: Food | null; name: string }
+  | { at: 'scan' }
+  | { at: 'edit'; draft: FoodDraft; note?: string }
   | { at: 'amount'; food: Food; last: { amount: number; unit: Unit } | null };
 
 export default function AddFood() {
@@ -25,12 +30,34 @@ export default function AddFood() {
 
   const choose = async (food: Food) => setStep({ at: 'amount', food, last: await getLastAmount(db, food.id) });
 
+  if (step.at === 'scan') {
+    return (
+      <BarcodeScanner
+        onCancel={() => setStep({ at: 'pick' })}
+        onCode={async (barcode) => {
+          const known = foods.find((f) => f.barcode === barcode);
+          if (known) return choose(known);
+          const blank = { ...BLANK, barcode };
+          try {
+            const draft = await lookUpBarcode(barcode);
+            setStep(
+              draft
+                ? { at: 'edit', draft, note: 'Strangers typed these numbers in, so check them against the label.' }
+                : { at: 'edit', draft: blank, note: 'This barcode is not in the database. Copy the numbers from the label once, and the app will remember them.' },
+            );
+          } catch {
+            setStep({ at: 'edit', draft: blank, note: 'The food database did not answer. Check your internet, or copy the numbers from the label.' });
+          }
+        }}
+      />
+    );
+  }
   if (step.at === 'edit') {
     return (
       <EditFood
         db={db}
-        food={step.food}
-        name={step.name}
+        draft={step.draft}
+        note={step.note}
         onSaved={async (food) => {
           await reload();
           await choose(food);
@@ -39,7 +66,11 @@ export default function AddFood() {
           await reload();
           setStep({ at: 'pick' });
         }}
-        onCancel={() => (step.food ? choose(step.food) : setStep({ at: 'pick' }))}
+        onCancel={() => {
+          const food = foods.find((f) => f.id === step.draft.id);
+          if (food) choose(food);
+          else setStep({ at: 'pick' });
+        }}
       />
     );
   }
@@ -50,7 +81,7 @@ export default function AddFood() {
         food={food}
         last={last}
         day={day}
-        onEdit={() => setStep({ at: 'edit', food, name: food.name })}
+        onEdit={() => setStep({ at: 'edit', draft: food })}
         onCancel={() => setStep({ at: 'pick' })}
         onSave={async (amount, unit) => {
           await addFoodEntry(db, { day, food_id: food.id, name: food.name, amount, unit, ...nutritionOf(food, amount, unit) });
@@ -59,11 +90,12 @@ export default function AddFood() {
       />
     );
   }
-  return <Picker foods={foods} onPick={choose} onNew={(name) => setStep({ at: 'edit', food: null, name })} />;
+  return <Picker foods={foods} onPick={choose} onScan={() => setStep({ at: 'scan' })} onNew={(name) => setStep({ at: 'edit', draft: { ...BLANK, name } })} />;
 }
 
-function Picker({ foods, onPick, onNew }: {
+function Picker({ foods, onPick, onScan, onNew }: {
   foods: Food[];
+  onScan: () => void;
   onPick: (food: Food) => void;
   onNew: (name: string) => void;
 }) {
@@ -76,6 +108,7 @@ function Picker({ foods, onPick, onNew }: {
     <Screen>
       <Stack.Screen options={{ title: 'Add food' }} />
       <Field label="Search your foods" numeric={false} value={search} onChange={setSearch} />
+      <Button label="Scan a barcode" onPress={onScan} />
       {isNew ? (
         <Button label={search.trim() ? `Add “${search.trim()}” as a new food` : 'New food or meal'} onPress={() => onNew(search.trim())} />
       ) : null}
@@ -176,19 +209,19 @@ function Total({ label, value }: { label: string; value: string }) {
   );
 }
 
-function EditFood({ db, food, name: firstName, onSaved, onDeleted, onCancel }: {
+function EditFood({ db, draft, note, onSaved, onDeleted, onCancel }: {
   db: Db;
-  food: Food | null;
-  name: string;
+  draft: FoodDraft;
+  note?: string;
   onSaved: (food: Food) => Promise<void>;
   onDeleted: () => Promise<void>;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(firstName);
-  const [per, setPer] = useState<Per>(food?.per ?? '100g');
-  const [calories, setCalories] = useState(food ? trim(food.kcal) : '');
-  const [protein, setProtein] = useState(food ? trim(food.protein_g) : '');
-  const [portion, setPortion] = useState(food?.portion_g ? trim(food.portion_g) : '');
+  const [name, setName] = useState(draft.name);
+  const [per, setPer] = useState<Per>(draft.per);
+  const [calories, setCalories] = useState(draft.kcal === null ? '' : trim(draft.kcal));
+  const [protein, setProtein] = useState(draft.protein_g === null ? '' : trim(draft.protein_g));
+  const [portion, setPortion] = useState(draft.portion_g ? trim(draft.portion_g) : '');
   const [problem, setProblem] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
 
@@ -202,15 +235,16 @@ function EditFood({ db, food, name: firstName, onSaved, onDeleted, onCancel }: {
     if (energy === null) return setProblem(`Calories should be a number from 0 to ${max}. Labels call them kcal.`);
     if (grams === null) return setProblem(`Protein should be from 0 to ${maxProtein} g.`);
     if (per === '100g' && portion.trim() && weight === null) return setProblem('One portion should be from 1 to 5000 g.');
-    const saved = await saveFood(db, { id: food?.id, name, per, kcal: energy, protein_g: grams, portion_g: weight });
+    const saved = await saveFood(db, { id: draft.id, barcode: draft.barcode, name, per, kcal: energy, protein_g: grams, portion_g: weight });
     if (!saved) return setProblem('You already have a food with this name.');
     await onSaved(saved);
   };
 
   return (
     <Screen footer={<Button label="Save food" kind="main" onPress={save} />}>
-      <Stack.Screen options={{ title: food ? 'Fix food' : 'New food' }} />
+      <Stack.Screen options={{ title: draft.id !== undefined ? 'Fix food' : 'New food' }} />
       <Card>
+        {note ? <T>{note}</T> : null}
         <Field label="Name" numeric={false} value={name} onChange={setName} />
         <Choice label="The numbers are for" options={PERS} value={per} onChange={setPer} />
         <Row>
@@ -221,18 +255,18 @@ function EditFood({ db, food, name: firstName, onSaved, onDeleted, onCancel }: {
           <Field label="One portion weighs" unit="g" placeholder="Optional" value={portion} onChange={setPortion} />
         ) : null}
         {problem ? <T tone="danger" accessibilityLiveRegion="polite">{problem}</T> : null}
-        {food ? <T size="small" tone="quiet">Changes count from now on. Food you already logged stays as it was.</T> : null}
+        {draft.id !== undefined ? <T size="small" tone="quiet">Changes count from now on. Food you already logged stays as it was.</T> : null}
       </Card>
       <Row>
         <Button label="Cancel" onPress={onCancel} style={styles.fill} />
-        {food ? (
+        {draft.id !== undefined ? (
           <Button
             label={sure ? 'Delete for good' : 'Delete food'}
             kind="danger"
             style={styles.fill}
             onPress={async () => {
               if (!sure) return setSure(true);
-              await deleteFood(db, food.id);
+              await deleteFood(db, draft.id!);
               await onDeleted();
             }}
           />
