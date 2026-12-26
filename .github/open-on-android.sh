@@ -93,9 +93,15 @@ page() {
   echo lost
 }
 for way in '150 900 950 900' '950 900 150 900'; do
-  adb shell input swipe $way 500
-  sleep 2
-  now=$(page)
+  # A busy simulated phone can still lose a whole swipe. Then the calories simply
+  # stay, so swipe again. An app that lost its place fails at once.
+  for try in 1 2 3; do
+    adb shell input swipe $way 500
+    sleep 2
+    now=$(page)
+    [ "$now" = calories ] || break
+    echo "::notice title=Swipe::Swipe $try ($way) did nothing."
+  done
   [ "$now" = map ] || fail "The swipe $way ended on: $now"
   adb exec-out screencap -p > screenshots/performance.png
   tap 'Calories"'
