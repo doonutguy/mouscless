@@ -15,7 +15,7 @@ export const RULES: Rule[] = [
   { area: 'strength', advice: 'Rest 2 to 3 minutes between heavy sets.', grade: 'weak', papers: ['rest'], but: 'More than a minute seems enough for muscle size. Longer rests help you lift the same weight again.' },
   { area: 'strength', advice: 'Push one thing for 4 weeks and keep the others alive with one or two sessions a week.', grade: 'weak', papers: ['keep', 'mix'], but: 'Keeping strength with one session is well supported. The order of the 4-week blocks is our choice, and no study tested it.' },
   { area: 'strength', advice: 'Take an easier week every fourth week.', grade: 'opinion', papers: ['deload', 'weekoff'], but: 'Easier means fewer sets. A whole week off made people slightly less strong.' },
-  { area: 'strength', advice: 'Lifting and cardio go together. Jump and sprint when you are fresh.', grade: 'strong', papers: ['mix'] },
+  { area: 'strength', advice: 'Lifting and cardio go together. Jump and sprint when you are fresh.', grade: 'moderate', papers: ['mix'] },
 
   { area: 'stamina', advice: 'Don’t run more than a tenth further than your longest run of the past 30 days.', grade: 'moderate', papers: ['spike'] },
   { area: 'stamina', advice: 'Keep most endurance training easy and do one hard session, such as 4 × 4 minutes.', grade: 'moderate', papers: ['easyrun', 'intervals'], but: 'The 4 × 4 study trained three times a week. Once a week helps less.' },

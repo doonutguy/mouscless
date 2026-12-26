@@ -79,9 +79,9 @@ export const PAPERS = {
   },
   mix: {
     area: 'strength', title: 'Compatibility of Concurrent Aerobic and Strength Training for Skeletal Muscle Size and Function: An Updated Systematic Review and Meta-Analysis',
-    by: 'Schumann', year: 2022, journal: 'Sports Medicine', kind: 'review', grade: 'strong',
+    by: 'Schumann', year: 2022, journal: 'Sports Medicine', kind: 'review', grade: 'moderate',
     finding: 'In 43 studies, adding cardio did not cost muscle size or strength. Only explosive power suffered a little, mostly when both were in one session.',
-    limit: 'Most studies lasted a few months. Nobody has tested a mix of six sports.',
+    limit: 'The studies were of middling quality. None of them tested a mix of six sports.',
     url: doi('10.1007/s40279-021-01587-7'), pmcid: 'PMC8891239', licence: 'CC BY', read: true,
   },
   keep: {
