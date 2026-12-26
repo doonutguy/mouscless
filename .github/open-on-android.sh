@@ -163,12 +163,23 @@ adb exec-out screencap -p > screenshots/exercise-moving.png
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped while a drawing moved'
 adb shell settings put global transition_animation_scale 0
 adb shell input keyevent BACK
+# A stand-in for a scale's app puts 82.4 kg in Health Connect. It has to show up.
+adb install fake-scale.apk || fail 'The fake scale did not install'
+adb shell pm grant com.example.fakescale android.permission.health.WRITE_WEIGHT || fail "Can't allow the fake scale"
+adb shell am start -n com.example.fakescale/.MainActivity > /dev/null
+wait_for 'Weigh-in saved'
 go_to devices
 wait_for 'Read now'
 tap 'Read now'
-sleep 5
+wait_for '82.4'
 if screen | grep -qE 'did not (answer|work)'; then fail 'Health Connect could not be read'; fi
 adb exec-out screencap -p > screenshots/devices.png
+go_to body
+wait_for '82.4'
+adb exec-out screencap -p > screenshots/weight-from-scale.png
+echo '::notice title=Scale::A weigh-in from another app reached Body through Health Connect.'
+go_to devices
+wait_for 'Find a sensor'
 tap 'Find a sensor'
 sleep 4
 adb exec-out screencap -p > screenshots/find-sensor.png
@@ -187,7 +198,7 @@ move() {
 }
 move 3
 go_to 'track?kind=run'
-wait_for 'Track it with GPS'
+wait_for 'GPS is ready'
 tap 'Start'
 move 30
 adb exec-out screencap -p > screenshots/run.png

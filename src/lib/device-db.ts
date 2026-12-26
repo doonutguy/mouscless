@@ -270,6 +270,10 @@ export async function saveTrack(db: Db, open: OpenTrack, track: Track, effort: E
   });
 }
 
+export async function hasSavedTrack(db: Db) {
+  return (await db.getFirstAsync('SELECT id FROM tracks WHERE activity_id IS NOT NULL LIMIT 1', [])) !== null;
+}
+
 export async function deleteTrack(db: Db, id: number) {
   await db.runAsync('DELETE FROM tracks WHERE id = ?', [id]);
 }

@@ -1,7 +1,7 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { EFFORTS, KIND_LABEL } from '@/components/labels';
 import { LiveHeart } from '@/components/live-heart';
@@ -9,13 +9,14 @@ import { RouteShape } from '@/components/route-shape';
 import { Splits } from '@/components/track-numbers';
 import { Button, Card, Choice, Row, Screen, Stat, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
-import { gpsProblem, isGpsOn, startGps, stopGps } from '@/devices/gps';
+import { gpsProblem, isGpsOn, mayUseGps, startGps, stopGps, warmUpGps } from '@/devices/gps';
 import type { Effort } from '@/lib/calories';
 import type { Db } from '@/lib/db';
 import {
   deleteTrack,
   elapsedMs,
   getOpenTrack,
+  hasSavedTrack,
   listTrackPoints,
   pauseTrack,
   resumeTrack,
@@ -26,43 +27,77 @@ import {
 import { formatPace, trim } from '@/lib/numbers';
 import { emptyTrack, extendTrack, type TrackKind } from '@/lib/track';
 
-const load = async (db: Db) => ({ open: await getOpenTrack(db) });
+const load = async (db: Db) => ({
+  open: await getOpenTrack(db),
+  first: !(await hasSavedTrack(db)),
+  allowed: await mayUseGps(),
+});
 
 /** Records a run, a match or a ride with the phone's GPS. */
 export default function TrackScreen() {
   const { kind = 'run' } = useLocalSearchParams<{ kind?: TrackKind }>();
   const { db, data, reload } = useLoad(load);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
   if (!data) return <Screen>{null}</Screen>;
   if (data.open) return <Recording key={data.open.id} db={db} open={data.open} reload={reload} />;
+  return <Ready db={db} kind={kind} allowed={data.allowed} first={data.first} reload={reload} />;
+}
 
-  const start = async () => {
-    setStarting(true);
+/** Before the start: wakes GPS up, so the first metres count too. */
+function Ready({ db, kind, allowed, first, reload }: { db: Db; kind: TrackKind; allowed: boolean; first: boolean; reload: () => Promise<void> }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => (allowed ? warmUpGps(setReady) : undefined), [allowed]);
+
+  const act = async (task: () => Promise<void>) => {
+    setBusy(true);
     try {
       const wrong = await gpsProblem();
       setProblem(wrong);
-      if (wrong) return;
-      await startTrack(db, kind, Date.now());
-      await startGps();
+      if (!wrong) await task();
       await reload();
     } catch (e) {
       const track = await getOpenTrack(db);
       if (track) await deleteTrack(db, track.id);
       setProblem(`GPS did not start. ${e instanceof Error ? e.message : ''}`);
     } finally {
-      setStarting(false);
+      setBusy(false);
     }
   };
+  const start = () =>
+    act(async () => {
+      await startTrack(db, kind, Date.now());
+      await startGps();
+    });
 
   return (
-    <Screen footer={<Button label="Start" icon="play" kind="main" disabled={starting} onPress={start} />}>
+    <Screen
+      footer={
+        allowed ? (
+          <Button label="Start" icon="play" kind="main" disabled={busy} onPress={start} />
+        ) : (
+          <Button label="Turn on GPS" icon="gps" kind="main" disabled={busy} onPress={() => act(async () => {})} />
+        )
+      }>
       <Stack.Screen options={{ title: KIND_LABEL[kind] }} />
       <Card>
-        <T size="title">Track it with GPS</T>
-        <T>Your phone listens to satellites to measure distance, pace and top speed. It works without internet, but needs open sky.</T>
-        <T tone="quiet">You can lock the screen while you move. Recording goes on.</T>
+        <T size="title" tone={ready ? 'accent' : 'text'} accessibilityLiveRegion="polite">
+          {ready ? 'GPS is ready' : allowed ? 'Looking for satellites' : 'Track it with GPS'}
+        </T>
+        <T>
+          {allowed && !ready
+            ? 'Stand under open sky for a moment. You can start now, but the first metres may be missed.'
+            : 'Your phone measures distance, pace and top speed. It works without internet, but needs open sky.'}
+        </T>
+        <T tone="quiet">You can lock the screen and put the phone away while you move. Recording goes on.</T>
       </Card>
+      {first ? (
+        <Card>
+          <T size="heading">Do this once</T>
+          <T>Xiaomi phones put apps to sleep to save battery, and that can cut a run in half. In the app settings, open Battery saver and pick No restrictions.</T>
+          <Button label="Open app settings" onPress={() => Linking.openSettings()} />
+        </Card>
+      ) : null}
       <LiveHeart />
       {problem ? <T tone="danger" accessibilityLiveRegion="polite">{problem}</T> : null}
     </Screen>
