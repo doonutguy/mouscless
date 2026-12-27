@@ -41,9 +41,9 @@ export function describeChange(c: PlanChange): { title: string; why: string } {
     case 'gear':
       return { title: `${nameOf(c.to_id)} instead of ${low(c.what)}`, why: `The equipment for ${low(c.what)} was missing ${times(c.seen)}. This one works with what you have.` };
     case 'like':
-      return { title: `${nameOf(c.to_id)} instead of ${low(c.what)}`, why: `You swapped ${low(c.what)} ${times(c.seen)} and kept picking this one. The exercise you do beats the one you skip. Now stay with it, because changing all the time slows you down.` };
+      return { title: `${nameOf(c.to_id)} instead of ${low(c.what)}`, why: `You swapped ${low(c.what)} ${times(c.seen)} and kept picking this one. The exercise you do beats the one you skip. Now stay with it, because changing all the time may slow you down.` };
     case 'more':
-      return { title: `One extra set of ${low(c.what)}`, why: `Your best stood still over your last ${c.seen} workouts with it. A little more work for 4 weeks can get a stuck wheel rolling again. Take the weight the session suggests, too.` };
+      return { title: `One extra set of ${low(c.what)}`, why: `Your best stood still over your last ${c.seen} workouts with it. More sets help in general. That one more gets a stuck wheel rolling is my guess, so we try it for 4 weeks. Take the weight the session suggests, too.` };
     case 'days':
       return { title: `Train ${c.what} days a week?`, why: `You missed ${c.seen} sessions in 3 weeks. A small plan you finish beats a big one you don’t, and even one strength session a week keeps your strength. You can go back under “Change my plan” any time.` };
   }

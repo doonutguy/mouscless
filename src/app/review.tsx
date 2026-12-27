@@ -147,7 +147,7 @@ export default function Review() {
       ) : null}
       {past.length > 0 ? <T size="title">Earlier changes</T> : null}
       {past.slice(0, 5).map((c) => <ChangeCard key={`${c.week}${c.kind}${c.what}`} change={c} past busy={busy} onSet={() => undefined} />)}
-      <T size="small" tone="quiet">The studies show that adjusting to how you do is at least as good as a fixed plan. How often counts as often, and the 4 weeks, are my own choice. All of this happens on your phone.</T>
+      <T size="small" tone="quiet">Studies show that adjusting your weights works about as well as a fixed plan. Changing exercises by a weekly review is my own idea, and so are the limits, such as the 4 weeks. Nobody has tested that. All of this happens on your phone.</T>
     </Screen>
   );
 }
