@@ -47,6 +47,9 @@ export async function startGps() {
     accuracy: Location.Accuracy.BestForNavigation,
     timeInterval: 1000,
     distanceInterval: 0,
+    // Only while the app isn't on the screen: GPS still measures every second, but
+    // the app wakes up once for ten readings instead of ten times.
+    deferredUpdatesInterval: 10_000,
     foregroundService: {
       notificationTitle: 'Tracking your training',
       notificationBody: 'Open Mouscless to pause or finish.',

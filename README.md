@@ -3,6 +3,12 @@
 A training and food diary for your phone. It covers:
 
 - Gym and home workouts, with a rest clock and automatic PRs
+- A bell when the rest is over. Its button saves the next set from the lock screen, without opening the app
+- The plates for each side of the bar, warm-up sets, and the next exercise ready by itself
+- One typed or spoken line for a whole training ("bench 60 kg 8 8 7, ran 5 km in 27 min"), read by fixed rules on the phone
+- An old workout again with one tap, and a forgotten one closed for you
+- Daily routines that play themselves, with a clock and a voice, and a voice that says each kilometre of a run
+- A picture of which muscles got enough sets in the last 7 days
 - A short how-to note the first time each screen opens, and all of them to read again under **About you > How the app works**
 - Swimming, running, soccer and other activities
 - Weight and body measurements, with a trend line, and left and right side by side for arms, thighs and calves
@@ -26,15 +32,19 @@ A training and food diary for your phone. It covers:
 - A day that follows your sleep instead of midnight, so one night shift with its meals and training stays on one day
 - A daily calorie target that follows your training and learns from your weight trend
 
-Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). The daily report is only copied to the clipboard when you tap the button, and it goes nowhere until you paste it. Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
+Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). The daily report is only copied to the clipboard when you tap the button, and it goes nowhere until you paste it. Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account, but only encrypted with your screen lock. Usage reports from Google's barcode reader are switched off. Use **About you > Backup** to save a copy.
 
 ## Get it on your phone
 
-Open the [latest release](https://github.com/doonutguy/mouscless/releases/latest) on the phone and download `mouscless.apk`. After that, new versions show up on **Today** with an Update button. You can also look for one under **About you > App version**. Android asks you to confirm each update, and your diary stays.
+Open the [latest release](https://github.com/doonutguy/mouscless/releases/latest) on the phone and download `mouscless.apk`. After that, new versions show up on **Today** with an Update button. You can also look for one under **About you > App version**. Android asks you to confirm each update, and your diary stays. The button downloads only the difference to the version on the phone (`.github/make-patch.py` makes it, `modules/small-update` puts it together), for people who have one of the last three versions. Everyone else gets the whole app.
 
 ## Publish a new version
 
 Every push to the default branch becomes a release once the tests pass and the app has opened on a simulated phone. That release is what the update button offers. Other branches only build a file to try, under **Actions**. GitHub sets the build number. Raise `version` in `app.json` and `package.json` when people should notice the change. For a big version, write its news in `whats-new/<version>.txt`, one line each. Without that file the button shows the titles of the last changes.
+
+`.github/measure` compares how heavy two versions are on one simulated phone: starting, scrolling, recording a run and refreshing the widget. The **How heavy is the app** workflow runs it, and its table is on the run's page. It can't measure battery, only the work that uses it.
+
+The build stops when the install file has a permission, or a part other apps can open, that is not in `.github/app-can.txt`. If a new feature needs one, add it there.
 
 ## Work on it
 

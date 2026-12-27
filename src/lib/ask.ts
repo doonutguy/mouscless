@@ -60,7 +60,7 @@ const BROAD = new Set(['run', 'jog', 'swim', 'climb', 'boulder', 'squat', 'sprin
 
 type Hit = { exercise: Exercise; score: number; from: number; to: number; broad: boolean };
 
-function findExercise(words: string[]): Hit | null {
+export function findExercise(words: string[]): Hit | null {
   const stems = words.map(stem);
   let best: Hit | null = null;
   for (let from = 0; from < stems.length; from++) {

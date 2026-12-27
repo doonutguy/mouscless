@@ -1,90 +1,56 @@
-import { useKeepAwake } from 'expo-keep-awake';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Vibration, View } from 'react-native';
 
+import { BarLoad, WarmUp } from '@/components/bar-load';
 import { DrillList } from '@/components/drill-card';
 import { ExerciseRow } from '@/components/exercise';
+import { KeepAwake } from '@/components/keep-awake';
 import { describeSet, EFFORTS, KIND_LABEL, RECORD_LABEL } from '@/components/labels';
 import { LiveHeart } from '@/components/live-heart';
 import { colors } from '@/components/theme';
 import { HeartBetween } from '@/components/track-numbers';
 import { Button, Card, Choice, Field, Row, Screen, Stepper, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
+import { askForBell, bellAllowed, onBellSet, setBell, stopBell } from '@/devices/rest-bell';
 import type { Effort } from '@/lib/calories';
 import { formatDay } from '@/lib/dates';
-import {
-  addExercise,
-  addSet,
-  deleteSet,
-  deleteWorkout,
-  finishWorkout,
-  getWorkout,
-  listExercises,
-  listSets,
-  type Db,
-  type Exercise,
-  type WorkoutSet,
-} from '@/lib/db';
-import { SESSIONS, type Drill } from '@/lib/drills';
+import { addExercise, addSet, deleteSet, deleteWorkout, finishWorkout, type Db, type Exercise, type WorkoutSet } from '@/lib/db';
+import type { Drill } from '@/lib/drills';
 import { byName, LIBRARY, searchLibrary, type Exercise as Guide } from '@/lib/library/index';
-import { safeSwaps } from '@/lib/gentle';
-import { toDrill, withSwaps } from '@/lib/library/swap';
-import { listSwaps } from '@/lib/library/swap-db';
+import { toDrill } from '@/lib/library/swap';
+import { restAfter, type NextSet } from '@/lib/next-set';
 import { formatPace, parseInRange, trim } from '@/lib/numbers';
-import { sorePlaces } from '@/lib/pain';
-import { buildSession, hasLegWork, weekInfo } from '@/lib/plan';
-import { getSessionOfWorkout, loadPlanDay } from '@/lib/predator-db';
-import { findRecords } from '@/lib/records';
+import { loadWorkout } from '@/lib/workout-db';
+
+/** An exercise to log sets for. It may not be in the diary yet. */
+type Picked = Pick<Exercise, 'name' | 'bodyweight'>;
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export default function WorkoutScreen() {
   const params = useLocalSearchParams<{ id: string; pick?: string }>();
   const id = Number(params.id);
-  const load = useCallback(
-    async (d: Db) => {
-      const [workout, sets, exercises] = await Promise.all([getWorkout(d, id), listSets(d), listExercises(d)]);
-      const planned = await getSessionOfWorkout(d, id);
-      const day = planned && (await loadPlanDay(d, planned.day));
-      const base =
-        planned && day
-          ? buildSession(planned.session, planned.day, {
-              place: workout?.kind ?? 'gym',
-              checkIn: day.checkIn,
-              easyWeek: day.plan !== null && weekInfo(day.plan, planned.day).easy,
-              recentRuns: day.recentRuns,
-              recentSwims: day.recentSwims,
-              easyOn: day.plan?.easyOn,
-              tired: day.sleep.care.tired.length > 0,
-              legs: hasLegWork(day.plan, planned.day, planned.session),
-              longest: day.plan?.longest,
-              hold: day.hold !== null,
-            })
-          : null;
-      const drills =
-        planned && day && base
-          ? withSwaps(
-              base,
-              day.hold ? [] : safeSwaps(await listSwaps(d, planned.day, planned.session), base.tired),
-              sorePlaces(day.checkIn),
-            ).drills
-          : [];
-      return { workout, sets, exercises, drills, planned, title: planned && SESSIONS[planned.session].name, recordSets: findRecords(sets).recordSets };
-    },
-    [id],
-  );
+  const load = useCallback(async (d: Db) => ({ ...(await loadWorkout(d, id)), bell: await bellAllowed() }), [id]);
   const { db, data, reload } = useLoad(load);
   const router = useRouter();
-  const [exercise, setExercise] = useState<Exercise | null>(null);
+  const [exercise, setExercise] = useState<Picked | null>(null);
   const [picking, setPicking] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  /** A longer rest, only for the set it was asked for. */
+  const [longer, setLonger] = useState<{ after: number; seconds: number } | null>(null);
+
+  // A set saved from the notification, while this screen was open or away.
+  useEffect(() => onBellSet(() => void reload()), [reload]);
 
   // Coming back from Swap with a new exercise to log.
   useEffect(() => {
     if (!params.pick) return;
     const found = LIBRARY.find((e) => (toDrill(e).log?.name ?? e.name) === params.pick);
-    addExercise(db, params.pick, found?.bodyweight ?? false).then((e) => {
+    // Any app or web page can open this screen with a link, so only names from the library are added.
+    if (!found) return;
+    addExercise(db, params.pick, found.bodyweight ?? false).then((e) => {
       setExercise(e);
       setPicking(false);
       return reload();
@@ -92,23 +58,23 @@ export default function WorkoutScreen() {
   }, [db, params.pick, reload]);
 
   if (!data?.workout) return <Screen>{null}</Screen>;
-  const { workout, sets, exercises, recordSets, drills, title, planned } = data;
+  const { workout, sets, exercises, recordSets, drills, title, planned, next, bell } = data;
   const mine = sets.filter((s) => s.workout_id === id);
   const active = workout.minutes === null;
-  const current = exercise ?? exercises.find((e) => e.id === mine.at(-1)?.exercise_id) ?? null;
+  const last = mine.at(-1);
+  // After the last set of one exercise, the next one on the list is ready by itself.
+  const current: Picked | null = exercise ?? (last ? (next && { name: next.name, bodyweight: Number(next.bodyweight) }) ?? last : null);
 
   const groups = new Map<number, WorkoutSet[]>();
   for (const s of mine) groups.set(s.exercise_id, [...(groups.get(s.exercise_id) ?? []), s]);
 
-  const pick = (e: Exercise) => {
+  const pick = (e: Picked) => {
     setExercise(e);
     setPicking(false);
   };
 
-  const pickDrill = async (d: Drill) => {
-    if (!d.log) return;
-    pick(await addExercise(db, d.log.name, d.log.bodyweight));
-    await reload();
+  const pickDrill = (d: Drill) => {
+    if (d.log) pick({ name: d.log.name, bodyweight: Number(d.log.bodyweight) });
   };
   const isCurrent = (d: Drill) => d.log?.name.toLowerCase() === current?.name.toLowerCase();
 
@@ -126,7 +92,6 @@ export default function WorkoutScreen() {
     );
   }
 
-  const last = mine.at(-1);
   const swap = (exerciseId: string) => {
     const inPlan = drills.some((d) => d.id === exerciseId);
     router.push({
@@ -141,19 +106,25 @@ export default function WorkoutScreen() {
     });
   };
   const guide = current && byName(current.name);
+  const rest = last ? (longer?.after === last.id ? longer.seconds : restAfter(last.name, !!last.bodyweight)) : 0;
   const footer =
     active && !finishing && current ? (
       <SetForm
         // A new exercise gets a fresh form, filled from the last time it was done.
-        key={current.id}
+        key={current.name}
         exercise={current}
-        previous={sets.filter((s) => s.exercise_id === current.id).at(-1)}
+        previous={sets.filter((s) => same(s.name, current.name)).at(-1)}
+        next={next && same(next.name, current.name) ? next : null}
+        first={!mine.some((s) => same(s.name, current.name))}
         onChangeExercise={() => setPicking(true)}
         onSwap={guide ? () => swap(guide.id) : undefined}
         onGuide={guide ? () => router.push({ pathname: '/exercise/[id]', params: { id: guide.id } }) : undefined}
         onSave={async (weight_kg, reps) => {
-          await addSet(db, { workout_id: id, exercise_id: current.id, weight_kg, reps }, Date.now());
+          const { id: exercise_id } = await addExercise(db, current.name, !!current.bodyweight);
+          await addSet(db, { workout_id: id, exercise_id, weight_kg, reps }, Date.now());
+          setExercise(null);
           await reload();
+          setBell(db, id).catch(() => undefined);
         }}
       />
     ) : undefined;
@@ -161,12 +132,32 @@ export default function WorkoutScreen() {
   return (
     <Screen footer={footer}>
       <Stack.Screen options={{ title: KIND_LABEL[workout.kind] }} />
-      {active ? <KeepAwake /> : null}
+      {/* With the bell the screen can go dark, which saves battery. */}
+      {active && !bell ? <KeepAwake since={last?.logged_at} /> : null}
       {active ? <LiveHeart record /> : null}
       {active && last ? (
-        <Card bright style={styles.rest}>
-          <RestClock since={last.logged_at} />
-          {finishing ? null : <Button label="Finish" icon="check" onPress={() => setFinishing(true)} />}
+        <Card bright>
+          <View style={styles.rest}>
+            <RestClock key={rest} until={last.logged_at + rest * 1000} buzz={!bell} />
+            {finishing ? null : <Button label="Finish" icon="check" onPress={() => setFinishing(true)} />}
+          </View>
+          {finishing ? null : (
+            <Row>
+              <Button
+                label="+30 s"
+                accessibilityLabel="Rest 30 seconds longer"
+                onPress={() => {
+                  // Once the rest is over, it counts from now.
+                  const seconds = Math.max(rest, Math.ceil((Date.now() - last.logged_at) / 1000)) + 30;
+                  setLonger({ after: last.id, seconds });
+                  setBell(db, id, last.logged_at + seconds * 1000).catch(() => undefined);
+                }}
+              />
+              {bell ? null : <Button label="Ring when rest is over" style={styles.fill} onPress={() => askForBell().then(() => setBell(db, id)).then(reload)} />}
+            </Row>
+          )}
+          {next && !finishing ? <T bold tone="onAccent">{describeNext(next)}</T> : null}
+          {!next && !finishing && drills.length > 0 ? <T bold tone="onAccent">Everything on the list is done.</T> : null}
         </Card>
       ) : (
         <T tone="quiet">{active ? (current ? 'Save your first set below.' : 'Tap an exercise to log its sets.') : formatDay(workout.day)}</T>
@@ -191,12 +182,16 @@ export default function WorkoutScreen() {
 
       {finishing ? (
         <FinishForm
-          startedAt={workout.started_at}
-          endedAt={last?.logged_at ?? workout.started_at}
+          minutes={workout.minutes ?? ((last?.logged_at ?? workout.started_at) - workout.started_at) / 60_000}
+          effort={workout.effort ?? 'moderate'}
+          done={!active}
           onCancel={() => setFinishing(false)}
           onSave={async (minutes, effort) => {
             await finishWorkout(db, id, minutes, effort);
-            router.back();
+            await stopBell().catch(() => undefined);
+            if (active) return router.back();
+            setFinishing(false);
+            await reload();
           }}
         />
       ) : null}
@@ -204,6 +199,7 @@ export default function WorkoutScreen() {
       {!active ? (
         <T>{`${trim(workout.minutes!, 0)} minutes, ${EFFORTS.find((e) => e.value === workout.effort)!.label.toLowerCase()}`}</T>
       ) : null}
+      {!active && !finishing ? <Button label="Change time or effort" onPress={() => setFinishing(true)} /> : null}
 
       {!active ? <HeartBetween from={workout.started_at} to={workout.started_at + workout.minutes! * 60_000} /> : null}
 
@@ -231,6 +227,7 @@ export default function WorkoutScreen() {
                     kind="danger"
                     onPress={async () => {
                       await deleteSet(db, s.id);
+                      if (active) await stopBell().catch(() => undefined);
                       setSelected(null);
                       await reload();
                     }}
@@ -251,6 +248,7 @@ export default function WorkoutScreen() {
             style={styles.fill}
             onPress={async () => {
               await deleteWorkout(db, id);
+              await stopBell().catch(() => undefined);
               router.back();
             }}
           />
@@ -262,36 +260,54 @@ export default function WorkoutScreen() {
   );
 }
 
-function KeepAwake() {
-  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
-  return null;
-}
+const describeNext = (n: NextSet) => `${n.fresh ? `Next: ${n.name}` : n.name}, set ${n.set}${n.of ? ` of ${n.of}` : ''}`;
 
-function RestClock({ since }: { since: number }) {
+/** Counts down, and then up again to show how late it is. Without the bell, the open screen buzzes. */
+function RestClock({ until, buzz }: { until: number; buzz: boolean }) {
   const [now, setNow] = useState(Date.now);
+  const shown = useIsFocused();
+  // Nobody sees it tick while another screen is on top.
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+    if (!shown) return;
+    const tick = () => setNow(Date.now());
+    const catchUp = setTimeout(tick, 0);
+    const timer = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(catchUp);
+      clearInterval(timer);
+    };
+  }, [shown]);
+  useEffect(() => {
+    const left = until - Date.now();
+    const ring = buzz && left > 0 ? setTimeout(() => Vibration.vibrate([0, 300, 150, 300]), left) : undefined;
+    return () => clearTimeout(ring);
+  }, [until, buzz]);
+  const left = Math.ceil((until - now) / 1000);
   return (
     <View>
-      <T bold tone="onAccent">Resting for</T>
-      <T size="hero" tone="onAccent" maxFontSizeMultiplier={1.15} style={styles.clock}>{formatPace(Math.max(0, now - since) / 60_000)}</T>
+      <T bold tone="onAccent">{left > 0 ? 'Rest' : 'Go. Rest ended'}</T>
+      <T size="hero" tone="onAccent" maxFontSizeMultiplier={1.15} style={styles.clock}>{formatPace(Math.abs(left) / 60)}</T>
     </View>
   );
 }
 
-function SetForm({ exercise, previous, onSave, onChangeExercise, onSwap, onGuide }: {
-  exercise: Exercise;
+function SetForm({ exercise, previous, next, first, onSave, onChangeExercise, onSwap, onGuide }: {
+  exercise: Picked;
   previous?: WorkoutSet;
+  /** What the plan says for this set, if it says something. */
+  next: NextSet | null;
+  /** No set of it yet in this workout. */
+  first: boolean;
   onSave: (weightKg: number, reps: number) => Promise<void>;
   onChangeExercise: () => void;
   /** Missing for exercises the library doesn't know. */
   onSwap?: () => void;
   onGuide?: () => void;
 }) {
-  const [weight, setWeight] = useState(previous ? trim(previous.weight_kg, 2) : exercise.bodyweight ? '0' : '20');
-  const [reps, setReps] = useState(previous ? String(previous.reps) : '8');
+  const start = next?.goal ?? previous;
+  const onBar = byName(exercise.name)?.gear.includes('barbell') ?? false;
+  const [weight, setWeight] = useState(start ? trim(start.weight_kg, 2) : exercise.bodyweight ? '0' : '20');
+  const [reps, setReps] = useState(start ? String(start.reps) : '8');
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -312,11 +328,16 @@ function SetForm({ exercise, previous, onSave, onChangeExercise, onSwap, onGuide
   return (
     <>
       <Row style={styles.between}>
-        <T size="title" style={styles.fill}>{exercise.name}</T>
+        <View style={styles.fill}>
+          <T size="title">{exercise.name}</T>
+          {first && previous ? <T size="small" tone="quiet">{`Last time ${describeSet(previous.weight_kg, previous.reps, previous.bodyweight)}`}</T> : null}
+        </View>
         {onGuide ? <Button label="How to" onPress={onGuide} /> : null}
         <Button label="Change" onPress={onChangeExercise} />
       </Row>
       <Stepper label={exercise.bodyweight ? 'Added weight' : 'Weight'} unit="kg" value={weight} onChange={setWeight} step={2.5} />
+      {onBar ? <BarLoad kg={parseInRange(weight, 0, 1000)} /> : null}
+      {onBar && first ? <WarmUp kg={parseInRange(weight, 0, 1000)} /> : null}
       <Stepper label="Reps" value={reps} onChange={setReps} step={1} />
       {problem ? <T tone="danger" accessibilityLiveRegion="polite">{problem}</T> : null}
       <Row>
@@ -327,26 +348,28 @@ function SetForm({ exercise, previous, onSave, onChangeExercise, onSwap, onGuide
   );
 }
 
-function FinishForm({ startedAt, endedAt, onSave, onCancel }: {
-  startedAt: number;
-  endedAt: number;
+function FinishForm({ minutes: before, effort: guess, done, onSave, onCancel }: {
+  /** Counts to the last set, so forgetting to press Finish doesn't add hours. */
+  minutes: number;
+  effort: Effort;
+  /** It was finished before, and only gets corrected. */
+  done: boolean;
   onSave: (minutes: number, effort: Effort) => Promise<void>;
   onCancel: () => void;
 }) {
-  // Counts to the last set, so forgetting to press Finish doesn't add hours.
-  const [minutes, setMinutes] = useState(String(Math.max(1, Math.round((endedAt - startedAt) / 60_000))));
-  const [effort, setEffort] = useState<Effort>('moderate');
+  const [minutes, setMinutes] = useState(String(Math.max(1, Math.round(before))));
+  const [effort, setEffort] = useState<Effort>(guess);
   const [problem, setProblem] = useState(false);
   return (
     <Card>
-      <T size="heading">Finish workout</T>
+      <T size="heading">{done ? 'Time and effort' : 'Finish workout'}</T>
       <Field label="Time" unit="minutes" value={minutes} onChange={setMinutes} />
       <Choice label="How hard was it?" options={EFFORTS} value={effort} onChange={setEffort} />
       {problem ? <T tone="danger">Time should be from 1 to 1440 minutes.</T> : null}
       <Row>
-        <Button label="Keep training" onPress={onCancel} style={styles.fill} />
+        <Button label={done ? 'Leave it' : 'Keep training'} onPress={onCancel} style={styles.fill} />
         <Button
-          label="Save workout"
+          label={done ? 'Save' : 'Save workout'}
           kind="main"
           style={styles.fill}
           onPress={async () => {
@@ -362,7 +385,7 @@ function FinishForm({ startedAt, endedAt, onSave, onCancel }: {
 
 function ExercisePicker({ exercises, onPick, onAdd, onCancel }: {
   exercises: Exercise[];
-  onPick: (e: Exercise) => void;
+  onPick: (e: Picked) => void;
   onAdd: (name: string, bodyweight: boolean) => Promise<void>;
   onCancel?: () => void;
 }) {

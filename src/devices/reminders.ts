@@ -10,10 +10,12 @@ import { AppState } from 'react-native';
 
 import { addDays, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
-import { isDone, planWeek } from '@/lib/plan';
+import { isDone, planWeek, sessionLimit } from '@/lib/plan';
 import { loadPlanDay } from '@/lib/predator-db';
 import { getReminders, getSchedule } from '@/lib/shift-db';
 import { anyReminder, remindersFor, type Reminder } from '@/lib/shifts';
+
+import { REST_BELL } from './rest-bell';
 
 /** Planned again each time the app opens. After this many days without opening it, they stop. */
 const DAYS_AHEAD = 7;
@@ -66,10 +68,26 @@ export function planReminders(db: Db): Promise<void> {
   return running;
 }
 
+/**
+ * What this run of the app handed to Android, by name. Null until then: Android
+ * forgets reminders when an app is force-stopped, so each start plans all of them.
+ */
+let handed: Map<string, number> | null = null;
+
+/** All of them, but not the bell of a workout that is going on. */
+async function cancelReminders() {
+  for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) {
+    if (identifier !== REST_BELL) await Notifications.cancelScheduledNotificationAsync(identifier);
+  }
+}
+
 async function replan(db: Db) {
   const [schedule, want] = await Promise.all([getSchedule(db), getReminders(db)]);
-  await Notifications.cancelAllScheduledNotificationsAsync();
-  if (!schedule || !anyReminder(want) || !(await remindersAllowed())) return;
+  if (!schedule || !anyReminder(want) || !(await remindersAllowed())) {
+    await cancelReminders();
+    handed = null;
+    return;
+  }
   await addChannels();
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today(), i));
   const { plan, ticks, diary, hold } = await loadPlanDay(db, today());
@@ -80,9 +98,18 @@ async function replan(db: Db) {
     return session && !isDone(session, day, ticks, diary);
   });
   const wanted = hold?.emergency ? { ...want, stand_min: 0 } : want;
-  for (const r of remindersFor(schedule, wanted, days, trainDays, new Date())) {
+  if (!handed) await cancelReminders();
+  const before = handed ?? new Map<string, number>();
+  // Only filled in again at the end, so a failure halfway starts over next time.
+  handed = null;
+  const now = new Map<string, number>();
+  for (const r of remindersFor(schedule, wanted, days, trainDays, new Date(), sessionLimit(plan))) {
+    const name = [r.kind, r.at.getTime(), want.strict, r.name].join(' ');
+    now.set(name, r.at.getTime());
+    if (before.has(name)) continue;
     const words = (want.strict ? STRICT : GENTLE)[r.kind];
     await Notifications.scheduleNotificationAsync({
+      identifier: name,
       content: { ...words, title: r.name ? `${r.name}: ${words.title.toLowerCase()}` : words.title, data: { url: URL[r.kind] } },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -91,10 +118,14 @@ async function replan(db: Db) {
       },
     });
   }
+  for (const [name, at] of before) {
+    if (!now.has(name) && at > Date.now()) await Notifications.cancelScheduledNotificationAsync(name);
+  }
+  handed = now;
 }
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+  handleNotification: async ({ request }) => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: request.identifier === REST_BELL, shouldSetBadge: false }),
 });
 
 const EVERY_MS = 30 * 60_000;
@@ -111,14 +142,20 @@ export function Reminders() {
       // Without reminders the app still works, so a failure here stays quiet.
       planReminders(db).catch(() => undefined);
     };
-    plan();
+    // The first screen goes first: this can be a hundred small jobs.
+    const timer = setTimeout(plan, 3000);
     const listener = AppState.addEventListener('change', (s) => {
       if (s === 'active') plan();
     });
-    return () => listener.remove();
+    return () => {
+      clearTimeout(timer);
+      listener.remove();
+    };
   }, [db]);
   useEffect(() => {
-    const url = tapped?.notification.request.content.data?.url;
+    // The button on the rest bell saves a set without opening anything.
+    if (tapped?.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const url = tapped.notification.request.content.data?.url;
     if (typeof url !== 'string') return;
     Notifications.clearLastNotificationResponse();
     router.push(url as Href);

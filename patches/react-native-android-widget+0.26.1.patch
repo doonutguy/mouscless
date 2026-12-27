@@ -1,5 +1,5 @@
 diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
-index df7e6a6..9a85f11 100644
+index df7e6a6..364bcc0 100644
 --- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
 +++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
 @@ -229,13 +229,27 @@ public class RNWidget {
@@ -37,3 +37,72 @@ index df7e6a6..9a85f11 100644
          widgetView.setOnClickPendingIntent(button, pendingIntent);
      }
  
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
+index f1e16e7..7695ad8 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
+@@ -1,11 +1,15 @@
+ package com.reactnativeandroidwidget;
+ 
++import android.app.AlarmManager;
++import android.app.PendingIntent;
+ import android.appwidget.AppWidgetManager;
+ import android.appwidget.AppWidgetProvider;
++import android.content.ComponentName;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.net.Uri;
+ import android.os.Bundle;
++import android.os.SystemClock;
+ 
+ import androidx.work.Data;
+ 
+@@ -14,6 +18,27 @@ import com.facebook.react.bridge.Arguments;
+ import org.json.JSONObject;
+ 
+ public class RNWidgetProvider extends AppWidgetProvider {
++    // Android's own updatePeriodMillis wakes a sleeping phone every hour, also at night. This alarm
++    // waits: when it comes due in a sleeping phone, it goes off once the phone wakes for something else.
++    // Android calls onUpdate after a restart and after an update of the app, which sets it again.
++    private static void refreshWhileAwake(Context context, Class<?> provider, int[] widgetIds) {
++        Intent intent = new Intent(context, provider)
++            .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
++            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds);
++        PendingIntent refresh = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
++        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
++        if (widgetIds.length == 0) {
++            alarms.cancel(refresh);
++            return;
++        }
++        alarms.setInexactRepeating(
++            AlarmManager.ELAPSED_REALTIME,
++            SystemClock.elapsedRealtime() + AlarmManager.INTERVAL_HOUR,
++            AlarmManager.INTERVAL_HOUR,
++            refresh
++        );
++    }
++
+     @Override
+     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager appWidgetManager, int appWidgetId, Bundle newOptions) {
+         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions);
+@@ -27,6 +52,7 @@ public class RNWidgetProvider extends AppWidgetProvider {
+     @Override
+     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+         super.onUpdate(context, appWidgetManager, appWidgetIds);
++        refreshWhileAwake(context, getClass(), appWidgetManager.getAppWidgetIds(new ComponentName(context, getClass())));
+ 
+         for (int widgetId : appWidgetIds) {
+             String widgetAction = RNWidgetSizing.isWidgetNew(context, widgetId) ? "WIDGET_ADDED" : "WIDGET_UPDATE";
+@@ -73,6 +99,12 @@ public class RNWidgetProvider extends AppWidgetProvider {
+         }
+     }
+ 
++    @Override
++    public void onDisabled(Context context) {
++        super.onDisabled(context);
++        refreshWhileAwake(context, getClass(), new int[0]);
++    }
++
+     @Override
+     public void onDeleted(Context context, int[] appWidgetIds) {
+         super.onDeleted(context, appWidgetIds);

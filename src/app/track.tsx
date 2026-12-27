@@ -1,5 +1,4 @@
-import { useKeepAwake } from 'expo-keep-awake';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
@@ -8,9 +7,11 @@ import { LiveHeart } from '@/components/live-heart';
 import { RouteShape } from '@/components/route-shape';
 import { PickRunMusic, RunMusic } from '@/components/run-music';
 import { Splits } from '@/components/track-numbers';
-import { Button, Card, Choice, Row, Screen, Stat, T } from '@/components/ui';
+import { Button, Card, Choice, Row, Screen, Stat, T, Tick } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { gpsProblem, isGpsOn, mayUseGps, startGps, stopGps, warmUpGps } from '@/devices/gps';
+import { wasForgotten } from '@/devices/track-task';
+import { useVoice } from '@/devices/voice';
 import type { Effort } from '@/lib/calories';
 import type { Db } from '@/lib/db';
 import {
@@ -27,6 +28,9 @@ import {
 } from '@/lib/device-db';
 import { formatPace, trim } from '@/lib/numbers';
 import { emptyTrack, extendTrack, type TrackKind } from '@/lib/track';
+
+/** The line grows by a few metres a second. Drawing all of it that often is a waste. */
+const DRAW_EVERY_MS = 10_000;
 
 const load = async (db: Db) => ({
   open: await getOpenTrack(db),
@@ -48,7 +52,9 @@ function Ready({ db, kind, allowed, first, reload }: { db: Db; kind: TrackKind; 
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
-  useEffect(() => (allowed ? warmUpGps(setReady) : undefined), [allowed]);
+  const [voice, setVoice] = useVoice('run');
+  // Not while another screen, like the playlists, is on top.
+  useFocusEffect(useCallback(() => (allowed ? warmUpGps(setReady) : undefined), [allowed]));
 
   const act = async (task: () => Promise<void>) => {
     setBusy(true);
@@ -99,6 +105,7 @@ function Ready({ db, kind, allowed, first, reload }: { db: Db; kind: TrackKind; 
           <Button label="Open app settings" onPress={() => Linking.openSettings()} />
         </Card>
       ) : null}
+      {kind === 'run' ? <Tick label="Say each kilometre out loud" on={voice === true} onPress={() => setVoice(!voice)} /> : null}
       {kind === 'run' ? <PickRunMusic /> : null}
       <LiveHeart />
       {problem ? <T tone="danger" accessibilityLiveRegion="polite">{problem}</T> : null}
@@ -107,9 +114,9 @@ function Ready({ db, kind, allowed, first, reload }: { db: Db; kind: TrackKind; 
 }
 
 function Recording({ db, open, reload }: { db: Db; open: OpenTrack; reload: () => Promise<void> }) {
-  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   const router = useRouter();
   const [track, setTrack] = useState(emptyTrack);
+  const [route, setRoute] = useState<[number, number][]>([]);
   const [now, setNow] = useState(Date.now);
   const [effort, setEffort] = useState<Effort>('moderate');
   const [throwing, setThrowing] = useState(false);
@@ -124,6 +131,7 @@ function Recording({ db, open, reload }: { db: Db; open: OpenTrack; reload: () =
     let timer: ReturnType<typeof setTimeout> | undefined;
     let working = emptyTrack();
     let after = 0;
+    let drawnAt = 0;
     const tick = async () => {
       try {
         const points = await listTrackPoints(db, open.id, after);
@@ -135,9 +143,16 @@ function Recording({ db, open, reload }: { db: Db; open: OpenTrack; reload: () =
         // The next tick tries again.
       }
       if (stopped) return;
+      const at = Date.now();
       setTrack(working);
-      setNow(Date.now());
+      setNow(at);
+      if (paused || at - drawnAt >= DRAW_EVERY_MS) {
+        drawnAt = at;
+        setRoute(working.route);
+      }
       if (paused) return;
+      if (wasForgotten(open.id)) await reload();
+      if (stopped) return;
       timer = setTimeout(tick, 1000);
     };
     tick();
@@ -145,7 +160,7 @@ function Recording({ db, open, reload }: { db: Db; open: OpenTrack; reload: () =
       stopped = true;
       clearTimeout(timer);
     };
-  }, [db, open.id, open.kind, paused]);
+  }, [db, open.id, open.kind, paused, reload]);
 
   // After a crash or a restart the clock still runs, but GPS may not.
   const revive = useCallback(async () => {
@@ -217,6 +232,9 @@ function Recording({ db, open, reload }: { db: Db; open: OpenTrack; reload: () =
           <T size="title" tone="quiet"> km</T>
         </T>
       </View>
+      {paused && wasForgotten(open.id) ? (
+        <T>You had not moved for 45 minutes, so the recording paused by itself to save your battery.</T>
+      ) : null}
       {paused ? (
         <Card>
           <Choice label="How hard was it?" options={EFFORTS} value={effort} onChange={setEffort} />
@@ -242,9 +260,9 @@ function Recording({ db, open, reload }: { db: Db; open: OpenTrack; reload: () =
       </Card>
       {open.kind === 'run' && !paused ? <RunMusic trackId={open.id} /> : null}
       <LiveHeart record={!paused} />
-      {track.route.length > 1 || track.splits.length > 0 ? (
+      {route.length > 1 || track.splits.length > 0 ? (
         <Card>
-          <RouteShape route={track.route} />
+          <RouteShape route={route} />
           <Splits splits={track.splits} />
         </Card>
       ) : null}

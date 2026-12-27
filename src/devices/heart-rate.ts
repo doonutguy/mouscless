@@ -14,6 +14,9 @@ const READING = '2a37';
 const SCAN_SECONDS = 20;
 /** Android blocks an app that starts more than five scans in 30 seconds. */
 const RETRY_MS = 10_000;
+/** After a few tries the sensor is probably in a drawer. Then it looks less often, and with less power. */
+const QUICK_TRIES = 3;
+const SLOW_RETRY_MS = 60_000;
 /** Older than this, a number on the screen would no longer be true. */
 const STALE_MS = 8000;
 
@@ -82,10 +85,11 @@ let staleTimer: ReturnType<typeof setTimeout> | undefined;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let wanted: Sensor | null = null;
 let connecting = false;
+let tries = 0;
 const listeners = new Set<(bpm: number) => void>();
 
-function scan() {
-  return BleManager.scan({ serviceUUIDs: [SERVICE], seconds: SCAN_SECONDS, scanMode: BleScanMode.LowLatency });
+function scan(scanMode = BleScanMode.LowLatency) {
+  return BleManager.scan({ serviceUUIDs: [SERVICE], seconds: SCAN_SECONDS, scanMode });
 }
 
 function discovered(sensor: Sensor) {
@@ -104,6 +108,7 @@ async function connect(id: string) {
     if (wanted?.id !== id) return await BleManager.disconnect(id);
     await BleManager.retrieveServices(id, [SERVICE]);
     await BleManager.startNotification(id, SERVICE, READING);
+    tries = 0;
     set({ status: 'connected' });
   } catch {
     // Out of range or switched off. Keep looking.
@@ -119,7 +124,7 @@ async function connect(id: string) {
 
 function retrySoon() {
   clearTimeout(retryTimer);
-  if (wanted) retryTimer = setTimeout(search, RETRY_MS);
+  if (wanted) retryTimer = setTimeout(search, tries < QUICK_TRIES ? RETRY_MS : SLOW_RETRY_MS);
 }
 
 async function search() {
@@ -133,7 +138,8 @@ async function search() {
       return retrySoon();
     }
     set({ status: 'searching', problem: null });
-    await scan();
+    tries += 1;
+    await scan(tries > QUICK_TRIES ? BleScanMode.LowPower : BleScanMode.LowLatency);
   } catch {
     retrySoon();
   }
@@ -175,6 +181,7 @@ export function listenToSensor(sensor: Sensor, onReading: (bpm: number) => void)
   listeners.add(onReading);
   if (wanted?.id !== sensor.id) {
     wanted = sensor;
+    tries = 0;
     set({ status: 'searching', bpm: null });
     search();
   }

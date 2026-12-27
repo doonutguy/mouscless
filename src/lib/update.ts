@@ -16,10 +16,32 @@ export type Update = {
   sha256: string;
   /** What changed, one line each. */
   notes: string[];
+  /** Small files that turn an older build into this one, for people on that build. */
+  patches: Patch[];
 };
+
+export type Patch = { from: number; size: number };
 
 /** Built here rather than read from the release, so it can't point anywhere else. */
 export const updateUrl = (update: Update) => `${RELEASES}/download/build-${update.build}/mouscless.apk`;
+
+export const patchUrl = (update: Update, patch: Patch) => `${RELEASES}/download/build-${update.build}/from-${patch.from}.patch`;
+
+/** The patch for the build on this phone, when it saves anything. */
+export const patchFor = (update: Update, build: number): Patch | null =>
+  update.patches.find((p) => p.from === build && p.size < update.size) ?? null;
+
+/** For sentences like "Downloads about 3 MB". */
+export const megabytes = (bytes: number) => (bytes < 1e6 ? 'less than 1 MB' : `about ${Math.round(bytes / 1e6)} MB`);
+
+/** Above this, someone on mobile data gets asked first. */
+const ASK_ABOVE = 5e6;
+export const shouldAskFirst = (bytes: number, metered: boolean) => metered && bytes > ASK_ABOVE;
+
+const HOUR = 3_600_000;
+/** One look costs about 25 KB, which is nothing on Wi-Fi and adds up on a data plan. */
+export const isLookDue = (lastLook: number, now: number, metered: boolean) =>
+  now - lastLook >= (metered ? 6 : 1) * HOUR || now < lastLook;
 
 /** Null when nothing is newer than `build`. Throws when GitHub can't be reached. */
 export async function findUpdate(build: number): Promise<Update | null> {
@@ -38,11 +60,19 @@ export async function findUpdate(build: number): Promise<Update | null> {
 }
 
 export function readUpdate(answer: any): Update {
-  const { build, version, size, sha256, notes } = answer ?? {};
+  const { build, version, size, sha256, notes, patches } = answer ?? {};
+  const isCount = (n: unknown) => Number.isInteger(n) && (n as number) > 0;
   const complete =
-    Number.isInteger(build) && build > 0 && Number.isInteger(size) && size > 0 && typeof version === 'string' && /^[0-9a-f]{64}$/.test(sha256);
+    isCount(build) && isCount(size) && typeof version === 'string' && /^[0-9a-f]{64}$/.test(sha256);
   if (!complete) {
     throw new Error('The update information is not readable.');
   }
-  return { build, version, size, sha256, notes: Array.isArray(notes) ? notes.filter((n) => typeof n === 'string') : [] };
+  return {
+    build,
+    version,
+    size,
+    sha256,
+    notes: Array.isArray(notes) ? notes.filter((n) => typeof n === 'string') : [],
+    patches: Array.isArray(patches) ? patches.filter((p) => isCount(p?.from) && isCount(p?.size)).map(({ from, size }) => ({ from, size })) : [],
+  };
 }

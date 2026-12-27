@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ClosedWorkout, closeOldWorkout } from '@/components/closed-workout';
 import { DiaryRow } from '@/components/diary-row';
 import { DayBars } from '@/components/gauges';
 import { Icon, KindTile } from '@/components/icon';
@@ -14,7 +15,8 @@ import { minutesByDay } from '@/components/week';
 import { formatDay, today, weekOf } from '@/lib/dates';
 import { getOpenWorkout, listDiary, listDiarySince, startWorkout, type Db, type DiaryEntry } from '@/lib/db';
 import { trim } from '@/lib/numbers';
-import { loadPlanDay } from '@/lib/predator-db';
+import { adaptPlan, loadPlanDay } from '@/lib/predator-db';
+import { listRepeatable, repeatWorkout, type Repeatable } from '@/lib/workout-db';
 
 const PAGE = 30;
 const SPORTS = [
@@ -32,28 +34,34 @@ export default function Train() {
     async (d: Db) => {
       const day = today();
       const week = weekOf(day);
-      const [entries, open, recent, plan] = await Promise.all([
+      const closed = await closeOldWorkout(d);
+      await adaptPlan(d);
+      const [entries, open, recent, plan, again] = await Promise.all([
         listDiary(d, limit),
         getOpenWorkout(d),
         listDiarySince(d, week[0]),
         loadPlanDay(d, day),
+        listRepeatable(d),
       ]);
-      return { day, entries, open, plan, week: minutesByDay(week, recent) };
+      return { day, closed, entries, open, plan, again, week: minutesByDay(week, recent) };
     },
     [limit],
   );
-  const { db, data } = useLoad(load);
+  const { db, data, reload } = useLoad(load);
   const [starting, setStarting] = useState(false);
 
-  const start = async (kind: 'gym' | 'home') => {
+  const begin = async (create: () => Promise<number>) => {
     setStarting(true);
     try {
-      const id = await startWorkout(db, kind, today(), Date.now());
+      const id = await create();
       router.push({ pathname: '/workout/[id]', params: { id } });
     } finally {
       setStarting(false);
     }
   };
+
+  const start = (kind: 'gym' | 'home') => begin(() => startWorkout(db, kind, today(), Date.now()));
+  const again = (w: Repeatable) => begin(() => repeatWorkout(db, w, today(), Date.now()));
 
   const days = new Map<string, DiaryEntry[]>();
   for (const e of data?.entries ?? []) days.set(e.day, [...(days.get(e.day) ?? []), e]);
@@ -63,6 +71,7 @@ export default function Train() {
   return (
     <Screen top>
       <PageTitle title="Train" />
+      {data?.closed ? <ClosedWorkout closed={data.closed} onSeen={reload} /> : null}
       {data?.plan.hold ? <HoldCard hold={data.plan.hold} /> : null}
       {data ? <PlanCard data={data.plan} day={data.day} /> : null}
       {open ? (
@@ -78,6 +87,7 @@ export default function Train() {
           <Start kind="home" label="Start home" disabled={!data || starting} onPress={() => start('home')} />
         </Row>
       )}
+      <Button label="Say or type what you did" icon="add" onPress={() => router.push('/quick')} />
       <Row style={styles.sports}>
         {SPORTS.map(({ kind, label }) => (
           <Pressable
@@ -90,6 +100,21 @@ export default function Train() {
           </Pressable>
         ))}
       </Row>
+
+      {data && !open && !data.plan.hold && data.again.length > 0 ? (
+        <Card>
+          <T size="heading">Do it again</T>
+          {data.again.map((w) => (
+            <Row key={w.id}>
+              <View style={styles.fill}>
+                <T bold numberOfLines={2}>{w.names.join(', ')}</T>
+                <T size="small" tone="quiet">{`${w.sets} ${w.sets === 1 ? 'set' : 'sets'} · ${formatDay(w.day)}`}</T>
+              </View>
+              <Button label="" icon="play" accessibilityLabel={`Do it again: ${w.names.join(', ')}`} disabled={starting} onPress={() => again(w)} />
+            </Row>
+          ))}
+        </Card>
+      ) : null}
 
       <Row>
         <Button label="Exercise library" icon="gym" style={styles.half} onPress={() => router.push('/library')} />
@@ -160,6 +185,7 @@ function Start({ kind, label, bright = false, disabled, onPress }: {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   start: {
     flex: 1,
     height: 136,

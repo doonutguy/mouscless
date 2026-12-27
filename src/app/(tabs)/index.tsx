@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { ClosedWorkout, closeOldWorkout } from '@/components/closed-workout';
 import { DeviceToday } from '@/components/device-today';
 import { DiaryRow } from '@/components/diary-row';
 import { DayBars, Gauge, Sparkline } from '@/components/gauges';
@@ -26,13 +27,15 @@ import { proteinTarget } from '@/lib/food';
 import { trim } from '@/lib/numbers';
 import { sorePlaces } from '@/lib/pain';
 import { isDone, planWeek } from '@/lib/plan';
-import { loadPlanDay, loadScoreInput } from '@/lib/predator-db';
+import { adaptPlan, loadPlanDay, loadScoreInput } from '@/lib/predator-db';
 import { predatorScore, QUALITIES, SIDES, sideScores, type PredatorScore } from '@/lib/qualities';
 import { findRecords } from '@/lib/records';
 
 async function load(db: Db) {
   const day = today();
   const week = weekOf(day);
+  const closed = await closeOldWorkout(db);
+  await adaptPlan(db);
   const [{ profile, weight, entries, target }, open, food, diary, weighIns, sets, planDay, scoreInput] = await Promise.all([
     loadDayTarget(db, day),
     getOpenWorkout(db),
@@ -46,6 +49,7 @@ async function load(db: Db) {
   const { recordSets } = findRecords(sets);
   return {
     day,
+    closed,
     profile,
     weight,
     entries,
@@ -67,7 +71,7 @@ export default function Today() {
   const { data, reload } = useLoad(load);
   useAfterNewWeight(reload);
   if (!data) return <Screen top>{null}</Screen>;
-  const { day, profile, weight, entries, open, target, eaten, protein, week, weights, record, planDay, predator, monthAgo } = data;
+  const { day, closed, profile, weight, entries, open, target, eaten, protein, week, weights, record, planDay, predator, monthAgo } = data;
   const minutes = week.reduce((sum, d) => sum + d.minutes, 0);
   return (
     <Screen top>
@@ -76,6 +80,7 @@ export default function Today() {
       </PageTitle>
 
       <UpdateWhenReady />
+      {closed ? <ClosedWorkout closed={closed} onSeen={reload} /> : null}
 
       <Row style={styles.week}>
         {week.map((d) => {
@@ -120,7 +125,7 @@ export default function Today() {
       {planDay.hold ? <HoldCard hold={planDay.hold} /> : null}
       <Predator day={day} planDay={planDay} score={predator} />
 
-      <SleepCard {...planDay.sleep} day={day} hold={planDay.hold !== null} />
+      <SleepCard {...planDay.sleep} day={day} plan={planDay.plan} hold={planDay.hold !== null} />
 
       <T size="heading" style={styles.section}>Training today</T>
       {entries.map((e) => <DiaryRow key={`${e.source}${e.id}`} entry={e} />)}

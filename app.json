@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mouscless",
     "slug": "mouscless",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mouscless",
@@ -14,6 +14,7 @@
       "versionCode": 4,
       "permissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.USE_EXACT_ALARM",
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_SLEEP",
         "android.permission.health.READ_HEART_RATE",
@@ -21,6 +22,13 @@
         "android.permission.health.READ_WEIGHT",
         "android.permission.health.READ_EXERCISE",
         "android.permission.health.READ_DISTANCE"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "com.google.android.c2dm.permission.RECEIVE",
+        "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#101210",
@@ -34,7 +42,7 @@
       "expo-sqlite",
       "expo-sharing",
       ["expo-notifications", { "icon": "./assets/images/notification.png", "color": "#C6FF33" }],
-      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
+      ["expo-build-properties", { "android": { "minSdkVersion": 26, "useLegacyPackaging": true } }],
       [
         "expo-location",
         {
@@ -45,7 +53,9 @@
       ["react-native-ble-manager", { "neverForLocation": true }],
       "react-native-health-connect",
       "./plugins/find-claude.js",
+      "./plugins/small-downloads.js",
       "./plugins/open-asked-screen.js",
+      "./plugins/lock-down.js",
       [
         "react-native-android-widget",
         {
@@ -67,14 +77,14 @@
               "maxResizeHeight": "400dp",
               "resizeMode": "horizontal|vertical",
               "previewImage": "./assets/images/widget-preview.png",
-              "updatePeriodMillis": 3600000
+              "updatePeriodMillis": 0
             }
           ]
         }
       ],
       [
         "expo-camera",
-        { "cameraPermission": "Scan the barcode on a food packet.", "microphonePermission": false, "recordAudioAndroid": false }
+        { "cameraPermission": "Scan the barcode or nutrition label on a food packet.", "microphonePermission": false, "recordAudioAndroid": false }
       ],
       [
         "expo-splash-screen",

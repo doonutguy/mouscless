@@ -58,6 +58,11 @@ export const NOTES: Note[] = [
     steps: ['First come a few health questions, like the check before a flight.', 'Every fourth week is easy, so you shake off tiredness. Look ahead with “Week after”.', 'Life changed? Tap “Change my plan”.'],
   },
   {
+    id: 'review', group: 'Training', title: 'A plan that adapts', screens: ['review'], open: '/review',
+    text: 'Like a tailor who takes in your suit while you get fitter. Once a week I look at your workouts, swaps, pain and energy, and change the plan in small steps.',
+    steps: ['Swapping an exercise? Tap the honest reason. “Too hard” builds you up, “It hurts” goes gentler.', 'Don’t like a change? Tap “Undo this change”.', 'Check in most days, or I am guessing.'],
+  },
+  {
     id: 'gentle', group: 'Training', title: 'Go easy on a sore spot', screens: ['plan'], open: '/plan', needs: 'gentle',
     text: 'Like taking the smooth road because one tire is weak: you still get there. Tick a spot that hurts often, and the plan picks kinder exercises for it every day.',
     steps: ['Tap “Change my plan”, then look for “Go easy on”.', 'Tick “Joints that don’t hurt” to double the daily joint work.', 'This is not a treatment. Pain that stays needs a doctor or physio.'],
@@ -75,7 +80,22 @@ export const NOTES: Note[] = [
   {
     id: 'workout', group: 'Training', title: 'Write down each set', screens: ['workout/[id]'],
     text: 'A set is one round without stopping, and reps are how often you did the move. The app fills in your last numbers, like a friend who remembers.',
-    steps: ['Do the set, fix the numbers, tap “Save set”.', 'The rest clock starts by itself. Heavy sets need 2 to 3 minutes.', 'All done? Tap “Finish”.'],
+    steps: ['Do the set, fix the numbers, tap “Save set”. The rest clock starts by itself.', 'Tap “Ring when rest is over” once. Then you can lock the phone, and save the next set from the notification.', 'All done? Tap “Finish”. Forgot it? The app closes it for you.'],
+  },
+  {
+    id: 'quick', group: 'Training', title: 'One line for a whole training', screens: ['quick'], open: '/quick',
+    text: 'Like telling a friend what you did, while the friend writes it down. It works without internet, and it never makes up a number you didn’t say.',
+    steps: ['On Train, tap “Say or type what you did”.', 'Look at “What I understood” before you save.', 'Say “yesterday” and it goes to yesterday.'],
+  },
+  {
+    id: 'follow', group: 'Training', title: 'A routine that plays itself', screens: ['follow/[key]'],
+    text: 'Like a video lesson, but made from your own list for today. The phone counts and talks, you only move.',
+    steps: ['Open a loosening-up routine and tap “Play it”.', 'Lay the phone down. “Say it out loud” switches the voice on or off.', 'At the end it ticks the routine off by itself.'],
+  },
+  {
+    id: 'muscles', group: 'Training', title: 'Which muscles got their share', screens: ['records'], open: '/records',
+    text: 'Like watering plants: the bright ones had enough this week, the dark ones are still dry. It is about sets, not about how sore or rested you are.',
+    steps: ['Look at “Muscles, last 7 days” on Records.', 'Dark for weeks? Pick an exercise for it next time.'],
   },
   {
     id: 'activity', group: 'Training', title: 'Log a sport', screens: ['activity'],
@@ -172,7 +192,12 @@ export const NOTES: Note[] = [
   {
     id: 'addfood', group: 'Food', title: 'Add what you ate', screens: ['add-food'], open: '/add-food',
     text: 'It is like a shopping list that remembers. The first time takes a moment, after that your foods are on top.',
-    steps: ['Search first. The food book works without internet.', 'A packet? Tap “Scan a barcode”. Without internet the code waits until you are online.', 'Something of your own? Tap “New food or meal”.'],
+    steps: ['Search first. The food book works without internet.', 'A packet? Tap “Scan a barcode”. The app knows many already. For a new one, take a picture of its label once.', 'Something of your own? Tap “New food or meal”.'],
+  },
+  {
+    id: 'homefood', group: 'Food', title: 'When someone else cooked', screens: ['home-food'], open: '/home-food',
+    text: 'You can’t weigh your mum’s couscous, but you can see the plate. It is like guessing a person’s height: never exact, close enough if you always look the same way.',
+    steps: ['Pick the dish and how big your plate was.', 'Tap + for extra meat, oil or bread. Oil counts most.', 'The app adds it all up.'],
   },
   {
     id: 'recipes', group: 'Food', title: 'What can I cook?', screens: ['recipes'], open: '/recipes',
@@ -201,12 +226,12 @@ export const NOTES: Note[] = [
   {
     id: 'sleep', group: 'Sleep and work', title: 'Your sleep plan', screens: ['sleep'], open: '/sleep', needs: 'sleep',
     text: 'Sleep is the charger and work is the thing that moves the socket. The app looks at your work hours and finds the best time to sleep, to train and for the last coffee.',
-    steps: ['The bright block is your next sleep.', 'A body clock turns slowly, like a big ship. Before new hours, follow the steps for the days before.'],
+    steps: ['The bright block is your next sleep.', 'You get one good time to train. Another moment in the window is fine too.', 'A body clock turns slowly, like a big ship. Before new hours, follow the steps for the days before.'],
   },
   {
     id: 'dayturn', group: 'Sleep and work', title: 'When your day begins', screens: ['sleep'], open: '/sleep', needs: 'sleep',
-    text: 'For most people a new page starts at midnight. If you work at night, that would tear your day in half. So your page turns in the middle of your sleep, when nothing happens.',
-    steps: ['A meal at 2 at night still counts for the same day.', 'A night shift is listed on the day it ends.', 'Without work hours, the day turns at midnight.'],
+    text: 'For most people a new page starts at midnight. If you are still up then, that would tear your day in half. So your page turns in the middle of your sleep, when nothing happens.',
+    steps: ['A meal at 2 at night still counts for the same day.', 'Work that runs past midnight stays in one piece.', 'Without work hours, the day turns at midnight.'],
   },
   {
     id: 'reminders', group: 'Sleep and work', title: 'Reminders', screens: ['sleep'], open: '/sleep', needs: 'sleep',
@@ -295,7 +320,7 @@ export const NOTES: Note[] = [
   {
     id: 'updates', group: 'Your data', title: 'New versions', screens: [], open: '/settings',
     text: 'It is like changing the tires, not the car: the app gets better, and your diary stays inside.',
-    steps: ['When a new version is ready, Today shows an “Update” button.', 'Look for yourself with “Check for updates” in “About you”.', 'Never remove the app to update it. Your diary would go with it.'],
+    steps: ['When a new version is ready, Today shows an “Update” button. It only downloads what changed, and on mobile data it asks before anything big.', 'Look for yourself with “Check for updates” in “About you”.', 'Never remove the app to update it. Your diary would go with it.'],
   },
 ];
 

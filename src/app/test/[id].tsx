@@ -1,10 +1,10 @@
-import { useKeepAwake } from 'expo-keep-awake';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { HealthAsk, type Health } from '@/components/health-ask';
 import { HoldCard } from '@/components/hold-card';
+import { KeepAwake } from '@/components/keep-awake';
 import { AREA_LABEL, describeResult } from '@/components/labels';
 import { Button, Card, DayPicker, Field, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
@@ -158,18 +158,13 @@ function Stopwatch({ onStop }: { onStop: (seconds: number) => void }) {
 
   return (
     <Row style={styles.watch}>
-      {running ? <Awake /> : null}
+      {running ? <KeepAwake /> : null}
       <T size="hero" maxFontSizeMultiplier={1.15}>
         {formatPace(since === null ? 0 : Math.floor(Math.max(0, now - since) / 1000) / 60)}
       </T>
       <Button label={running ? 'Stop' : 'Start'} icon={running ? 'check' : 'play'} kind="main" style={styles.watchButton} onPress={press} />
     </Row>
   );
-}
-
-function Awake() {
-  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
-  return null;
 }
 
 const styles = StyleSheet.create({

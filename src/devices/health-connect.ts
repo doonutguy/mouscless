@@ -32,6 +32,8 @@ type ReadType = (typeof TYPES)[number];
 
 /** Android only shares what is newer than 30 days before it was allowed. */
 const DAYS_BACK = 29;
+/** A watch can be a day or two late. */
+const DAYS_BACK_AGAIN = 3;
 /** Shorter ones are mostly a watch guessing that a walk to the shop was training. */
 const MIN_SESSION_MINUTES = 5;
 /** A diary day beginning less than this from midnight can use the totals counted from midnight. Ours. */
@@ -75,12 +77,12 @@ function at(day: Day, hour: number): Date {
   return new Date(y, m - 1, d, hour);
 }
 
-/** True when a new weigh-in came in. */
-export async function syncHealth(db: Db): Promise<boolean> {
+/** True when a new weigh-in came in. Everything is read once, and after that only the last days. */
+export async function syncHealth(db: Db, everything: boolean): Promise<boolean> {
   if ((await getHealthStatus()) !== 'on') return false;
   const allowed = await allowedTypes();
   const now = new Date();
-  const first = addDays(today(), -DAYS_BACK);
+  const first = addDays(today(), -(everything ? DAYS_BACK : DAYS_BACK_AGAIN));
   await syncDays(db, allowed, first, now);
   const newWeight = allowed.has('Weight') && (await syncWeights(db, between(at(first, 0), now)));
   if (allowed.has('ExerciseSession')) await syncSessions(db, allowed, between(at(first, 0), now));
