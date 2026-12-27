@@ -77,7 +77,10 @@ jobs:
         if: always()
         run: |
           join -t= -a1 -a2 -o 0,1.2,2.2 -e - <(sort results/published.txt) <(sort results/this.txt) |
-            awk -F= 'BEGIN { print "| | published | this |\n|---|---|---|" } { print "| " $1 " | " $2 " | " $3 " |" }' | tee -a "$GITHUB_STEP_SUMMARY"
+            awk -F= 'BEGIN { print "| | published | this |\n|---|---|---|" } { print "| " $1 " | " $2 " | " $3 " |" }' | tee table.md
+          cat table.md >> "$GITHUB_STEP_SUMMARY"
+          # Also as a note on the run, which can be read without opening its logs.
+          echo "::notice title=How heavy::$(sed 's/%/%25/g' table.md | awk '{ printf "%s%%0A", $0 }')"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
