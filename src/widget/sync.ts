@@ -32,11 +32,15 @@ export function WidgetSync() {
   useEffect(() => {
     // The app works without its widget, and the next redraw is never more than an hour away.
     const redraw = () => void redrawWidget().catch(() => undefined);
-    redraw();
+    // The first screen goes first.
+    const timer = setTimeout(redraw, 2000);
     const listener = AppState.addEventListener('change', (s) => {
       if (s === 'background') redraw();
     });
-    return () => listener.remove();
+    return () => {
+      clearTimeout(timer);
+      listener.remove();
+    };
   }, []);
   return null;
 }

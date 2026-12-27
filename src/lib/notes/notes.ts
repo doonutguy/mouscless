@@ -295,7 +295,7 @@ export const NOTES: Note[] = [
   {
     id: 'updates', group: 'Your data', title: 'New versions', screens: [], open: '/settings',
     text: 'It is like changing the tires, not the car: the app gets better, and your diary stays inside.',
-    steps: ['When a new version is ready, Today shows an “Update” button.', 'Look for yourself with “Check for updates” in “About you”.', 'Never remove the app to update it. Your diary would go with it.'],
+    steps: ['When a new version is ready, Today shows an “Update” button. It only downloads what changed, and on mobile data it asks before anything big.', 'Look for yourself with “Check for updates” in “About you”.', 'Never remove the app to update it. Your diary would go with it.'],
   },
 ];
 

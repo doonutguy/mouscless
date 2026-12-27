@@ -30,11 +30,13 @@ Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is 
 
 ## Get it on your phone
 
-Open the [latest release](https://github.com/doonutguy/mouscless/releases/latest) on the phone and download `mouscless.apk`. After that, new versions show up on **Today** with an Update button. You can also look for one under **About you > App version**. Android asks you to confirm each update, and your diary stays.
+Open the [latest release](https://github.com/doonutguy/mouscless/releases/latest) on the phone and download `mouscless.apk`. After that, new versions show up on **Today** with an Update button. You can also look for one under **About you > App version**. Android asks you to confirm each update, and your diary stays. The button downloads only the difference to the version on the phone (`.github/make-patch.py` makes it, `modules/small-update` puts it together), for people who have one of the last three versions. Everyone else gets the whole app.
 
 ## Publish a new version
 
 Every push to the default branch becomes a release once the tests pass and the app has opened on a simulated phone. That release is what the update button offers. Other branches only build a file to try, under **Actions**. GitHub sets the build number. Raise `version` in `app.json` and `package.json` when people should notice the change. For a big version, write its news in `whats-new/<version>.txt`, one line each. Without that file the button shows the titles of the last changes.
+
+`.github/measure` compares how heavy two versions are on one simulated phone: starting, scrolling, recording a run and refreshing the widget. The **How heavy is the app** workflow runs it, and its table is on the run's page. It can't measure battery, only the work that uses it.
 
 ## Work on it
 
