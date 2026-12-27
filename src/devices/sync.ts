@@ -9,18 +9,20 @@ import { syncHealth } from './health-connect';
 const EVERY_MS = 5 * 60_000;
 
 let last = 0;
+let readAll = false;
 let running: Promise<boolean> | null = null;
 const watchers = new Set<(newWeight: boolean) => void>();
 
 /** Reads new data from Health Connect. False when that failed: old data stays, and the next try comes later. */
-export function syncDevices(db: Db): Promise<boolean> {
-  running ??= syncHealth(db)
+export function syncDevices(db: Db, everything = !readAll): Promise<boolean> {
+  running ??= syncHealth(db, everything)
     .then(
       (newWeight) => ({ ok: true, newWeight }),
       () => ({ ok: false, newWeight: false }),
     )
     .then(({ ok, newWeight }) => {
       if (ok) last = Date.now();
+      if (ok && everything) readAll = true;
       running = null;
       for (const w of watchers) w(newWeight);
       return ok;

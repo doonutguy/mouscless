@@ -66,7 +66,7 @@ function HealthCard({ db, status, days, weight, reload }: {
       setBusy(false);
     }
   };
-  const read = async () => ((await syncDevices(db)) ? null : 'Health Connect did not answer. The app tries again by itself.');
+  const read = async () => ((await syncDevices(db, true)) ? null : 'Health Connect did not answer. The app tries again by itself.');
 
   return (
     <Card>

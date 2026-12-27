@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -93,8 +94,10 @@ export function Figure({ id, name, height = 210, behind = colors.card }: {
 
 function Moving({ move, height, paused, behind }: { move: Move; height: number; paused: boolean; behind: string }) {
   const [at, setAt] = useState(0);
+  // A screen under another one stays alive, and would go on drawing for nobody.
+  const seen = useIsFocused();
   useEffect(() => {
-    if (paused) return;
+    if (paused || !seen) return;
     const round = (move.time ?? DEFAULT_SECONDS) * 1000;
     let before = Date.now();
     const timer = setInterval(() => {
@@ -104,7 +107,7 @@ function Moving({ move, height, paused, behind }: { move: Move; height: number; 
       setAt((a) => (a + step) % 1);
     }, FRAME_MS);
     return () => clearInterval(timer);
-  }, [move, paused]);
+  }, [move, paused, seen]);
   return <Still move={move} pose={poseAt(move, at)} height={height} behind={behind} />;
 }
 

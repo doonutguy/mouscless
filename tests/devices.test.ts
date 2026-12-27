@@ -201,3 +201,42 @@ test('names for sports and apps', () => {
   assert.equal(appName('com.android.healthconnect.phone.jd5b'), 'This phone');
   assert.equal(appName('com.unknown'), 'com.unknown');
 });
+
+test('a batch of readings is saved in one go, without those from before the start', async () => {
+  const db = await openTestDb();
+  await devices.startTrack(db, 'run', START);
+  const open = (await devices.getOpenTrack(db))!;
+  const points = walk(250, 3, { at: START - 2000 });
+  await devices.addTrackPoints(db, open, points);
+  await devices.addTrackPoints(db, open, points.slice(-5));
+  const saved = await devices.listTrackPoints(db, open.id, 0);
+  assert.deepEqual(saved.map((p) => p.at), points.slice(2).map((p) => p.at));
+  await devices.addTrackPoints(db, open, []);
+});
+
+test('a forgotten recording pauses, and a run ends at the last step', async () => {
+  for (const kind of ['run', 'soccer'] as const) {
+    const db = await openTestDb();
+    await devices.startTrack(db, kind, START);
+    const open = (await devices.getOpenTrack(db))!;
+    const moving = walk(600, 3);
+    await devices.addTrackPoints(db, open, moving);
+    const stopped = moving.at(-1)!.at;
+    await devices.addTrackPoints(db, open, walk(60, 0.2, { at: stopped + 1000 }));
+    assert.equal(await devices.pauseForgotten(db, open, stopped + devices.FORGOTTEN_MS - 1), false);
+    const now = stopped + devices.FORGOTTEN_MS;
+    assert.equal(await devices.pauseForgotten(db, open, now), true);
+    const paused = (await devices.getOpenTrack(db))!;
+    assert.equal(paused.resumed_at, null);
+    assert.equal(paused.active_ms, kind === 'run' ? 600_000 : now - START);
+    assert.equal(await devices.pauseForgotten(db, paused, now * 2), false, 'it is paused already');
+  }
+});
+
+test('a recording without any GPS speed, like a treadmill, keeps its time', async () => {
+  const db = await openTestDb();
+  await devices.startTrack(db, 'run', START);
+  const open = (await devices.getOpenTrack(db))!;
+  assert.equal(await devices.pauseForgotten(db, open, START + devices.FORGOTTEN_MS), true);
+  assert.equal((await devices.getOpenTrack(db))!.active_ms, devices.FORGOTTEN_MS);
+});

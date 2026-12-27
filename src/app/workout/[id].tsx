@@ -1,10 +1,10 @@
-import { useKeepAwake } from 'expo-keep-awake';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DrillList } from '@/components/drill-card';
 import { ExerciseRow } from '@/components/exercise';
+import { KeepAwake } from '@/components/keep-awake';
 import { describeSet, EFFORTS, KIND_LABEL, RECORD_LABEL } from '@/components/labels';
 import { LiveHeart } from '@/components/live-heart';
 import { colors } from '@/components/theme';
@@ -161,7 +161,7 @@ export default function WorkoutScreen() {
   return (
     <Screen footer={footer}>
       <Stack.Screen options={{ title: KIND_LABEL[workout.kind] }} />
-      {active ? <KeepAwake /> : null}
+      {active ? <KeepAwake since={last?.logged_at} /> : null}
       {active ? <LiveHeart record /> : null}
       {active && last ? (
         <Card bright style={styles.rest}>
@@ -260,11 +260,6 @@ export default function WorkoutScreen() {
       )}
     </Screen>
   );
-}
-
-function KeepAwake() {
-  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
-  return null;
 }
 
 function RestClock({ since }: { since: number }) {
