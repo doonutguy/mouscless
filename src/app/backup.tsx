@@ -81,7 +81,7 @@ function CopyCard({ db, kind, copy, saving }: { db: Db; kind: CopyKind; copy: Co
           ) : copy.problem === 'gone' ? (
             <T tone="danger">The app may not write to this file any more. Choose the place again.</T>
           ) : copy.at ? (
-            <T bold tone="accent">{`Saved: ${formatWhen(copy.at)}, in ${place!.name}`}</T>
+            <T bold tone="accent">{`Saved: ${formatWhen(copy.at)}, ${place!.onPhone ? 'on' : 'in'} ${place!.name}`}</T>
           ) : null}
           {!saving && copy.problem === 'failed' ? (
             <T tone="danger">The last try did not work. Is the internet on, and is there room in Google Drive? The app tries again by itself.</T>
