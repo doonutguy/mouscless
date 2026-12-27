@@ -7,7 +7,8 @@ const CLAUDE = 'com.anthropic.claude';
 
 /** Puts the text on the clipboard and opens Claude. The text goes nowhere until it is pasted. `where` finishes the sentence "Paste it in". */
 export async function copyAndOpenClaude(text: string, where: string): Promise<string> {
-  await setStringAsync(text);
+  // The report is about health, so Android and the keyboard are asked not to show it in previews.
+  await setStringAsync(text, { android: { isSensitive: true } });
   try {
     if (Platform.OS !== 'android') throw new Error('Only Android can open an app by name');
     openApplication(CLAUDE);

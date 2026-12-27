@@ -26,7 +26,8 @@ export const MUSIC_TABLES = { run_playlists: ['level', 'link'], spotify_setup: [
 
 export async function getPlaylists(db: Db): Promise<Playlists> {
   const rows = await db.getAllAsync<{ level: Level; link: string }>('SELECT level, link FROM run_playlists', []);
-  return Object.fromEntries(rows.map((r) => [r.level, r.link]));
+  // A backup file can hold any text, and these links get opened.
+  return Object.fromEntries(rows.filter((r) => readPlaylistLink(r.link) === r.link).map((r) => [r.level, r.link]));
 }
 
 export async function setPlaylist(db: Db, level: Level, link: string | null) {

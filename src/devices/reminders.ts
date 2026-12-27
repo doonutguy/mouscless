@@ -10,7 +10,7 @@ import { AppState } from 'react-native';
 
 import { addDays, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
-import { isDone, planWeek } from '@/lib/plan';
+import { isDone, planWeek, sessionLimit } from '@/lib/plan';
 import { loadPlanDay } from '@/lib/predator-db';
 import { getReminders, getSchedule } from '@/lib/shift-db';
 import { anyReminder, remindersFor, type Reminder } from '@/lib/shifts';
@@ -94,7 +94,7 @@ async function replan(db: Db) {
   // Only filled in again at the end, so a failure halfway starts over next time.
   handed = null;
   const now = new Map<string, number>();
-  for (const r of remindersFor(schedule, wanted, days, trainDays, new Date())) {
+  for (const r of remindersFor(schedule, wanted, days, trainDays, new Date(), sessionLimit(plan))) {
     const name = [r.kind, r.at.getTime(), want.strict, r.name].join(' ');
     now.set(name, r.at.getTime());
     if (before.has(name)) continue;

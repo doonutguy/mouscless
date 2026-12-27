@@ -96,9 +96,13 @@ test('a scanned product fills in what the database knows', () => {
   // The shape Open Food Facts answers in. It sends serving_quantity as text or a number.
   const mars = { product: { product_name: 'Mars', brands: 'Mars, Mars Wrigley', serving_quantity: '51', nutriments: { 'energy-kcal_100g': 450, proteins_100g: 4 } } };
   assert.deepEqual(readProduct('5000159407236', mars), {
-    name: 'Mars', per: '100g', kcal: 450, protein_g: 4, portion_g: 51, barcode: '5000159407236', contains: null,
+    name: 'Mars', per: '100g', kcal: 450, protein_g: 4, portion_g: 51, barcode: '5000159407236', contains: null, pack_g: null,
   });
   assert.equal(readProduct('1', { status: 0 }), null);
+  // A yogurt typed in with its kJ as calories. The fat and carbs give it away.
+  const yogurt = { product: { product_name: 'Yaourt', product_quantity: 100, nutriments: { 'energy-kcal_100g': 372, proteins_100g: 3.2, fat_100g: 2.5, carbohydrates_100g: 13.4 } } };
+  const read = readProduct('6194003800126', yogurt);
+  assert.deepEqual([read?.kcal, read?.protein_g, read?.pack_g], [null, null, 100]);
 });
 
 test('missing and impossible numbers are left for the person', () => {

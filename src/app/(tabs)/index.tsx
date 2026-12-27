@@ -26,13 +26,14 @@ import { proteinTarget } from '@/lib/food';
 import { trim } from '@/lib/numbers';
 import { sorePlaces } from '@/lib/pain';
 import { isDone, planWeek } from '@/lib/plan';
-import { loadPlanDay, loadScoreInput } from '@/lib/predator-db';
+import { adaptPlan, loadPlanDay, loadScoreInput } from '@/lib/predator-db';
 import { predatorScore, QUALITIES, SIDES, sideScores, type PredatorScore } from '@/lib/qualities';
 import { findRecords } from '@/lib/records';
 
 async function load(db: Db) {
   const day = today();
   const week = weekOf(day);
+  await adaptPlan(db);
   const [{ profile, weight, entries, target }, open, food, diary, weighIns, sets, planDay, scoreInput] = await Promise.all([
     loadDayTarget(db, day),
     getOpenWorkout(db),
@@ -120,7 +121,7 @@ export default function Today() {
       {planDay.hold ? <HoldCard hold={planDay.hold} /> : null}
       <Predator day={day} planDay={planDay} score={predator} />
 
-      <SleepCard {...planDay.sleep} day={day} hold={planDay.hold !== null} />
+      <SleepCard {...planDay.sleep} day={day} plan={planDay.plan} hold={planDay.hold !== null} />
 
       <T size="heading" style={styles.section}>Training today</T>
       {entries.map((e) => <DiaryRow key={`${e.source}${e.id}`} entry={e} />)}
