@@ -478,7 +478,10 @@ export function remindersFor(s: Schedule, want: ReminderSettings, days: Day[], t
     if (night) coffee();
     if (want.desk && plan.work.length > 0) {
       const longest = plan.work.reduce((a, b) => (length(b) > length(a) ? b : a));
-      add((longest.start + longest.end) / 2, 'desk');
+      const middle = (longest.start + longest.end) / 2;
+      // Two at the same moment feel like nagging, so this one waits an hour.
+      const close = picked.some((r) => Math.abs(r.at.getTime() - timeOn(day, middle).getTime()) < 45 * 60_000);
+      add(close ? middle + 60 : middle, 'desk');
     }
     if (!night) coffee();
     if (want.up && length(plan.sleep) > 0) add(plan.sleep.end, 'up');

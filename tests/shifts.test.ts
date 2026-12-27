@@ -337,6 +337,10 @@ test('never more than three reminders a day, and training always has its place',
   assert.deepEqual(kinds(worker, '2026-05-13', []), ['bed', 'coffee', 'desk']);
   // A night shift, where the last coffee matters more.
   assert.deepEqual(kinds(worker, '2026-06-10', ['2026-06-10']), ['bed', 'coffee', 'train']);
+  // Coffee until 02:45 and the middle of the shift at 02:30: an hour apart.
+  const nights: Schedule = { work: [{ ...WORK[1], from_day: '2026-05-01', start_min: 21 * 60 + 30, end_min: 7 * 60 + 30 }], sleep: { ...USUAL_SLEEP, home_min: 0 } };
+  const [first, second] = remindersFor(nights, { ...NO_REMINDERS, coffee: true, desk: true }, ['2026-06-10'], [], new Date(0));
+  assert.ok(second.at.getTime() - first.at.getTime() >= 45 * 60_000, `${first.at} ${second.at}`);
   // A free day.
   assert.deepEqual(kinds(worker, '2026-05-16', []), ['bed', 'coffee', 'up']);
 });
