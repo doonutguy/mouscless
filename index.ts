@@ -3,4 +3,6 @@
 import './src/devices/track-task';
 // The same goes for a tap on the home screen widget.
 import './src/widget/task';
+// And for the button on the rest bell.
+import './src/devices/rest-bell';
 import 'expo-router/entry';

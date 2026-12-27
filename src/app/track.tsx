@@ -8,9 +8,10 @@ import { LiveHeart } from '@/components/live-heart';
 import { RouteShape } from '@/components/route-shape';
 import { PickRunMusic, RunMusic } from '@/components/run-music';
 import { Splits } from '@/components/track-numbers';
-import { Button, Card, Choice, Row, Screen, Stat, T } from '@/components/ui';
+import { Button, Card, Choice, Row, Screen, Stat, T, Tick } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { gpsProblem, isGpsOn, mayUseGps, startGps, stopGps, warmUpGps } from '@/devices/gps';
+import { useVoice } from '@/devices/voice';
 import type { Effort } from '@/lib/calories';
 import type { Db } from '@/lib/db';
 import {
@@ -48,6 +49,7 @@ function Ready({ db, kind, allowed, first, reload }: { db: Db; kind: TrackKind; 
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const [voice, setVoice] = useVoice('run');
   useEffect(() => (allowed ? warmUpGps(setReady) : undefined), [allowed]);
 
   const act = async (task: () => Promise<void>) => {
@@ -99,6 +101,7 @@ function Ready({ db, kind, allowed, first, reload }: { db: Db; kind: TrackKind; 
           <Button label="Open app settings" onPress={() => Linking.openSettings()} />
         </Card>
       ) : null}
+      {kind === 'run' ? <Tick label="Say each kilometre out loud" on={voice === true} onPress={() => setVoice(!voice)} /> : null}
       {kind === 'run' ? <PickRunMusic /> : null}
       <LiveHeart />
       {problem ? <T tone="danger" accessibilityLiveRegion="polite">{problem}</T> : null}

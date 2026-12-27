@@ -3,12 +3,14 @@ import { StyleSheet, View } from 'react-native';
 
 import { IconTile, KindTile } from '@/components/icon';
 import { describeSet, RECORD_LABEL } from '@/components/labels';
+import { MuscleMap } from '@/components/muscle-map';
 import { colors } from '@/components/theme';
 import { Card, PageTitle, Row, Screen, Stat, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import type { TrainingKind } from '@/lib/calories';
-import { formatDay } from '@/lib/dates';
+import { formatDay, today } from '@/lib/dates';
 import { listActivities, listSets, type Db } from '@/lib/db';
+import { muscleWeek } from '@/lib/muscles';
 import { formatPace, trim } from '@/lib/numbers';
 import { distanceBests, findRecords, type RecordKind } from '@/lib/records';
 
@@ -17,6 +19,7 @@ async function load(db: Db) {
   const { bests, recordSets } = findRecords(sets);
   const exercises = new Map(sets.map((s) => [s.exercise_id, s]));
   return {
+    muscles: muscleWeek(sets, today()),
     exercises: [...bests]
       .map(([id, best]) => ({ id, best, name: exercises.get(id)!.name, bodyweight: exercises.get(id)!.bodyweight }))
       .sort((a, b) => a.name.localeCompare(b.name)),
@@ -68,6 +71,8 @@ export default function Records() {
           ))}
         </Card>
       ) : null}
+
+      {data && data.muscles.total > 0 ? <MuscleMap week={data.muscles} /> : null}
 
       {data?.exercises.map(({ id, name, best, bodyweight }) => (
         <Bests key={id} name={name} icon={bodyweight ? 'home' : 'gym'}>

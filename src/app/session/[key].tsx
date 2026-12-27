@@ -1,22 +1,23 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { DrillList } from '@/components/drill-card';
 import { HoldCard } from '@/components/hold-card';
 import { AREA_LABEL, QUALITY } from '@/components/labels';
-import { Button, Card, Screen, T } from '@/components/ui';
+import { Button, Card, Row, Screen, T } from '@/components/ui';
 import { tiredText } from '@/components/sleep';
 import { useLoad } from '@/components/use-load';
 import { daysBetween, formatDay, today } from '@/lib/dates';
 import { getOpenWorkout, listSets, startWorkout, type ActivityKind, type Db } from '@/lib/db';
 import { isSession, SESSIONS, SWAP, type Drill } from '@/lib/drills';
-import { safeSwaps, savesAs } from '@/lib/gentle';
+import { savesAs } from '@/lib/gentle';
 import { trim } from '@/lib/numbers';
-import { withSwaps } from '@/lib/library/swap';
 import { clearSwaps, listSwaps } from '@/lib/library/swap-db';
-import { PAIN_STOP, sorePlaces, type Area } from '@/lib/pain';
-import { buildSession, hasLegWork, isDone, isLowDay, liftHint, speedNote, weekInfo, WEEKS_PER_BLOCK } from '@/lib/plan';
+import { PAIN_STOP, type Area } from '@/lib/pain';
+import { isDone, isLowDay, liftHint, speedNote, WEEKS_PER_BLOCK } from '@/lib/plan';
 import { loadPlanDay, tickSession, untickSession } from '@/lib/predator-db';
+import { sessionToday } from '@/lib/session-today';
 
 export default function SessionScreen() {
   const { key, day = today() } = useLocalSearchParams<{ key: string; day?: string }>();
@@ -38,13 +39,8 @@ export default function SessionScreen() {
   if (!data || !isSession(key)) return <Screen>{null}</Screen>;
 
   const session = SESSIONS[key];
-  const { plan, checkIn, ticks, sets, open, recentRuns, recentSwims, diary, hold, sleep } = data;
-  // While hard training waits, a saved swap could bring it back.
-  const swaps = hold ? [] : data.swaps;
-  const info = plan ? weekInfo(plan, day) : null;
-  const place = plan?.place ?? 'gym';
-  const planned = buildSession(key, day, { place, checkIn, easyWeek: info?.easy ?? false, recentRuns, recentSwims, easyOn: plan?.easyOn, longest: plan?.longest, jointsFirst: plan?.jointsFirst, hold: hold !== null, tired: sleep.care.tired.length > 0, legs: hasLegWork(plan, day, key) });
-  const built = { ...planned, ...withSwaps(planned, safeSwaps(swaps, planned.tired), sorePlaces(checkIn)), ...(hold?.emergency ? { drills: [], leftOut: [] } : {}) };
+  const { plan, checkIn, ticks, sets, open, diary, hold, sleep } = data;
+  const { info, place, planned, built, swaps } = sessionToday(key, day, data, data.swaps);
   const twin = hold ? undefined : SWAP[key];
   const saveAs = hold ? null : session.saveAs;
   const covered = isDone(key, day, ticks, diary);
@@ -103,7 +99,15 @@ export default function SessionScreen() {
     if (built.drills.length === 0) return undefined;
     switch (saveAs) {
       case null:
-        return <Button label="Mark as done" icon="check" kind="main" disabled={busy} onPress={() => setTick(true)} />;
+        // A gentle version while waiting for a doctor has no fixed pace.
+        return hold ? (
+          <Button label="Mark as done" icon="check" kind="main" disabled={busy} onPress={() => setTick(true)} />
+        ) : (
+          <Row>
+            <Button label="Mark as done" icon="check" disabled={busy} onPress={() => setTick(true)} style={styles.fill} />
+            <Button label="Play it" icon="play" kind="main" onPress={() => router.push({ pathname: '/follow/[key]', params: { key, day } })} style={styles.fill} />
+          </Row>
+        );
       case 'workout':
         return open ? (
           <Button label="Finish your open workout first" icon="play" onPress={() => openWorkout(open.id)} />
@@ -211,3 +215,5 @@ export default function SessionScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

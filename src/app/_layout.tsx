@@ -63,6 +63,8 @@ export default function RootLayout() {
           <Stack.Screen name="signs" options={{ title: 'Weak or numb?' }} />
           <Stack.Screen name="test/[id]" options={{ title: '' }} />
           <Stack.Screen name="session/[key]" options={{ title: '' }} />
+          <Stack.Screen name="follow/[key]" options={{ title: '' }} />
+          <Stack.Screen name="quick" options={{ title: 'What did you do?' }} />
           <Stack.Screen name="plan" options={{ title: 'My plan' }} />
           <Stack.Screen name="checkin" options={{ title: 'Check in' }} />
           <Stack.Screen name="weigh-in" options={{ title: 'Weight' }} />

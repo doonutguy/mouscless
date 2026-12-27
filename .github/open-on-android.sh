@@ -262,6 +262,48 @@ scroll_to 'text="Run'
 adb exec-out screencap -p > screenshots/today-with-run.png
 echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$((10#$metres)) km."
 
+# One typed line becomes a workout, and one tap does it again. The rest bell then
+# rings with the app killed, and its button saves the set without opening the app.
+go_to quick
+wait_for 'Too lazy to type'
+sleep 2
+adb shell input text 'push-ups%s2x8'
+wait_for 'What I understood'
+adb exec-out screencap -p > screenshots/quick-log.png
+tap 'Save"'
+sleep 2
+go_to train
+scroll_to 'Do it again: Push-up'
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
+tap 'Do it again: Push-up'
+wait_for 'Same as last time'
+tap 'Push-up'
+wait_for 'Save set'
+tap 'Save set'
+sleep 4
+adb exec-out screencap -p > screenshots/rest-clock.png
+adb shell input keyevent HOME
+sleep 1
+adb shell am kill "$APP"
+sleep 85
+adb shell cmd statusbar expand-notifications
+wait_for 'Rest is over'
+adb exec-out screencap -p > screenshots/rest-bell.png
+tap 'Did it'
+wait_for 'That was the last set'
+adb exec-out screencap -p > screenshots/rest-bell-last.png
+adb shell cmd statusbar collapse
+echo '::notice title=Rest bell::It rang with the app killed, and its button saved the set.'
+
+# The voice and the clock of a routine. A moving clock can't be read, so this only looks for a crash.
+go_to follow/desk
+wait_for 'Put the phone where'
+tap 'Play"'
+sleep 6
+adb exec-out screencap -p > screenshots/follow.png
+adb shell pidof "$APP" > /dev/null || fail 'The app stopped while playing a routine'
+
 # The home screen widget. The app is killed first, so the taps have to work without it.
 home() {
   adb shell input keyevent HOME

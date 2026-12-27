@@ -15,6 +15,8 @@ import { loadPlanDay } from '@/lib/predator-db';
 import { getReminders, getSchedule } from '@/lib/shift-db';
 import { anyReminder, remindersFor, type Reminder } from '@/lib/shifts';
 
+import { REST_BELL } from './rest-bell';
+
 /** Planned again each time the app opens. After this many days without opening it, they stop. */
 const DAYS_AHEAD = 7;
 
@@ -68,7 +70,10 @@ export function planReminders(db: Db): Promise<void> {
 
 async function replan(db: Db) {
   const [schedule, want] = await Promise.all([getSchedule(db), getReminders(db)]);
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  // The bell of a workout that is going on is not ours to cancel.
+  for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) {
+    if (identifier !== REST_BELL) await Notifications.cancelScheduledNotificationAsync(identifier);
+  }
   if (!schedule || !anyReminder(want) || !(await remindersAllowed())) return;
   await addChannels();
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today(), i));
@@ -94,7 +99,7 @@ async function replan(db: Db) {
 }
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+  handleNotification: async ({ request }) => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: request.identifier === REST_BELL, shouldSetBadge: false }),
 });
 
 const EVERY_MS = 30 * 60_000;
@@ -118,7 +123,9 @@ export function Reminders() {
     return () => listener.remove();
   }, [db]);
   useEffect(() => {
-    const url = tapped?.notification.request.content.data?.url;
+    // The button on the rest bell saves a set without opening anything.
+    if (tapped?.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const url = tapped.notification.request.content.data?.url;
     if (typeof url !== 'string') return;
     Notifications.clearLastNotificationResponse();
     router.push(url as Href);
