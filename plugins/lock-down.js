@@ -4,7 +4,7 @@ const { withAndroidManifest, withDangerousMod } = require('expo/config-plugins')
 
 /** Parts that libraries bring along and this app has no use for. Without them there is less to send and less to knock on. */
 const UNUSED = {
-  // Google's barcode reader reports how it is used through this. Without it, those reports are thrown away on the phone.
+  // Google's barcode and text readers report how they are used through this. Without it, those reports are thrown away on the phone.
   service: ['com.google.android.datatransport.runtime.backends.TransportBackendDiscovery'],
   // Push messages from a server. The reminders are made on the phone and don't need it.
   receiver: ['com.google.firebase.iid.FirebaseInstanceIdReceiver'],

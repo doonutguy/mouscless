@@ -145,6 +145,69 @@ tap 'Add to today'
 wait_for 'Is that everything you ate?'
 adb exec-out screencap -p > screenshots/food.png
 
+# Packets, labels and home cooking, all without internet.
+type_barcode() {
+  tap 'Scan a barcode'
+  wait_for 'Point the camera'
+  tap 'Or type the number'
+  adb shell input text "$1"
+  adb shell input keyevent BACK
+  sleep 1
+  scroll_to 'Look it up'
+  tap 'Look it up'
+}
+adb shell cmd connectivity airplane-mode enable
+tap 'Add food'
+wait_for 'Search your foods'
+type_barcode 6194003804896
+wait_for 'How much did you have?'
+tap 'All of it'
+wait_for 'text="162"'
+adb exec-out screencap -p > screenshots/how-much.png
+tap 'Add to today'
+wait_for 'Yopro'
+
+# A packet nobody knows. The camera sees no label here, so it has to say so. Then
+# a photo of one has to give 61 calories and 9.1 g, not the numbers for the bottle.
+adb push .github/label.jpg /sdcard/Download/label.jpg > /dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/label.jpg > /dev/null
+tap 'Add food'
+wait_for 'Search your foods'
+type_barcode 2000000000008
+wait_for 'This packet is new'
+sleep 5
+adb exec-out screencap -p > screenshots/read-label.png
+tap 'Read the label'
+scroll_to 'No calories found'
+adb exec-out screencap -p > screenshots/no-label.png
+scroll_to 'Use a photo'
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
+tap 'Use a photo'
+wait_for 'label.jpg'
+adb exec-out screencap -p > screenshots/pick-photo.png
+tap 'label.jpg'
+wait_for 'Read from the label'
+wait_for 'text="61"'
+wait_for 'text="9.1"'
+adb exec-out screencap -p > screenshots/label-read.png
+echo '::notice title=Label::Read 61 calories and 9.1 g protein from a photo, in airplane mode.'
+adb shell input keyevent BACK
+wait_for 'Is that everything you ate?'
+
+tap 'Home cooking'
+wait_for 'Couscous with lamb'
+tap 'Couscous with lamb'
+wait_for 'Your plate was'
+tap 'Big'
+tap 'More: Extra oil'
+sleep 1
+adb exec-out screencap -p > screenshots/home-cooking.png
+tap 'Add to today'
+wait_for 'Couscous with lamb, big, extra oil'
+adb shell cmd connectivity airplane-mode disable
+
+scroll_to 'What can I cook'
 tap 'What can I cook'
 wait_for 'I have this'
 tap 'Chicken breast'
