@@ -515,6 +515,18 @@ tap 'Yes, all of it'
 wait_for '4 of 4 done'
 adb exec-out screencap -p > screenshots/widget-after-update.png
 
+# The same build with a new signing key, made by new-key.sh. Android has to accept
+# it and keep the diary, and after that refuse the old key.
+adb install -r new-key.apk || fail 'The new signing key was refused'
+go_to food
+wait_for 'Almonds'
+go_to body
+wait_for 'text="80'
+adb exec-out screencap -p > screenshots/after-new-key.png
+old=$(adb install -r "server/releases/download/build-$(installed)/mouscless.apk" 2>&1) && fail 'The old signing key still works'
+grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' <<< "$old" || fail "The old key was refused for another reason: $old"
+echo '::notice title=Signing key::A build with a new key was installed over the old one and the diary stayed. After that the old key was refused.'
+
 # Work hours and a reminder. Last, because they move the start of the diary day.
 go_to work-hours
 wait_for 'When do you work?'
@@ -538,15 +550,4 @@ adb exec-out screencap -p > screenshots/reminders.png
 adb shell dumpsys alarm | grep -q "NOTIFICATION_EVENT" || fail 'No reminder was planned'
 
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped after the update'
-
-# The same build with a new signing key, made by new-key.sh. Android has to accept
-# it and keep the diary, and after that refuse the old key.
-adb install -r new-key.apk || fail 'The new signing key was refused'
-open_app
-go_to food
-wait_for 'Is that everything you ate?'
-adb exec-out screencap -p > screenshots/after-new-key.png
-old=$(adb install -r "server/releases/download/build-$(installed)/mouscless.apk" 2>&1) && fail 'The old signing key still works'
-grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' <<< "$old" || fail "The old key was refused for another reason: $old"
-echo '::notice title=Signing key::A build with a new key was installed over the old one and the diary stayed. After that the old key was refused.'
 echo "::notice title=Opened and updated on Android::A food was saved, the app updated itself from build $before to $(installed), and the food was still there."
