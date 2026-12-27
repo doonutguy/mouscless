@@ -29,7 +29,7 @@ adb shell input keyevent WAKEUP
 sleep 2
 bash .github/check-lock-screen.sh; result=$?
 # Opened with a pull, and the light look.
-adb shell cmd statusbar expand-notifications; sleep 2
+adb shell input tap $((wide * 428 / 480)) $((high * 304 / 1067)); sleep 2
 adb exec-out screencap -p > screenshots/open.png
 adb shell cmd uimode night no; sleep 3
 adb shell input keyevent SLEEP; sleep 2; adb shell input keyevent WAKEUP; sleep 2

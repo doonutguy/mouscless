@@ -56,7 +56,15 @@ jobs:
         with:
           path: built
           merge-multiple: true
-      - run: node .github/measure/make-diary.ts diary.db
+      # The published version can't open a diary of a newer one, so its own code makes it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: published
+      - run: |
+          mkdir -p published/.github/measure
+          cp .github/measure/make-diary.ts published/.github/measure/
+          node published/.github/measure/make-diary.ts diary.db
       - name: Let the simulated phone use hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -76,11 +84,17 @@ jobs:
       - name: Put both next to each other
         if: always()
         run: |
-          join -t= -a1 -a2 -o 0,1.2,2.2 -e - <(sort results/published.txt) <(sort results/this.txt) |
-            awk -F= 'BEGIN { print "| | published | this |\n|---|---|---|" } { print "| " $1 " | " $2 " | " $3 " |" }' | tee table.md
+          awk -F= 'BEGIN { print "| | published | this |\n|---|---|---|" }
+            NR == FNR { old[$1] = $2; next } { print "| " $1 " | " old[$1] " | " $2 " |" }' results/published.txt results/this.txt | tee table.md
           cat table.md >> "$GITHUB_STEP_SUMMARY"
           # Also as a note on the run, which can be read without opening its logs.
           echo "::notice title=How heavy::$(sed 's/%/%25/g' table.md | awk '{ printf "%s%%0A", $0 }')"
+      - name: TEMPORARY pictures of the run
+        if: always()
+        run: |
+          sudo apt-get install -y imagemagick
+          convert results/published-run.png results/this-run.png +append -resize 700x -quality 40 p.jpg
+          base64 -w 3500 p.jpg | awk '{ printf "::notice title=runs %02d::%s\n", NR, $0 }' | head -9
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:

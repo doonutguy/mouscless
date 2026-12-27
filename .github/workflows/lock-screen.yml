@@ -43,10 +43,6 @@ jobs:
           script: bash .github/try-lock-screen.sh
       - if: always()
         run: |
-          convert screenshots/run-lock-screen.png -resize 480x -quality 45 p.jpg
-          base64 -w 3500 p.jpg | awk '{ printf "::notice title=run-lock-screen %02d::%s\n", NR, $0 }' | head -10
-      - if: always()
-        run: |
           convert screenshots/open.png -resize 480x -quality 45 p.jpg
           base64 -w 3500 p.jpg | awk '{ printf "::notice title=open %02d::%s\n", NR, $0 }' | head -10
       - if: always()

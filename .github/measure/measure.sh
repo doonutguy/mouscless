@@ -91,14 +91,14 @@ read -r wide high < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | t
 adb shell input tap $((wide / 2)) $((high * 925 / 1000))
 move 180
 over run_screen_on 120 move 120
-points() { adb shell "sqlite3 $DATA/mouscless.db 'SELECT COUNT(*) FROM track_points'" 2>/dev/null | tr -d '\r'; }
 adb exec-out screencap -p > "results/$name-run.png"
 adb shell input keyevent SLEEP; sleep 5
-before=$(points)
 over run_screen_off 120 move 120
-note run_screen_off_points $(($(points) - before))
 adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 2
 adb shell am force-stop "$APP"
+# How many positions were saved in all, about one a second. Zero means the run never started.
+rm -rf saved; adb pull "$DATA" saved > /dev/null
+note run_points "$(sqlite3 saved/mouscless.db 'SELECT COUNT(*) FROM track_points')"
 
 # The widget's refresh, with the app closed. Without a widget on the home screen
 # Android has no number for it, so this measures the start of the task alone.
