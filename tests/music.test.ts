@@ -30,6 +30,13 @@ test('playlists are kept, changed, removed and backed up', async () => {
   assert.deepEqual(await getPlaylists(other), { fast: LINK });
 });
 
+test('a backup cannot bring in a link to anywhere else', async () => {
+  const db = await openTestDb();
+  await setPlaylist(db, 'easy', 'https://example.com/playlist/37i9dQZF1DX0hWmn8d5pRe');
+  await setPlaylist(db, 'fast', LINK);
+  assert.deepEqual(await getPlaylists(db), { fast: LINK });
+});
+
 test('the usual speed is the middle of the latest runs', async () => {
   const db = await openTestDb();
   assert.equal(await usualSpeed(db), FIRST_GUESS);

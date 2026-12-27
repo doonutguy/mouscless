@@ -38,6 +38,7 @@ export const RULES: Rule[] = [
 
   { area: 'food', advice: 'Eat about 1.6 g of protein a day for each kilo you weigh. A bit more helps while you lose weight.', grade: 'strong', papers: ['protein', 'proteinstand'] },
   { area: 'food', advice: 'Treat the calorie target as a first guess, and let your weight trend correct it.', grade: 'strong', papers: ['formula', 'burned', 'foodlog'], but: 'How the app corrects it is our own sum.' },
+  { area: 'food', advice: 'When nobody weighed the food, log your best guess instead of nothing.', grade: 'weak', papers: ['plateguess', 'simplelog'], but: 'What lies on a normal plate in the app is our own estimate.' },
   { area: 'food', advice: 'Lose weight slowly, and never eat far too little for long.', grade: 'moderate', papers: ['deficit', 'lowfuel'] },
   { area: 'food', advice: 'To build muscle, eat only a little more than you burn.', grade: 'weak', papers: ['surplus', 'gainpace'] },
   { area: 'food', advice: 'Creatine, 3 to 5 g a day, is the one supplement with solid proof.', grade: 'strong', papers: ['creatine'], but: 'You don’t need it. Ask your doctor first if you have a kidney problem or take medicine.' },

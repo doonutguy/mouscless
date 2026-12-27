@@ -13,21 +13,24 @@ permissions:
 env:
   BUILD_NUMBER: ${{ github.run_number }}
 
+# Each building block below is fixed to one exact version (the long number), so
+# nobody can swap its content without a change here.
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
-      - run: npm ci
+      # Packages may not run their own code while they are installed. Only our patches are applied.
+      - run: npm ci --ignore-scripts && npm run postinstall
       - run: npm run typecheck
       - run: npm test
       - run: npx expo prebuild --platform android --no-install
@@ -39,8 +42,9 @@ jobs:
       - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
         working-directory: android
       - run: mv android/app/build/outputs/apk/release/app-release.apk mouscless.apk
+      - run: python3 .github/check-app.py mouscless.apk
       # Not zipped, so the phone can open the download straight away.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           path: mouscless.apk
           archive: false
@@ -56,16 +60,17 @@ jobs:
       # The build machine, as the simulated phone sees it.
       EXPO_PUBLIC_RELEASES_URL: http://10.0.2.2:8000/releases
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
-      - run: npm ci
+      # Packages may not run their own code while they are installed. Only our patches are applied.
+      - run: npm ci --ignore-scripts && npm run postinstall
       - run: npx expo prebuild --platform android --no-install
       # Only this test build may use plain http.
       - run: sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
@@ -82,12 +87,13 @@ jobs:
           mkdir -p server/releases/latest/download server/releases/download/build-$((BUILD_NUMBER + 1))
           mv release/update.json server/releases/latest/download/
           mv release/mouscless.apk server/releases/download/build-$((BUILD_NUMBER + 1))/
+          bash .github/new-key.sh server/releases/download/build-$((BUILD_NUMBER + 1))/mouscless.apk new-key.apk
       - name: Let the simulated phone use hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
           arch: x86_64
@@ -97,7 +103,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           script: bash .github/open-on-android.sh
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: screenshots
@@ -115,10 +121,10 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: mouscless.apk
           path: built

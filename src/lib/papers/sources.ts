@@ -386,6 +386,20 @@ export const PAPERS = {
     limit: 'How much they missed differed a lot from person to person.',
     url: doi('10.3389/fendo.2019.00850'), pmcid: 'PMC6928130', licence: 'CC BY', read: true,
   },
+  plateguess: {
+    area: 'food', title: 'The accuracy of portion size estimation using food images and textual descriptions of portion sizes: an evaluation study',
+    by: 'Lucassen', year: 2021, journal: 'Journal of Human Nutrition and Dietetics', kind: 'study', grade: 'weak',
+    finding: 'With words such as cups and small, medium or large, half of the guesses landed within a quarter of what people had really eaten. With pictures it was a third.',
+    limit: 'One lunch with 40 people in the Netherlands, and no Tunisian dishes.',
+    url: doi('10.1111/jhn.12878'), pmcid: 'PMC9291996', licence: 'CC BY',
+  },
+  simplelog: {
+    area: 'food', title: 'Detailed Versus Simplified Dietary Self-monitoring in a Digital Weight Loss Intervention Among Racial and Ethnic Minority Adults: Fully Remote, Randomized Pilot Study',
+    by: 'Patel', year: 2022, journal: 'JMIR Formative Research', kind: 'trial', grade: 'weak',
+    finding: 'People kept up a simple food log on 97% of days and a detailed one on 49%. After 3 months both groups had lost about the same weight.',
+    limit: 'A small first test with 38 people, too few to prove that simple is as good. Their simple log ticked off fattening foods, not plates.',
+    url: doi('10.2196/42191'), pmcid: 'PMC9795401', licence: 'CC BY',
+  },
   lowfuel: {
     area: 'food', title: '2023 International Olympic Committee’s (IOC) consensus statement on Relative Energy Deficiency in Sport (REDs)',
     by: 'International Olympic Committee', year: 2023, journal: 'British Journal of Sports Medicine', kind: 'guideline', grade: 'moderate',

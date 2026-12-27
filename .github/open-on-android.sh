@@ -35,7 +35,18 @@ scroll_to() {
   fail "Never saw '$1', even after scrolling"
 }
 
-scroll_up() { for _ in 1 2 3; do adb shell input swipe 500 700 500 1700 200; done; sleep 1; }
+# To the top of Today. The date is the first line there. A half-hidden button at
+# the edge can't be tapped, so three swipes and hoping is not enough.
+scroll_up() {
+  for _ in $(seq 10); do
+    seen=$(screen)
+    # Once more after the date shows, for when only its lower edge does.
+    adb shell input swipe 500 700 500 1700 300
+    sleep 1
+    grep -qF "text=\"$(adb shell date +%A | tr -d '\r') " <<< "$seen" && return
+  done
+  fail 'Could not get back to the top of Today'
+}
 
 # Taps the middle of the last thing on screen with this text or description.
 tap() {
@@ -134,6 +145,70 @@ tap 'Add to today'
 wait_for 'Is that everything you ate?'
 adb exec-out screencap -p > screenshots/food.png
 
+# Packets, labels and home cooking, all without internet.
+type_barcode() {
+  tap 'Scan a barcode'
+  wait_for 'Point the camera'
+  tap 'Or type the number'
+  adb shell input text "$1"
+  adb shell input keyevent BACK
+  sleep 1
+  scroll_to 'Look it up'
+  tap 'Look it up'
+}
+adb shell cmd connectivity airplane-mode enable
+tap 'Add food'
+wait_for 'Search your foods'
+type_barcode 6194003804896
+wait_for 'How much did you have?'
+tap 'All of it'
+wait_for 'text="162"'
+adb exec-out screencap -p > screenshots/how-much.png
+tap 'Add to today'
+wait_for 'YoPro'
+
+# A packet nobody knows. The camera sees no label here, so it has to say so. Then
+# a photo of one has to give 61 calories and 9.1 g, not the numbers for the bottle.
+adb push .github/label.jpg /sdcard/Download/label.jpg > /dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/label.jpg > /dev/null
+tap 'Add food'
+wait_for 'Search your foods'
+type_barcode 2000000000008
+wait_for 'This packet is new'
+sleep 5
+adb exec-out screencap -p > screenshots/read-label.png
+tap 'Read the label'
+scroll_to 'No calories found'
+adb exec-out screencap -p > screenshots/no-label.png
+scroll_to 'Use a photo'
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
+tap 'Use a photo'
+wait_for 'label.jpg'
+adb exec-out screencap -p > screenshots/pick-photo.png
+# "label.jpg, 142 kB" is the photo. "Preview the file label.jpg" would only show it.
+tap 'label.jpg, '
+wait_for 'Read from the label'
+wait_for 'text="61"'
+wait_for 'text="9.1"'
+adb exec-out screencap -p > screenshots/label-read.png
+echo '::notice title=Label::Read 61 calories and 9.1 g protein from a photo, in airplane mode.'
+adb shell input keyevent BACK
+wait_for 'Is that everything you ate?'
+
+tap 'Home cooking'
+wait_for 'Couscous with lamb'
+tap 'Couscous with lamb'
+wait_for 'Your plate was'
+tap 'Big'
+tap 'More: Extra oil'
+sleep 1
+adb exec-out screencap -p > screenshots/home-cooking.png
+tap 'Add to today'
+wait_for 'Couscous with lamb, big, extra oil'
+adb shell cmd connectivity airplane-mode disable
+
+scroll_to 'What can I cook'
 tap 'What can I cook'
 wait_for 'I have this'
 tap 'Chicken breast'
@@ -364,6 +439,18 @@ adb shell am kill "$APP"
 tap 'Yes, all of it'
 wait_for '4 of 4 done'
 adb exec-out screencap -p > screenshots/widget-after-update.png
+
+# The same build with a new signing key, made by new-key.sh. Android has to accept
+# it and keep the diary, and after that refuse the old key.
+adb install -r new-key.apk || fail 'The new signing key was refused'
+go_to food
+wait_for 'Almonds'
+go_to body
+wait_for 'text="80'
+adb exec-out screencap -p > screenshots/after-new-key.png
+old=$(adb install -r "server/releases/download/build-$(installed)/mouscless.apk" 2>&1) && fail 'The old signing key still works'
+grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' <<< "$old" || fail "The old key was refused for another reason: $old"
+echo '::notice title=Signing key::A build with a new key was installed over the old one and the diary stayed. After that the old key was refused.'
 
 # Work hours and a reminder. Last, because they move the start of the diary day.
 go_to work-hours
