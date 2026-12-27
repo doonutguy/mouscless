@@ -112,6 +112,19 @@ export async function repeatWorkout(db: Db, from: Pick<Repeatable, 'id' | 'kind'
 export type BellSet = { workout: number; /** The newest set when the button was made. */ after: number; name: string; bodyweight: boolean; kg: number; reps: number };
 
 /**
+ * What the button carries. An open app gets it unpacked, in `data`. The task that
+ * runs while the app is closed gets the raw text from Android, in `dataString`.
+ */
+export function readBellSet(content: { data?: Record<string, unknown> | null; dataString?: unknown }): BellSet | null {
+  try {
+    const data = content.data ?? (typeof content.dataString === 'string' ? JSON.parse(content.dataString) : null);
+    return typeof data?.set === 'string' ? JSON.parse(data.set) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Saves the set that the button on the lock screen promised. Android can report
  * one tap twice, and an old button can still hang around, so it only counts
  * while nothing was logged since. False when it didn't.

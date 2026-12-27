@@ -10,7 +10,7 @@ import { Platform } from 'react-native';
 import { describeSet } from '@/components/labels';
 import type { Db } from '@/lib/db';
 import { restAfter, type NextSet } from '@/lib/next-set';
-import { loadWorkout, logFromBell, type BellSet } from '@/lib/workout-db';
+import { loadWorkout, logFromBell, readBellSet, type BellSet } from '@/lib/workout-db';
 import { openDiary } from '@/widget/diary';
 
 /** Always the same name, so a new bell takes the place of the old one. */
@@ -91,9 +91,8 @@ function answer(response: Notifications.NotificationResponse) {
 }
 
 async function save({ notification }: Notifications.NotificationResponse) {
-  const { set } = notification.request.content.data ?? {};
-  if (typeof set !== 'string') return;
-  const bell: BellSet = JSON.parse(set);
+  const bell = readBellSet(notification.request.content);
+  if (!bell) return;
   const db = await openDiary();
   if (!(await logFromBell(db, bell, Date.now()))) return;
   await setBell(db, bell.workout);
