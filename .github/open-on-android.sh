@@ -56,14 +56,6 @@ tap() {
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
-# Like tap, but only for a text that is exactly this.
-tap_name() {
-  read -r x1 y1 x2 y2 < <(screen | grep -oE '<node [^>]*>' | grep -F " text=\"$1\"" | tail -1 |
-    grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
-  [ -n "${y2:-}" ] || fail "Nothing to tap named '$1'"
-  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
-}
-
 adb install mouscless.apk || fail 'Install failed'
 adb shell pm grant "$APP" android.permission.CAMERA
 # On a real phone Android asks for this once, with a switch in its settings.
@@ -194,8 +186,8 @@ sleep 1
 tap 'Use a photo'
 wait_for 'label.jpg'
 adb exec-out screencap -p > screenshots/pick-photo.png
-# Next to the name stands a button that only previews the photo, so tap the name itself.
-tap_name 'label.jpg'
+# "label.jpg, 142 kB" is the photo. "Preview the file label.jpg" would only show it.
+tap 'label.jpg, '
 wait_for 'Read from the label'
 wait_for 'text="61"'
 wait_for 'text="9.1"'
