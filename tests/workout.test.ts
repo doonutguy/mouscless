@@ -16,7 +16,7 @@ import { readQuickLog } from '../src/lib/quick-log.ts';
 import { listKnown, saveQuickLog } from '../src/lib/quick-log-db.ts';
 import { createAnnouncer, sayKilometre } from '../src/lib/spoken-run.ts';
 import type { TrackPoint } from '../src/lib/track.ts';
-import { closeForgotten, FORGOTTEN_MS, listRepeatable, loadWorkout, logFromBell, repeatWorkout } from '../src/lib/workout-db.ts';
+import { closeForgotten, FORGOTTEN_MS, listRepeatable, loadWorkout, logFromBell, readBellSet, repeatWorkout } from '../src/lib/workout-db.ts';
 import { openTestDb } from './helpers.ts';
 
 const NOW = new Date(2026, 11, 26, 12).getTime();
@@ -36,6 +36,15 @@ async function workout(db: store.Db, day: string, list: [name: string, kg: numbe
 const setsOf = async (db: store.Db, id: number) => (await store.listSets(db)).filter((s) => s.workout_id === id).map((s) => [s.name, s.weight_kg, s.reps]);
 
 // The bar
+
+test('the button on the rest bell is read the same with the app open and closed', () => {
+  const set = { workout: 3, after: 7, name: 'Push-up', bodyweight: true, kg: 0, reps: 8 };
+  const data = { url: '/workout/3', set: JSON.stringify(set) };
+  assert.deepEqual(readBellSet({ data }), set);
+  // Android hands it to the background task as one text. Reading only `data` lost the set.
+  assert.deepEqual(readBellSet({ dataString: JSON.stringify(data) }), set);
+  for (const other of [{}, { data: null }, { data: { url: '/' } }, { dataString: 'no' }, { dataString: 'null' }]) assert.equal(readBellSet(other), null);
+});
 
 test('plates add up to the weight, and never to more', () => {
   assert.deepEqual(loadBar(82.5, 20), { side: [25, 5, 1.25], total: 82.5, exact: true });
