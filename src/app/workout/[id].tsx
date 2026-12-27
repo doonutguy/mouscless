@@ -84,7 +84,9 @@ export default function WorkoutScreen() {
   useEffect(() => {
     if (!params.pick) return;
     const found = LIBRARY.find((e) => (toDrill(e).log?.name ?? e.name) === params.pick);
-    addExercise(db, params.pick, found?.bodyweight ?? false).then((e) => {
+    // Any app or web page can open this screen with a link, so only names from the library are added.
+    if (!found) return;
+    addExercise(db, params.pick, found.bodyweight ?? false).then((e) => {
       setExercise(e);
       setPicking(false);
       return reload();

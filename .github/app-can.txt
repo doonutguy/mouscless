@@ -1,0 +1,48 @@
+# Everything the install file may do, checked by check-app.py. "open" parts can be started by other apps.
+open activity com.doonutguy.mouscless.MainActivity
+open activity-alias com.doonutguy.mouscless.ViewPermissionUsageActivity only-with android.permission.START_VIEW_PERMISSION_USAGE
+open provider com.reactnativeandroidwidget.RNWidgetImageProvider
+open receiver androidx.profileinstaller.ProfileInstallReceiver only-with android.permission.DUMP
+open receiver androidx.work.impl.diagnostics.DiagnosticsReceiver only-with android.permission.DUMP
+open service androidx.health.platform.client.impl.sdkservice.HealthDataSdkService
+open service androidx.work.impl.background.systemjob.SystemJobService only-with android.permission.BIND_JOB_SERVICE
+permission android.permission.ACCESS_COARSE_LOCATION
+permission android.permission.ACCESS_FINE_LOCATION
+permission android.permission.ACCESS_NETWORK_STATE
+permission android.permission.BLUETOOTH
+permission android.permission.BLUETOOTH_ADMIN
+permission android.permission.BLUETOOTH_CONNECT
+permission android.permission.BLUETOOTH_SCAN
+permission android.permission.CAMERA
+permission android.permission.FOREGROUND_SERVICE
+permission android.permission.FOREGROUND_SERVICE_LOCATION
+permission android.permission.INTERNET
+permission android.permission.POST_NOTIFICATIONS
+permission android.permission.READ_APP_BADGE
+permission android.permission.RECEIVE_BOOT_COMPLETED
+permission android.permission.REQUEST_INSTALL_PACKAGES
+permission android.permission.VIBRATE
+permission android.permission.WAKE_LOCK
+permission android.permission.health.READ_DISTANCE
+permission android.permission.health.READ_EXERCISE
+permission android.permission.health.READ_HEART_RATE
+permission android.permission.health.READ_RESTING_HEART_RATE
+permission android.permission.health.READ_SLEEP
+permission android.permission.health.READ_STEPS
+permission android.permission.health.READ_WEIGHT
+permission com.anddoes.launcher.permission.UPDATE_COUNT
+permission com.doonutguy.mouscless.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+permission com.htc.launcher.permission.READ_SETTINGS
+permission com.htc.launcher.permission.UPDATE_SHORTCUT
+permission com.huawei.android.launcher.permission.CHANGE_BADGE
+permission com.huawei.android.launcher.permission.READ_SETTINGS
+permission com.huawei.android.launcher.permission.WRITE_SETTINGS
+permission com.majeur.launcher.permission.UPDATE_BADGE
+permission com.oppo.launcher.permission.READ_SETTINGS
+permission com.oppo.launcher.permission.WRITE_SETTINGS
+permission com.sec.android.provider.badge.permission.READ
+permission com.sec.android.provider.badge.permission.WRITE
+permission com.sonyericsson.home.permission.BROADCAST_BADGE
+permission com.sonymobile.home.permission.PROVIDER_INSERT_BADGE
+permission me.everything.badger.permission.BADGE_COUNT_READ
+permission me.everything.badger.permission.BADGE_COUNT_WRITE
