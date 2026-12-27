@@ -120,7 +120,7 @@ export default function Today() {
       {planDay.hold ? <HoldCard hold={planDay.hold} /> : null}
       <Predator day={day} planDay={planDay} score={predator} />
 
-      <SleepCard {...planDay.sleep} day={day} hold={planDay.hold !== null} />
+      <SleepCard {...planDay.sleep} day={day} plan={planDay.plan} hold={planDay.hold !== null} />
 
       <T size="heading" style={styles.section}>Training today</T>
       {entries.map((e) => <DiaryRow key={`${e.source}${e.id}`} entry={e} />)}
