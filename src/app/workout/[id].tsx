@@ -1,4 +1,3 @@
-import { useKeepAwake } from 'expo-keep-awake';
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Vibration, View } from 'react-native';
@@ -6,6 +5,7 @@ import { Pressable, StyleSheet, Vibration, View } from 'react-native';
 import { BarLoad, WarmUp } from '@/components/bar-load';
 import { DrillList } from '@/components/drill-card';
 import { ExerciseRow } from '@/components/exercise';
+import { KeepAwake } from '@/components/keep-awake';
 import { describeSet, EFFORTS, KIND_LABEL, RECORD_LABEL } from '@/components/labels';
 import { LiveHeart } from '@/components/live-heart';
 import { colors } from '@/components/theme';
@@ -133,7 +133,7 @@ export default function WorkoutScreen() {
     <Screen footer={footer}>
       <Stack.Screen options={{ title: KIND_LABEL[workout.kind] }} />
       {/* With the bell the screen can go dark, which saves battery. */}
-      {active && !bell ? <KeepAwake /> : null}
+      {active && !bell ? <KeepAwake since={last?.logged_at} /> : null}
       {active ? <LiveHeart record /> : null}
       {active && last ? (
         <Card bright>
@@ -258,11 +258,6 @@ export default function WorkoutScreen() {
       )}
     </Screen>
   );
-}
-
-function KeepAwake() {
-  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
-  return null;
 }
 
 const describeNext = (n: NextSet) => `${n.fresh ? `Next: ${n.name}` : n.name}, set ${n.set}${n.of ? ` of ${n.of}` : ''}`;

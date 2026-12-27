@@ -68,13 +68,26 @@ export function planReminders(db: Db): Promise<void> {
   return running;
 }
 
-async function replan(db: Db) {
-  const [schedule, want] = await Promise.all([getSchedule(db), getReminders(db)]);
-  // The bell of a workout that is going on is not ours to cancel.
+/**
+ * What this run of the app handed to Android, by name. Null until then: Android
+ * forgets reminders when an app is force-stopped, so each start plans all of them.
+ */
+let handed: Map<string, number> | null = null;
+
+/** All of them, but not the bell of a workout that is going on. */
+async function cancelReminders() {
   for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) {
     if (identifier !== REST_BELL) await Notifications.cancelScheduledNotificationAsync(identifier);
   }
-  if (!schedule || !anyReminder(want) || !(await remindersAllowed())) return;
+}
+
+async function replan(db: Db) {
+  const [schedule, want] = await Promise.all([getSchedule(db), getReminders(db)]);
+  if (!schedule || !anyReminder(want) || !(await remindersAllowed())) {
+    await cancelReminders();
+    handed = null;
+    return;
+  }
   await addChannels();
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today(), i));
   const { plan, ticks, diary, hold } = await loadPlanDay(db, today());
@@ -85,9 +98,18 @@ async function replan(db: Db) {
     return session && !isDone(session, day, ticks, diary);
   });
   const wanted = hold?.emergency ? { ...want, stand_min: 0 } : want;
+  if (!handed) await cancelReminders();
+  const before = handed ?? new Map<string, number>();
+  // Only filled in again at the end, so a failure halfway starts over next time.
+  handed = null;
+  const now = new Map<string, number>();
   for (const r of remindersFor(schedule, wanted, days, trainDays, new Date(), sessionLimit(plan))) {
+    const name = [r.kind, r.at.getTime(), want.strict, r.name].join(' ');
+    now.set(name, r.at.getTime());
+    if (before.has(name)) continue;
     const words = (want.strict ? STRICT : GENTLE)[r.kind];
     await Notifications.scheduleNotificationAsync({
+      identifier: name,
       content: { ...words, title: r.name ? `${r.name}: ${words.title.toLowerCase()}` : words.title, data: { url: URL[r.kind] } },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -96,6 +118,10 @@ async function replan(db: Db) {
       },
     });
   }
+  for (const [name, at] of before) {
+    if (!now.has(name) && at > Date.now()) await Notifications.cancelScheduledNotificationAsync(name);
+  }
+  handed = now;
 }
 
 Notifications.setNotificationHandler({
@@ -116,11 +142,15 @@ export function Reminders() {
       // Without reminders the app still works, so a failure here stays quiet.
       planReminders(db).catch(() => undefined);
     };
-    plan();
+    // The first screen goes first: this can be a hundred small jobs.
+    const timer = setTimeout(plan, 3000);
     const listener = AppState.addEventListener('change', (s) => {
       if (s === 'active') plan();
     });
-    return () => listener.remove();
+    return () => {
+      clearTimeout(timer);
+      listener.remove();
+    };
   }, [db]);
   useEffect(() => {
     // The button on the rest bell saves a set without opening anything.

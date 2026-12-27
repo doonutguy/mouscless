@@ -223,15 +223,44 @@ export async function resumeTrack(db: Db, id: number, now: number) {
 export const elapsedMs = (t: OpenTrack, now: number) =>
   t.active_ms + (t.resumed_at === null ? 0 : Math.max(0, now - t.resumed_at));
 
+const POINTS_AT_ONCE = 100;
+
 export async function addTrackPoints(db: Db, track: OpenTrack, points: Omit<TrackPoint, 'segment'>[]) {
-  for (const p of points) {
-    // The phone can hand over an old position first. It belongs to before the start.
-    if (track.resumed_at === null || p.at < track.resumed_at) continue;
+  const since = track.resumed_at;
+  if (since === null) return;
+  // The phone can hand over an old position first. It belongs to before the start.
+  const fresh = points.filter((p) => p.at >= since);
+  // One write for a whole batch, but SQLite allows only so many values at once.
+  for (let i = 0; i < fresh.length; i += POINTS_AT_ONCE) {
+    const batch = fresh.slice(i, i + POINTS_AT_ONCE);
     await db.runAsync(
-      'INSERT OR IGNORE INTO track_points (track_id, at, segment, lat, lon, accuracy, speed) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [track.id, p.at, track.segment, p.lat, p.lon, p.accuracy, p.speed],
+      `INSERT OR IGNORE INTO track_points (track_id, at, segment, lat, lon, accuracy, speed)
+       VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ')}`,
+      batch.flatMap((p) => [track.id, p.at, track.segment, p.lat, p.lon, p.accuracy, p.speed]),
     );
   }
+}
+
+/** Half time lasts 15 minutes and a long picnic less than this. Ours. */
+export const FORGOTTEN_MS = 45 * 60_000;
+/** Slow walking, in metres per second. A phone on a table shows less. */
+const MOVING = 1;
+
+/**
+ * Pauses a recording nobody has moved in for 45 minutes, so a forgotten one
+ * can't empty the battery. A run then ends at the last step. Other sports can be
+ * indoors, where GPS sees no movement, so their time is kept. True when it paused.
+ */
+export async function pauseForgotten(db: Db, track: OpenTrack, now: number): Promise<boolean> {
+  if (track.resumed_at === null || now - track.resumed_at < FORGOTTEN_MS) return false;
+  const row = await db.getFirstAsync<{ at: number | null }>(
+    'SELECT MAX(at) AS at FROM track_points WHERE track_id = ? AND at >= ? AND speed >= ?',
+    [track.id, track.resumed_at, MOVING],
+  );
+  const moved = row?.at ?? null;
+  if (now - (moved ?? track.resumed_at) < FORGOTTEN_MS) return false;
+  await pauseTrack(db, track.id, track.kind === 'run' && moved !== null ? moved : now);
+  return true;
 }
 
 export function listTrackPoints(db: Db, id: number, after: number) {

@@ -2,6 +2,7 @@ Point the camera at a packet: 1,976 products sold in Tunisia work without intern
 A packet nobody knows: take one picture of its label and the app remembers it
 Home cooking by the plate: 22 dishes, from couscous to ojja
 Your plan looks back once a week and adapts, with a reason and an undo for each change
+Lighter: GPS runs and the widget use less battery, and later updates download only what changed
 A rest bell between sets, with a button that saves the set from the lock screen
 Log a training in one line, such as push-ups 2x8, or do an old workout again with one tap
 Routines that play themselves, and spoken kilometres on runs

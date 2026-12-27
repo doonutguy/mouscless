@@ -403,6 +403,10 @@ adb shell input keyevent BACK
 home
 wait_for 'Slept 7 hours'
 adb exec-out screencap -p > screenshots/widget.png
+# The hourly refresh must wait for the phone to be awake. A waking alarm says walarm.
+adb shell dumpsys alarm | grep -A4 "Alarm{.*$APP" > alarms.txt
+grep -qF '*alarm*:android.appwidget.action.APPWIDGET_UPDATE' alarms.txt || fail 'The widget has no hourly refresh'
+if grep -qF '*walarm*:android.appwidget' alarms.txt; then fail 'The widget wakes a sleeping phone'; fi
 adb shell am kill "$APP"
 tap 'Slept 7 hours'
 # The weight is already in, from the scale. A tap on its name goes back to it.
@@ -459,6 +463,10 @@ adb exec-out screencap -p > screenshots/android-asks.png
 tap 'Update'
 for _ in $(seq 30); do [ "$(installed)" -gt "$before" ] && break; sleep 2; done
 [ "$(installed)" -gt "$before" ] || fail "Still on build $before"
+# Only the small patch was downloaded, and the phone made the install file from it.
+grep -q "GET .*/from-$before.patch .* 200" server.log || fail 'The patch was not used'
+if grep -q 'GET .*mouscless.apk' server.log; then fail 'The whole app was downloaded too'; fi
+echo "::notice title=Small update::$(stat -c %s "server/releases/download/build-$(installed)/from-$before.patch") bytes instead of $(stat -c %s "server/releases/download/build-$(installed)/mouscless.apk")."
 
 # Android's "App installed" box comes a moment after the new build is in, and
 # would cover the app. So wait for it and use its Open button, like a person.

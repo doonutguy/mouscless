@@ -49,7 +49,10 @@ const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
 ];
 
 export async function migrate(db: Db): Promise<void> {
-  await db.execAsync('PRAGMA foreign_keys = ON;');
+  // With a write-ahead log, saving is one short append instead of rewriting parts
+  // of the file twice. During a run that happens every second. NORMAL can lose the
+  // last moments when the phone itself dies, but never damages the diary.
+  await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
   const version = row?.user_version ?? 0;
   await db.withTransactionAsync(async () => {

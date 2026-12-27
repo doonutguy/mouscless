@@ -42,7 +42,7 @@
       "expo-sqlite",
       "expo-sharing",
       ["expo-notifications", { "icon": "./assets/images/notification.png", "color": "#C6FF33" }],
-      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
+      ["expo-build-properties", { "android": { "minSdkVersion": 26, "useLegacyPackaging": true } }],
       [
         "expo-location",
         {
@@ -53,6 +53,7 @@
       ["react-native-ble-manager", { "neverForLocation": true }],
       "react-native-health-connect",
       "./plugins/find-claude.js",
+      "./plugins/small-downloads.js",
       "./plugins/open-asked-screen.js",
       "./plugins/lock-down.js",
       [
@@ -76,7 +77,7 @@
               "maxResizeHeight": "400dp",
               "resizeMode": "horizontal|vertical",
               "previewImage": "./assets/images/widget-preview.png",
-              "updatePeriodMillis": 3600000
+              "updatePeriodMillis": 0
             }
           ]
         }

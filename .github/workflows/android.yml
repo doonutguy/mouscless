@@ -32,6 +32,8 @@ jobs:
       # Packages may not run their own code while they are installed. Only our patches are applied.
       - run: npm ci --ignore-scripts && npm run postinstall
       - run: npm run typecheck
+      # tests/patch.test.ts makes a patch with it.
+      - run: sudo apt-get install -y bsdiff
       - run: npm test
       - run: npx expo prebuild --platform android --no-install
       # arm64 only: that is what the Xiaomi 13 uses, and it keeps the file small.
@@ -83,10 +85,11 @@ jobs:
           sed -i "s/versionCode $BUILD_NUMBER\$/versionCode $((BUILD_NUMBER + 1))/" android/app/build.gradle
           grep -q "versionCode $((BUILD_NUMBER + 1))" android/app/build.gradle
           (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon)
-          bash .github/make-release-files.sh android/app/build/outputs/apk/release/app-release.apk $((BUILD_NUMBER + 1)) 'A test note'
+          sudo apt-get install -y bsdiff
+          bash .github/make-release-files.sh android/app/build/outputs/apk/release/app-release.apk $((BUILD_NUMBER + 1)) 'A test note' "$BUILD_NUMBER=mouscless.apk"
           mkdir -p server/releases/latest/download server/releases/download/build-$((BUILD_NUMBER + 1))
           mv release/update.json server/releases/latest/download/
-          mv release/mouscless.apk server/releases/download/build-$((BUILD_NUMBER + 1))/
+          mv release/mouscless.apk release/*.patch server/releases/download/build-$((BUILD_NUMBER + 1))/
           bash .github/new-key.sh server/releases/download/build-$((BUILD_NUMBER + 1))/mouscless.apk new-key.apk
       - name: Let the simulated phone use hardware acceleration
         run: |
@@ -140,8 +143,15 @@ jobs:
           # changes do, without those to tests, builds and texts for developers.
           news="whats-new/$(jq -r .expo.version app.json).txt"
           if [ -f "$news" ]; then notes=$(cat "$news"); else notes=$(git log --no-merges --format=%s -8 ${last:+"$last..HEAD"} -- src assets app.json package.json); fi
-          bash .github/make-release-files.sh "$(find built -name '*.apk')" "$BUILD_NUMBER" "$notes"
+          # Small patches for whoever has one of the last three versions. Anyone else downloads the whole app.
+          sudo apt-get install -y bsdiff
+          older=()
+          for tag in $(git tag --list 'build-*' --sort=-version:refname | head -3); do
+            gh release download "$tag" --pattern mouscless.apk --dir "older/$tag"
+            older+=("${tag#build-}=older/$tag/mouscless.apk")
+          done
+          bash .github/make-release-files.sh "$(find built -name '*.apk')" "$BUILD_NUMBER" "$notes" ${older[@]+"${older[@]}"}
           [ "$PUBLISH" = true ] || exit 0
           version=$(jq -r .version release/update.json)
-          gh release create "build-$BUILD_NUMBER" release/mouscless.apk release/update.json \
+          gh release create "build-$BUILD_NUMBER" release/* \
             --target "$GITHUB_SHA" --title "$version ($BUILD_NUMBER)" --notes "$notes" --latest
