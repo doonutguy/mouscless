@@ -334,11 +334,14 @@ wait_for 'GPS is ready'
 tap 'Start'
 move 30
 adb exec-out screencap -p > screenshots/run.png
+# Without a PIN the simulated phone has no lock screen.
+adb shell locksettings set-pin 1234
 adb shell input keyevent SLEEP
 move 30
 adb shell input keyevent WAKEUP
 sleep 2
 bash .github/check-lock-screen.sh || fail 'The run is not on the lock screen'
+adb shell locksettings clear --old 1234
 adb shell wm dismiss-keyguard
 sleep 3
 # The running clock keeps the screen busy, so its text can't be read until the pause.

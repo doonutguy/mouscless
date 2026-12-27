@@ -18,9 +18,10 @@ move() {
 }
 move 3
 adb shell am start -a android.intent.action.VIEW -d 'mouscless://track?kind=run' "$APP" > /dev/null
-move 25
-adb exec-out screencap -p > screenshots/ready.png
+screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
+for _ in $(seq 40); do move 2; screen | grep -qF 'GPS is ready' && break; done
 read -r wide high < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+adb exec-out screencap -p > screenshots/light.png
 adb shell input tap $((wide / 2)) $((high * 925 / 1000))
 move 30
 adb shell input keyevent SLEEP
@@ -31,9 +32,9 @@ bash .github/check-lock-screen.sh; result=$?
 # Opened with a pull, and the light look.
 adb shell input tap $((wide * 428 / 480)) $((high * 304 / 1067)); sleep 2
 adb exec-out screencap -p > screenshots/open.png
-adb shell cmd uimode night no; sleep 3
-adb shell input keyevent SLEEP; sleep 2; adb shell input keyevent WAKEUP; sleep 2
-adb exec-out screencap -p > screenshots/light.png
 adb shell cmd notification list
 adb logcat -d -v time | grep -E "$APP|AndroidRuntime|NotificationService|RemoteViews" | tail -80 | cut -c1-300
+say() { sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }'; }
+echo "::notice title=crash::$(adb logcat -d -b crash | tail -25 | cut -c1-200 | say)"
+echo "::notice title=active::$(adb shell cmd notification list | say)$(adb logcat -d | grep -iE 'foreground|RunDisplay|channel' | grep -i mouscless | tail -12 | cut -c1-200 | say)"
 exit $result
