@@ -58,6 +58,11 @@ export const NOTES: Note[] = [
     steps: ['First come a few health questions, like the check before a flight.', 'Every fourth week is easy, so you shake off tiredness. Look ahead with “Week after”.', 'Life changed? Tap “Change my plan”.'],
   },
   {
+    id: 'review', group: 'Training', title: 'A plan that adapts', screens: ['review'], open: '/review',
+    text: 'Like a tailor who takes in your suit while you get fitter. Once a week I look at your workouts, swaps, pain and energy, and change the plan in small steps.',
+    steps: ['Swapping an exercise? Tap the honest reason. “Too hard” builds you up, “It hurts” goes gentler.', 'Don’t like a change? Tap “Undo this change”.', 'Check in most days, or I am guessing.'],
+  },
+  {
     id: 'gentle', group: 'Training', title: 'Go easy on a sore spot', screens: ['plan'], open: '/plan', needs: 'gentle',
     text: 'Like taking the smooth road because one tire is weak: you still get there. Tick a spot that hurts often, and the plan picks kinder exercises for it every day.',
     steps: ['Tap “Change my plan”, then look for “Go easy on”.', 'Tick “Joints that don’t hurt” to double the daily joint work.', 'This is not a treatment. Pain that stays needs a doctor or physio.'],
@@ -187,7 +192,12 @@ export const NOTES: Note[] = [
   {
     id: 'addfood', group: 'Food', title: 'Add what you ate', screens: ['add-food'], open: '/add-food',
     text: 'It is like a shopping list that remembers. The first time takes a moment, after that your foods are on top.',
-    steps: ['Search first. The food book works without internet.', 'A packet? Tap “Scan a barcode”. Without internet the code waits until you are online.', 'Something of your own? Tap “New food or meal”.'],
+    steps: ['Search first. The food book works without internet.', 'A packet? Tap “Scan a barcode”. The app knows many already. For a new one, take a picture of its label once.', 'Something of your own? Tap “New food or meal”.'],
+  },
+  {
+    id: 'homefood', group: 'Food', title: 'When someone else cooked', screens: ['home-food'], open: '/home-food',
+    text: 'You can’t weigh your mum’s couscous, but you can see the plate. It is like guessing a person’s height: never exact, close enough if you always look the same way.',
+    steps: ['Pick the dish and how big your plate was.', 'Tap + for extra meat, oil or bread. Oil counts most.', 'The app adds it all up.'],
   },
   {
     id: 'recipes', group: 'Food', title: 'What can I cook?', screens: ['recipes'], open: '/recipes',
@@ -216,12 +226,12 @@ export const NOTES: Note[] = [
   {
     id: 'sleep', group: 'Sleep and work', title: 'Your sleep plan', screens: ['sleep'], open: '/sleep', needs: 'sleep',
     text: 'Sleep is the charger and work is the thing that moves the socket. The app looks at your work hours and finds the best time to sleep, to train and for the last coffee.',
-    steps: ['The bright block is your next sleep.', 'A body clock turns slowly, like a big ship. Before new hours, follow the steps for the days before.'],
+    steps: ['The bright block is your next sleep.', 'You get one good time to train. Another moment in the window is fine too.', 'A body clock turns slowly, like a big ship. Before new hours, follow the steps for the days before.'],
   },
   {
     id: 'dayturn', group: 'Sleep and work', title: 'When your day begins', screens: ['sleep'], open: '/sleep', needs: 'sleep',
-    text: 'For most people a new page starts at midnight. If you work at night, that would tear your day in half. So your page turns in the middle of your sleep, when nothing happens.',
-    steps: ['A meal at 2 at night still counts for the same day.', 'A night shift is listed on the day it ends.', 'Without work hours, the day turns at midnight.'],
+    text: 'For most people a new page starts at midnight. If you are still up then, that would tear your day in half. So your page turns in the middle of your sleep, when nothing happens.',
+    steps: ['A meal at 2 at night still counts for the same day.', 'Work that runs past midnight stays in one piece.', 'Without work hours, the day turns at midnight.'],
   },
   {
     id: 'reminders', group: 'Sleep and work', title: 'Reminders', screens: ['sleep'], open: '/sleep', needs: 'sleep',

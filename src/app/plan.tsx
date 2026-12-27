@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -12,7 +13,7 @@ import type { Db } from '@/lib/db';
 import { GENTLE_AREAS, type GentleArea } from '@/lib/gentle';
 import type { Area } from '@/lib/pain';
 import { DAY_COUNTS, HEART_GOAL, heartWeek, isDone, legDays, LONGEST, planWeek, SPORTS, weekInfo, type DayCount, type KneeSide, type Longest, type Place, type PlanSettings, type Sport } from '@/lib/plan';
-import { loadPlanDay, savePlan } from '@/lib/predator-db';
+import { adaptPlan, loadPlanDay, savePlan } from '@/lib/predator-db';
 
 const DAYS = DAY_COUNTS.map((n) => ({ value: String(n) as `${DayCount}`, label: String(n) }));
 const PLACES: { value: Place; label: string }[] = [
@@ -32,9 +33,13 @@ const EASY_LABEL: Record<GentleArea, string> = { knee: 'Knees', back: 'Lower bac
 /** Each pair does the same job in the plan, so one of the two has to stay. */
 const PAIR_OF: Record<Sport, Sport> = { run: 'swim', swim: 'run', calis: 'climb', climb: 'calis' };
 
-const load = (db: Db) => loadPlanDay(db, today());
+const load = async (db: Db) => {
+  await adaptPlan(db);
+  return loadPlanDay(db, today());
+};
 
 export default function Plan() {
+  const router = useRouter();
   const { db, data, reload } = useLoad(load);
   const [ahead, setAhead] = useState(0);
   const [editing, setEditing] = useState(false);
@@ -43,7 +48,7 @@ export default function Plan() {
   if (!plan || editing) {
     return (
       <Setup
-        plan={plan}
+        plan={data.settings}
         onSave={async (p) => {
           await savePlan(db, p);
           await reload();
@@ -107,6 +112,7 @@ export default function Plan() {
         <T size="small" tone="quiet">The order and the easy fourth week are our own choice. Coaches like easy weeks for getting rid of tiredness, but nobody has proven that they make you stronger.</T>
         <T size="small" tone="quiet">Playing soccer this week? Let the match replace the speed session or a hard run or swim. Log it, and the app ticks that day off.</T>
       </Card>
+      <Button label="My weekly review" onPress={() => router.push('/review')} />
       <Button label="Change my plan" onPress={() => setEditing(true)} />
     </Screen>
   );

@@ -1,5 +1,7 @@
 /** Storage for check-ins, test results and the training plan. */
 import type { Day } from './dates.ts';
+import { activeOn, canReview, LOOK_BACK, withChanges, type ReviewInput } from './adapt.ts';
+import { isReviewed, listAllSwaps, listChanges, reviewOnce } from './adapt-db.ts';
 import { addDays, today, weekOf } from './dates.ts';
 import type { Db } from './db.ts';
 import { getProfile, listActivities, listDiarySince, listSets, listWeighIns } from './db.ts';
@@ -205,9 +207,42 @@ export async function loadScoreInput(db: Db): Promise<ScoreInput | null> {
   };
 }
 
+/** How far back the review and its charts look. */
+export const REVIEW_DAYS = 56;
+
+/** What a review of the weeks before `week` looks at. Null without a plan. */
+export async function loadReviewInput(db: Db, week: Day): Promise<ReviewInput | null> {
+  const plan = await getPlan(db);
+  if (!plan) return null;
+  const since = addDays(week, -REVIEW_DAYS);
+  const [swaps, sets, checkIns, ticks, diary, before] = await Promise.all([
+    listAllSwaps(db, addDays(week, -LOOK_BACK)),
+    listSets(db),
+    listCheckIns(db),
+    listTicks(db, since),
+    listDiarySince(db, since),
+    listChanges(db),
+  ]);
+  return { week, plan, swaps, sets: sets.filter((s) => s.day >= since), checkIns: checkIns.filter((c) => c.day >= since), ticks, diary, before };
+}
+
+/**
+ * Adapts the plan once a week, the first time a training screen opens. All on
+ * the phone, with nothing running in the background. A failed review must never
+ * keep a screen from opening.
+ */
+export async function adaptPlan(db: Db, day: Day = today()): Promise<void> {
+  await reviewOnce(db, async (week) => {
+    const plan = await getPlan(db);
+    if (!plan || !canReview(plan, week) || holdOf(await listSigns(db))) return null;
+    return loadReviewInput(db, week);
+  }, day).catch(() => undefined);
+}
+
 /** What a planned session needs to know about today. */
 export async function loadPlanDay(db: Db, day: Day) {
-  const [plan, checkIns, ticks, activities, diary, signs, sleep] = await Promise.all([
+  const monday = weekOf(day)[0];
+  const [settings, checkIns, ticks, activities, diary, signs, sleep, all, reviewed] = await Promise.all([
     getPlan(db),
     listCheckIns(db),
     listTicks(db, weekOf(day)[0]),
@@ -215,12 +250,21 @@ export async function loadPlanDay(db: Db, day: Day) {
     listDiarySince(db, weekOf(day)[0]),
     listSigns(db),
     loadSleep(db, day, addDays(day, -28)),
+    listChanges(db),
+    isReviewed(db, monday),
   ]);
+  const changes = activeOn(all, day);
   const start = addDays(day, -30);
   const recent = (kind: 'run' | 'swim') =>
     activities.filter((a) => a.kind === kind && a.day >= start && a.day <= today()).map((a) => a.minutes);
   return {
-    plan,
+    /** With the sore spots a review added. */
+    plan: settings && withChanges(settings, changes),
+    /** As you set it yourself. */
+    settings,
+    changes,
+    /** Changes of this week's review, until you have opened it. */
+    news: reviewed && !reviewed.opened ? all.filter((c) => c.week === monday && c.state !== 'off').length : 0,
     checkIns,
     checkIn: checkIns.find((c) => c.day === day) ?? null,
     ticks,

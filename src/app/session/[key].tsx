@@ -16,7 +16,7 @@ import { trim } from '@/lib/numbers';
 import { clearSwaps, listSwaps } from '@/lib/library/swap-db';
 import { PAIN_STOP, type Area } from '@/lib/pain';
 import { isDone, isLowDay, liftHint, speedNote, WEEKS_PER_BLOCK } from '@/lib/plan';
-import { loadPlanDay, tickSession, untickSession } from '@/lib/predator-db';
+import { adaptPlan, loadPlanDay, tickSession, untickSession } from '@/lib/predator-db';
 import { sessionToday } from '@/lib/session-today';
 
 export default function SessionScreen() {
@@ -24,6 +24,7 @@ export default function SessionScreen() {
   const router = useRouter();
   const load = useCallback(
     async (d: Db) => {
+      await adaptPlan(d);
       const [planDay, sets, open, swaps] = await Promise.all([
         loadPlanDay(d, day),
         listSets(d),
@@ -145,6 +146,8 @@ export default function SessionScreen() {
           <T>
             {info?.easy
               ? 'This is your easy week, so there is less to do.'
+              : data.changes.some((c) => c.kind === 'lighter') && !planned.tired
+                ? 'Your battery was low these two weeks, so this week is easier. See “My weekly review”.'
               : sleep.care.tired.length > 0 && !isLowDay(checkIn)
                 ? tiredText(sleep.care)
                 : 'Your battery is low, so there is less to do. A tired body learns less and gets hurt more.'}
@@ -183,6 +186,15 @@ export default function SessionScreen() {
             <T>{`Never put your whole weight on ${plan.kneeSide === 'both' ? 'one bent knee' : `your ${plan.kneeSide} leg with the knee bent`}: no one-leg squats or jumps. In a wall sit, keep your weight on both feet.`}</T>
           ) : null}
           <T size="small" tone="quiet">Pain up to 3 is fine while you train, if it is back to normal the next morning. If not, do less next time.</T>
+        </Card>
+      ) : null}
+      {planned.adapted.length > 0 ? (
+        <Card>
+          <T size="heading">Changed for you</T>
+          {planned.adapted.map(({ from, to }) => (
+            <T key={from.id}>{from.id === to.id ? `${to.name}: one extra set` : `${to.name} instead of ${from.name.toLowerCase()}`}</T>
+          ))}
+          <Button label="See why, or undo it" onPress={() => router.push('/review')} />
         </Card>
       ) : null}
       {built.drills.length > 0 ? (

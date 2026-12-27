@@ -8,9 +8,10 @@
 import { addDays, daysBetween, weekOf, type Day } from './dates.ts';
 import type { TrainingKind } from './calories.ts';
 import { ARMOR, DRILLS, SESSIONS, SWAP, type Dose, type Drill, type SessionKey } from './drills.ts';
-import { EXERCISES } from './library/index.ts';
+import { EXERCISES, possible } from './library/index.ts';
 import { toDrill } from './library/swap.ts';
-import { kinder, whenTired } from './gentle.ts';
+import type { PlanChange } from './adapt.ts';
+import { kinder, ROUGH_WHEN_TIRED, roughFor, whenTired } from './gentle.ts';
 import { sorePlaces, type Area, type CheckIn } from './pain.ts';
 
 export const DAY_COUNTS = [3, 4, 5, 6] as const;
@@ -38,6 +39,9 @@ export type PlanSettings = {
   /** Twice the daily work for neck, back and joints. */
   jointsFirst: boolean;
 };
+
+/** The longest choice is also the one nobody has to make, so it says nothing about how long someone trains. */
+export const sessionLimit = (plan: PlanSettings | null): number | null => (plan && plan.longest < LONGEST[LONGEST.length - 1] ? plan.longest : null);
 
 export type Focus = 'strength' | 'power' | 'engine';
 const ORDER: Focus[] = ['strength', 'power', 'engine'];
@@ -188,6 +192,9 @@ export function isLowDay(checkIn: CheckIn | null): boolean {
 const lighter = (dose: Dose): Dose =>
   'minutes' in dose ? dose : { ...dose, sets: Math.max(1, Math.round(dose.sets * 0.6)) };
 
+/** However well it goes. Ours. */
+const MOST_SETS = 5;
+
 const SHORTEST_RUN = 20;
 const LONGEST_RUN = 120;
 
@@ -225,6 +232,8 @@ export type SessionPlan = {
   /** Kinder exercises that took the place of others. */
   kinder: { from: Drill; to: Drill }[];
   light: boolean;
+  /** Exercises that differ because of the weekly review. The same one twice means an extra set. */
+  adapted: { from: Drill; to: Drill }[];
   /** A speed day whose running and jumping all had to go for sore spots. */
   noSpeed: boolean;
   /** Low energy or short of sleep, so nothing where a clumsy moment hurts. */
@@ -240,10 +249,11 @@ const FAST_BIKE: Drill = { ...toDrill(EXERCISES.bikehard!), name: 'Fast bike bur
 export function buildSession(
   key: SessionKey,
   day: Day,
-  options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[]; easyOn?: Area[]; longest?: Longest; jointsFirst?: boolean; /** Waiting for a doctor, so nothing hard. See signs.ts. */ hold?: boolean; /** Short of sleep, see shifts.ts. */ tired?: boolean; /** Add the slow leg work for sore knees. */ legs?: boolean },
+  options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[]; easyOn?: Area[]; longest?: Longest; jointsFirst?: boolean; /** Waiting for a doctor, so nothing hard. See signs.ts. */ hold?: boolean; /** Short of sleep, see shifts.ts. */ tired?: boolean; /** Add the slow leg work for sore knees. */ legs?: boolean; /** What the weekly review changed, already limited to this day. */ changes?: PlanChange[] },
 ): SessionPlan {
   const tired = isLowDay(options.checkIn) || options.tired === true;
-  const light = options.hold || options.easyWeek || tired;
+  const changes = options.hold ? [] : (options.changes ?? []);
+  const light = options.hold || options.easyWeek || tired || changes.some((c) => c.kind === 'lighter');
   const sore = sorePlaces(options.checkIn);
   const turn = daysBetween('2026-01-01', day);
   const pick = (ids: string[], ahead = 0) => ids[(((turn + ahead) % ids.length) + ids.length) % ids.length];
@@ -257,6 +267,19 @@ export function buildSession(
   const drills: Drill[] = [];
   const leftOut: SessionPlan['leftOut'] = [];
   const changed: SessionPlan['kinder'] = [];
+  const adapted: SessionPlan['adapted'] = [];
+  const rough = [...roughFor(options.easyOn ?? []), ...(tired ? ROUGH_WHEN_TIRED : [])];
+  /** The review's choice for this exercise, unless something today speaks against it. */
+  const review = (now: Drill): { drill: Drill; extra: boolean } => {
+    const change = changes.find((c) => c.what === now.id && (c.to_id !== null || c.kind === 'more'));
+    if (!change) return { drill: now, extra: false };
+    if (change.to_id === null) return { drill: now, extra: true };
+    const to = EXERCISES[change.to_id];
+    if (!to || rough.includes(to.id) || !possible(to, options.place, EXERCISES[now.id]?.gear) || to.loads.some((a) => sore.includes(a))) return { drill: now, extra: false };
+    // Already in this session: only pain is a reason to lose an exercise for it.
+    if (change.kind !== 'spare' && (ids.includes(to.id) || drills.some((d) => d.id === to.id))) return { drill: now, extra: false };
+    return { drill: toDrill(to), extra: change.kind === 'build' };
+  };
   const oddWeek = Math.floor(daysBetween('2026-01-05', day) / 7) % 2 !== 0;
   for (const id of ids) {
     const { everyOther } = DRILLS[id];
@@ -265,10 +288,14 @@ export function buildSession(
     const safe = tired ? whenTired(usual) : usual;
     const kind = safe && kinder(safe, { easyOn: options.easyOn ?? [], sore, place: options.place });
     // A kinder choice for a joint can still be a risky one for a tired head.
-    const swap = kind && tired ? whenTired(kind) : kind;
-    if (!swap) continue;
+    const calmer = kind && tired ? whenTired(kind) : kind;
+    if (!calmer) continue;
+    const { drill: swap, extra } = review(calmer);
     if (options.hold && !CALM.includes(swap.id)) continue;
-    if (drills.some((d) => d.id === swap.id) || ids.some((other) => other !== id && other === swap.id)) continue;
+    if (drills.some((d) => d.id === swap.id) || ids.some((other) => other !== id && other === swap.id)) {
+      if (swap.id !== calmer.id) adapted.push({ from: calmer, to: swap });
+      continue;
+    }
     const areas = swap.loads.filter((a) => sore.includes(a));
     if (areas.length > 0) {
       leftOut.push({ drill: swap, areas });
@@ -280,10 +307,13 @@ export function buildSession(
         : swap.id === 'swimeasy'
           ? { minutes: Math.min(options.longest ?? LONGEST_RUN, swimMinutes(options.recentSwims ?? [], light)) }
           : swap.dose;
-    if (swap.id !== usual.id) changed.push({ from: usual, to: swap });
+    if (calmer.id !== usual.id) changed.push({ from: usual, to: calmer });
+    // On a light day the extra set stays away.
+    const more = extra && !light && 'sets' in dose ? { ...dose, sets: Math.min(MOST_SETS, dose.sets + 1) } : null;
+    if (swap.id !== calmer.id || more) adapted.push({ from: calmer, to: swap });
     if (key === 'speed' && swap.id === 'bikehard') drills.push({ ...FAST_BIKE, dose: light ? lighter(FAST_BIKE.dose) : FAST_BIKE.dose });
     else if (key === 'desk' && 'sets' in dose) drills.push({ ...swap, dose: { ...dose, sets: 1 } });
-    else drills.push({ ...swap, dose: light && key !== 'armor' && key !== 'flow' ? lighter(dose) : dose });
+    else drills.push({ ...swap, dose: more ?? (light && key !== 'armor' && key !== 'flow' ? lighter(dose) : dose) });
   }
   if (options.legs && !options.hold && key !== 'lower') {
     const legs = options.place === 'gym' && (key === 'upper' || key === 'calis') ? SLOW_PRESS : SLOW_SIT;
@@ -297,7 +327,7 @@ export function buildSession(
   // A warm-up with nothing after it is not a session, and neither is a stretch alone.
   const noSpeed = key === 'speed' && !tired && !options.hold && !drills.some((d) => ['sprints', 'hillsprints', 'jumps', 'jumpsup'].includes(d.id));
   const real = drills.some((d) => options.hold || key === 'flow' || key === 'desk' || !EXTRAS.includes(d.id));
-  return { drills: real ? drills : [], leftOut, kinder: changed, light, tired, noSpeed };
+  return { drills: real ? drills : [], leftOut, kinder: changed, adapted, light, tired, noSpeed };
 }
 
 /** Speed grows over the block, so hamstrings can get used to it. */

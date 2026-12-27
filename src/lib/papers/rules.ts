@@ -16,6 +16,7 @@ export const RULES: Rule[] = [
   { area: 'strength', advice: 'Before a heavy barbell exercise, do 6 reps with 40 percent and 6 with 80 percent of your weight.', grade: 'weak', papers: ['warmsets'], but: 'Only the squat and the bench press were tested. We use it for the other barbell exercises too.' },
   { area: 'strength', advice: 'Push one thing for 4 weeks and keep the others alive with one or two sessions a week.', grade: 'weak', papers: ['keep', 'mix'], but: 'Keeping strength with one session is well supported. The order of the 4-week blocks is our choice, and no study tested it.' },
   { area: 'strength', advice: 'Take an easier week every fourth week.', grade: 'opinion', papers: ['deload', 'weekoff'], but: 'Easier means fewer sets. A whole week off made people slightly less strong.' },
+  { area: 'strength', advice: 'Look back once a week and change the plan in small steps, by what you did and how you felt.', grade: 'weak', papers: ['adjust', 'feeling', 'variety'], but: 'Adjusting the weights works about as well as a fixed plan. Changing exercises by a weekly review is our own idea, and nobody tested it.' },
   { area: 'strength', advice: 'Lifting and cardio go together. Jump and sprint when you are fresh.', grade: 'moderate', papers: ['mix'] },
 
   { area: 'stamina', advice: 'Don’t run more than a tenth further than your longest run of the past 30 days.', grade: 'moderate', papers: ['spike'] },
@@ -39,6 +40,7 @@ export const RULES: Rule[] = [
 
   { area: 'food', advice: 'Eat about 1.6 g of protein a day for each kilo you weigh. A bit more helps while you lose weight.', grade: 'strong', papers: ['protein', 'proteinstand'] },
   { area: 'food', advice: 'Treat the calorie target as a first guess, and let your weight trend correct it.', grade: 'strong', papers: ['formula', 'burned', 'foodlog'], but: 'How the app corrects it is our own sum.' },
+  { area: 'food', advice: 'When nobody weighed the food, log your best guess instead of nothing.', grade: 'weak', papers: ['plateguess', 'simplelog'], but: 'What lies on a normal plate in the app is our own estimate.' },
   { area: 'food', advice: 'Lose weight slowly, and never eat far too little for long.', grade: 'moderate', papers: ['deficit', 'lowfuel'] },
   { area: 'food', advice: 'To build muscle, eat only a little more than you burn.', grade: 'weak', papers: ['surplus', 'gainpace'] },
   { area: 'food', advice: 'Creatine, 3 to 5 g a day, is the one supplement with solid proof.', grade: 'strong', papers: ['creatine'], but: 'You don’t need it. Ask your doctor first if you have a kidney problem or take medicine.' },

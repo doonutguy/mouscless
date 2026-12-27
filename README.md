@@ -32,7 +32,7 @@ A training and food diary for your phone. It covers:
 - A day that follows your sleep instead of midnight, so one night shift with its meals and training stays on one day
 - A daily calorie target that follows your training and learns from your weight trend
 
-Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). The daily report is only copied to the clipboard when you tap the button, and it goes nowhere until you paste it. Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account. Use **About you > Backup** to save a copy.
+Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). The daily report is only copied to the clipboard when you tap the button, and it goes nowhere until you paste it. Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account, but only encrypted with your screen lock. Usage reports from Google's barcode reader are switched off. Use **About you > Backup** to save a copy.
 
 ## Get it on your phone
 
@@ -41,6 +41,8 @@ Open the [latest release](https://github.com/doonutguy/mouscless/releases/latest
 ## Publish a new version
 
 Every push to the default branch becomes a release once the tests pass and the app has opened on a simulated phone. That release is what the update button offers. Other branches only build a file to try, under **Actions**. GitHub sets the build number. Raise `version` in `app.json` and `package.json` when people should notice the change. For a big version, write its news in `whats-new/<version>.txt`, one line each. Without that file the button shows the titles of the last changes.
+
+The build stops when the install file has a permission, or a part other apps can open, that is not in `.github/app-can.txt`. If a new feature needs one, add it there.
 
 ## Work on it
 

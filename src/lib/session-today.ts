@@ -30,6 +30,7 @@ export function sessionToday(key: SessionKey, day: Day, data: PlanDay, saved: Sa
     hold: hold !== null,
     tired: sleep.care.tired.length > 0,
     legs: hasLegWork(plan, day, key),
+    changes: data.changes,
   });
   const built = {
     ...planned,
