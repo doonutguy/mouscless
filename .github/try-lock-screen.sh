@@ -21,7 +21,6 @@ adb shell am start -a android.intent.action.VIEW -d 'mouscless://track?kind=run'
 screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
 for _ in $(seq 40); do move 2; screen | grep -qF 'GPS is ready' && break; done
 read -r wide high < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
-adb exec-out screencap -p > screenshots/light.png
 adb shell input tap $((wide / 2)) $((high * 925 / 1000))
 move 30
 adb shell input keyevent SLEEP
@@ -29,9 +28,18 @@ move 30
 adb shell input keyevent WAKEUP
 sleep 2
 bash .github/check-lock-screen.sh; result=$?
-# Opened with a pull, and the light look.
-adb shell input tap $((wide * 428 / 480)) $((high * 304 / 1067)); sleep 2
+adb shell wm dismiss-keyguard
+sleep 2
+adb shell input text 1234
+adb shell input keyevent ENTER
+sleep 2
+adb shell locksettings clear --old 1234
 adb exec-out screencap -p > screenshots/open.png
+adb shell input tap $((wide / 2)) $((high * 925 / 1000))
+sleep 4
+screen | grep -qF 'How hard was it?' || { echo '::error::Not paused after unlocking'; result=1; }
+adb shell cmd notification list | grep -q "$APP|4817" && { echo '::error::Still on the lock screen after the pause'; result=1; }
+adb exec-out screencap -p > screenshots/light.png
 adb shell cmd notification list
 adb logcat -d -v time | grep -E "$APP|AndroidRuntime|NotificationService|RemoteViews" | tail -80 | cut -c1-300
 say() { sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }'; }

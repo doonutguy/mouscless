@@ -341,8 +341,12 @@ move 30
 adb shell input keyevent WAKEUP
 sleep 2
 bash .github/check-lock-screen.sh || fail 'The run is not on the lock screen'
-adb shell locksettings clear --old 1234
 adb shell wm dismiss-keyguard
+sleep 2
+adb shell input text 1234
+adb shell input keyevent ENTER
+sleep 2
+adb shell locksettings clear --old 1234
 sleep 3
 # The running clock keeps the screen busy, so its text can't be read until the pause.
 read -r wide high < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')

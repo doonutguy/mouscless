@@ -93,7 +93,7 @@ jobs:
         if: always()
         run: |
           sudo apt-get install -y imagemagick
-          convert results/published-run.png results/this-run.png +append -resize 700x -quality 40 p.jpg
+          convert results/published-run.png results/this-run.png +append -resize 560x -quality 35 p.jpg
           base64 -w 3500 p.jpg | awk '{ printf "::notice title=runs %02d::%s\n", NR, $0 }' | head -9
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
