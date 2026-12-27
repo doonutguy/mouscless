@@ -46,7 +46,6 @@
       "react-native-health-connect",
       "./plugins/find-claude.js",
       "./plugins/open-asked-screen.js",
-      "./plugins/no-reader-statistics.js",
       [
         "react-native-android-widget",
         {
