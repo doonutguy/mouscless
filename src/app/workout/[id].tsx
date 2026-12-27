@@ -1,5 +1,5 @@
 import { useKeepAwake } from 'expo-keep-awake';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Vibration, View } from 'react-native';
 
@@ -268,14 +268,22 @@ const describeNext = (n: NextSet) => `${n.fresh ? `Next: ${n.name}` : n.name}, s
 /** Counts down, and then up again to show how late it is. Without the bell, the open screen buzzes. */
 function RestClock({ until, buzz }: { until: number; buzz: boolean }) {
   const [now, setNow] = useState(Date.now);
+  const shown = useIsFocused();
+  // Nobody sees it tick while another screen is on top.
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    if (!shown) return;
+    const tick = () => setNow(Date.now());
+    const catchUp = setTimeout(tick, 0);
+    const timer = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(catchUp);
+      clearInterval(timer);
+    };
+  }, [shown]);
+  useEffect(() => {
     const left = until - Date.now();
     const ring = buzz && left > 0 ? setTimeout(() => Vibration.vibrate([0, 300, 150, 300]), left) : undefined;
-    return () => {
-      clearInterval(timer);
-      clearTimeout(ring);
-    };
+    return () => clearTimeout(ring);
   }, [until, buzz]);
   const left = Math.ceil((until - now) / 1000);
   return (

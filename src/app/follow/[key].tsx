@@ -1,5 +1,5 @@
 import { useKeepAwake } from 'expo-keep-awake';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, Vibration, View } from 'react-native';
 
@@ -89,7 +89,7 @@ function Player({ steps, onDone }: { steps: Step[]; onDone: () => Promise<void> 
   }, [running, at, left]);
 
   // Leaving the app or the screen stops the clock and the voice.
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     const listener = AppState.addEventListener('change', (s) => {
       if (s !== 'background') return;
       setRunning(false);
@@ -97,9 +97,10 @@ function Player({ steps, onDone }: { steps: Step[]; onDone: () => Promise<void> 
     });
     return () => {
       listener.remove();
+      setRunning(false);
       hush();
     };
-  }, []);
+  }, []));
 
   if (at === null) {
     return (
