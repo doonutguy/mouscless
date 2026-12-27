@@ -74,6 +74,12 @@ tap_name() {
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
+# Always around noon, whenever GitHub runs this. With work hours set, a day in the
+# diary starts in the middle of the night, so food saved at 1:00 is then on tomorrow's page.
+ahead=$((12 - 10#$(date -u +%H)))
+adb shell cmd alarm set-timezone "Etc/GMT$(printf '%+d' $((-ahead)))"
+[ "$(adb shell date +%H | tr -d '\r')" = "$(date -u -d "$ahead hours" +%H)" ] || fail 'The clock of the phone could not be set to noon'
+
 adb install mouscless.apk || fail 'Install failed'
 adb shell pm grant "$APP" android.permission.CAMERA
 # On a real phone Android asks for this once, with a switch in its settings.
