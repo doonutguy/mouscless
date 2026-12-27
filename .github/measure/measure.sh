@@ -28,11 +28,11 @@ over() {
 }
 
 adb root > /dev/null; sleep 3; adb wait-for-device
+adb shell settings put global hide_error_dialogs 1
 adb shell am force-stop "$APP"
 # The second version is installed over the first one, like on a real phone.
 adb install -r "$apk" > /dev/null || exit 1
 note apk_bytes "$(stat -c %s "$apk")"
-adb shell settings put global hide_error_dialogs 1
 adb shell settings put system screen_off_timeout 1800000
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant "$APP" "android.permission.$p"; done
 adb shell ls "$DATA/mouscless.db" > /dev/null 2>&1 || { adb shell am start -W -n "$APP/.MainActivity" > /dev/null; sleep 15; }

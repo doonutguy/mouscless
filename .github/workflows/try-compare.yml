@@ -1,8 +1,8 @@
-name: Update from 0.10.0, temporary
+name: Compare 0.10.0 with the newest, temporary
 
 on:
   push:
-    paths: ['.github/workflows/try-update.yml']
+    paths: ['.github/workflows/try-compare.yml']
 
 permissions:
   contents: read
@@ -11,7 +11,7 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -30,7 +30,7 @@ jobs:
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: published
+          name: this
           path: new
           run-id: 52044469521
           github-token: ${{ github.token }}
@@ -38,7 +38,7 @@ jobs:
           mkdir -p .github/measure
           cp mine/.github/measure/make-diary.ts .github/measure/
           node .github/measure/make-diary.ts diary.db
-          cp mine/.github/try-update.sh .
+          cp mine/.github/measure/measure.sh .
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -51,4 +51,19 @@ jobs:
           profile: pixel_7
           cores: 4
           ram-size: 4096M
-          script: bash try-update.sh
+          script: |
+            bash measure.sh old old/published.apk diary.db
+            bash measure.sh new new/this.apk diary.db
+      - name: Put both next to each other
+        if: always()
+        run: |
+          awk -F= 'BEGIN { print "| | published | this |\n|---|---|---|" }
+            NR == FNR { old[$1] = $2; next } { print "| " $1 " | " old[$1] " | " $2 " |" }' results/old.txt results/new.txt | tee table.md
+          cat table.md >> "$GITHUB_STEP_SUMMARY"
+          # Also as a note on the run, which can be read without opening its logs.
+          echo "::notice title=How heavy::$(sed 's/%/%25/g' table.md | awk '{ printf "%s%%0A", $0 }')"
+      - if: always()
+        run: |
+          sudo apt-get install -y imagemagick
+          convert results/old-run.png results/new-run.png +append -resize 480x -quality 30 p.jpg
+          base64 -w 3500 p.jpg | awk '{ printf "::notice title=runs %02d::%s\n", NR, $0 }' | head -9
