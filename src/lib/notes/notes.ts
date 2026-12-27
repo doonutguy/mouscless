@@ -124,13 +124,13 @@ export const NOTES: Note[] = [
   },
   {
     id: 'library', group: 'Training', title: 'The exercise library', screens: ['library'], open: '/library',
-    text: 'An encyclopedia of moves that lives on your phone. Every page has the steps and the usual mistakes, and nearly every page has a moving drawing.',
+    text: 'An encyclopedia of moves that lives on your phone. Every page has the steps and the usual mistakes, and nearly every page has a moving drawing or a 3D film.',
     steps: ['Search a name or a body part, like “knee”.', 'Tap a sport to see only that one.'],
   },
   {
     id: 'exercise', group: 'Training', title: 'Reading an exercise page', screens: ['exercise/[id]'],
     text: 'Read it like a recipe: first the steps, then what usually goes wrong, then how much. The end of the page is a ladder, with easier and harder versions.',
-    steps: ['“3 × 8” means 3 rounds of 8.', 'Too hard today? Tap “Can’t do it? Swap it”.'],
+    steps: ['“3 × 8” means 3 rounds of 8.', 'In a 3D film, lime muscles do the main work and orange ones help.', 'Too hard today? Tap “Can’t do it? Swap it”.'],
   },
   {
     id: 'swap', group: 'Training', title: 'Swap an exercise', screens: ['swap/[id]'],

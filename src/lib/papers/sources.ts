@@ -84,6 +84,42 @@ export const PAPERS = {
     limit: '40 trained young men, two exercises, and small differences.',
     url: doi('10.3390/ijerph17186882'), pmcid: 'PMC7558980', licence: 'CC BY',
   },
+  // Which muscles light up in the 3D films (library/clips.ts)
+  deepsquat: {
+    area: 'strength', title: 'Effects of squat training with different depths on lower limb muscle volumes',
+    by: 'Kubo', year: 2019, journal: 'European Journal of Applied Physiology', kind: 'trial', grade: 'weak',
+    finding: 'After 10 weeks of full squats the front of the thigh, the backside and the inner thigh had grown. The hamstrings and the long muscle down the front of the thigh had not.',
+    limit: '17 young men, with a barbell. Full and half squats were compared, bodyweight squats were not.',
+    url: doi('10.1007/s00421-019-04181-y'),
+  },
+  pushupwork: {
+    area: 'strength', title: 'Shoulder electromyography activity during push-up variations: a scoping review',
+    by: 'Kowalski', year: 2021, journal: 'Shoulder & Elbow', kind: 'review', grade: 'moderate',
+    finding: 'In 30 studies the triceps and the chest worked hardest in a normal push-up. The serratus, on the side of the ribs, works too.',
+    limit: 'It measured the electrical signal of five muscles, not growth. The front of the shoulder was not one of them.',
+    url: doi('10.1177/17585732211019373'), pmcid: 'PMC9121296', licence: 'CC BY-NC',
+  },
+  rowwork: {
+    area: 'strength', title: 'Variations in muscle activation levels during traditional latissimus dorsi weight training exercises: An experimental study',
+    by: 'Lehman', year: 2004, journal: 'Dynamic Medicine', kind: 'study', grade: 'weak',
+    finding: 'A seated row worked the middle trapezius and rhomboids harder than a pulldown, and the lats at least as much.',
+    limit: '12 young men held a cable row still for 10 seconds. A dumbbell row was not measured.',
+    url: doi('10.1186/1476-5918-3-4'), pmcid: 'PMC449729',
+  },
+  deadliftwork: {
+    area: 'strength', title: 'Electromyographic activity in deadlift exercise and its variants. A systematic review',
+    by: 'Martín-Fuentes', year: 2020, journal: 'PLOS ONE', kind: 'review', grade: 'weak',
+    finding: 'Deadlifts with nearly straight knees, like the Romanian one, work the back of the thighs hardest. The normal deadlift does more for the front of the thighs and the lower back.',
+    limit: 'Of its 19 studies only two tested the Romanian deadlift, and they measured in different ways.',
+    url: doi('10.1371/journal.pone.0229507'), pmcid: 'PMC7046193', licence: 'CC BY',
+  },
+  pullupwork: {
+    area: 'strength', title: 'Electromyographical Comparison of a Traditional, Suspension Device, and Towel Pull-Up',
+    by: 'Snarr', year: 2017, journal: 'Journal of Human Kinetics', kind: 'study', grade: 'weak',
+    finding: 'In a normal pull-up the lats, the middle trapezius and the back of the shoulder all worked hard, and the biceps less.',
+    limit: 'Only 15 trained people and four muscles. The signal of the shoulder differed a lot from person to person.',
+    url: doi('10.1515/hukin-2017-0068'), pmcid: 'PMC5548150',
+  },
   mix: {
     area: 'strength', title: 'Compatibility of Concurrent Aerobic and Strength Training for Skeletal Muscle Size and Function: An Updated Systematic Review and Meta-Analysis',
     by: 'Schumann', year: 2022, journal: 'Sports Medicine', kind: 'review', grade: 'moderate',

@@ -1,13 +1,15 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
+import { BodyCredit } from '@/components/clip';
+import { Demo, hasDemo } from '@/components/demo';
 import { Amount, describeGear, ExerciseRow, lastTime, LEVEL_LABEL, Mistakes, SPORT_LABEL, Steps } from '@/components/exercise';
-import { Figure } from '@/components/figure';
 import { AREA_LABEL } from '@/components/labels';
 import { Sources } from '@/components/proof';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { listSets, type Db } from '@/lib/db';
 import { amountOf } from '@/lib/library/dose';
+import { filmOf } from '@/lib/library/clips';
 import { easierThan, EXERCISES, goesWith, harderThan } from '@/lib/library/index';
 import { getPlan } from '@/lib/predator-db';
 
@@ -34,7 +36,7 @@ export default function ExerciseScreen() {
       }>
       <Stack.Screen options={{ title: exercise.name }} />
       <Card>
-        {exercise.move ? <Figure id={exercise.move} name={exercise.name} /> : <T tone="quiet">No drawing for this one. It is too small to show with a stick figure.</T>}
+        {hasDemo(exercise) ? <Demo exercise={exercise} full /> : <T tone="quiet">No drawing for this one. It is too small to show with a stick figure.</T>}
       </Card>
       <T>{exercise.works}</T>
       <T size="small" tone="quiet">{`${SPORT_LABEL[exercise.sport]} · ${LEVEL_LABEL[exercise.level]} · ${describeGear(exercise)}`}</T>
@@ -73,7 +75,8 @@ export default function ExerciseScreen() {
           {harder.map((e) => <ExerciseRow key={e.id} exercise={e} />)}
         </Card>
       ) : null}
-      <T size="small" tone="quiet">Written for healthy adults. No coach or physio has checked these guides.</T>
+      <T size="small" tone="quiet">{`Written for healthy adults. No coach or physio has checked these guides${filmOf(exercise.id) ? ' or films' : ''}.`}</T>
+      {filmOf(exercise.id) ? <BodyCredit /> : null}
     </Screen>
   );
 }

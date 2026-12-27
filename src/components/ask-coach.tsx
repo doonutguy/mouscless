@@ -11,7 +11,7 @@ import { CARE } from '@/lib/drills';
 import type { Area } from '@/lib/pain';
 
 import { Amount, ExerciseRow, lastTime, Mistakes, Steps } from './exercise';
-import { Figure } from './figure';
+import { Demo } from './demo';
 import { AREA_LABEL } from './labels';
 import { Sources } from './proof';
 import { Button, Card, Field, T } from './ui';
@@ -166,7 +166,7 @@ function AboutExercise({ reply, sets, place, sore, avoid, onAsk }: Props & { rep
     <>
       {unknownName ? <T bold tone="danger">{`I don’t know “${unknownName}”. The closest thing I know:`}</T> : null}
       <T size="title">{e.name}</T>
-      {e.move && (focus === 'how' || focus === 'mistakes') ? <Figure key={e.id} id={e.move} name={e.name} height={170} /> : null}
+      {focus === 'how' || focus === 'mistakes' ? <Demo exercise={e} size={220} /> : null}
       {body()}
       <View style={{ gap: 8 }}>
         {FOLLOW_UPS.filter(([f]) => f !== focus).map(([f, q]) => <Button key={f} label={q} onPress={() => onAsk(q)} />)}

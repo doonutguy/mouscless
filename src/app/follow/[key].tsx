@@ -3,7 +3,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, Vibration, View } from 'react-native';
 
-import { Figure } from '@/components/figure';
+import { Demo, hasDemo } from '@/components/demo';
 import { Bar, Button, Card, Row, Screen, T, Tick } from '@/components/ui';
 import { colors } from '@/components/theme';
 import { useLoad } from '@/components/use-load';
@@ -124,7 +124,7 @@ function Player({ steps, onDone }: { steps: Step[]; onDone: () => Promise<void> 
       </Screen>
     );
   }
-  const move = EXERCISES[step.drill.id]?.move;
+  const guide = EXERCISES[step.drill.id];
   const working = step.kind === 'work';
   const line = [step.side, step.reps ? `${step.reps} reps` : null, step.sets > 1 ? `Set ${step.set} of ${step.sets}` : null].filter(Boolean).join(' · ');
   return (
@@ -153,7 +153,7 @@ function Player({ steps, onDone }: { steps: Step[]; onDone: () => Promise<void> 
         <T size="title" tone={working ? 'onAccent' : 'text'}>{step.drill.name}</T>
         {line ? <T bold tone={working ? 'onAccent' : 'quiet'}>{line}</T> : null}
       </Card>
-      {move ? <Card><Figure key={move} id={move} name={step.drill.name} height={180} /></Card> : null}
+      {guide && hasDemo(guide) ? <Card><Demo exercise={guide} size={220} /></Card> : null}
       <T>{step.drill.how}</T>
       <T size="small" tone="quiet">Need longer? Tap Pause. Stop at any sharp pain.</T>
       <Tick label="Say it out loud" on={voice === true} onPress={() => setVoice(!voice)} />

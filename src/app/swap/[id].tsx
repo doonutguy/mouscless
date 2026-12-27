@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { REASON_LABEL } from '@/components/exercise';
-import { FigureThumb } from '@/components/figure';
+import { DemoThumb } from '@/components/demo';
 import { AREA_LABEL } from '@/components/labels';
 import { Button, Card, Choice, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
@@ -79,7 +79,7 @@ export default function SwapScreen() {
         return (
           <Card key={exercise.id}>
             <Row>
-              <FigureThumb id={exercise.move} size={76} />
+              <DemoThumb exercise={exercise} size={76} />
               <View style={styles.fill}>
                 <T size="heading">{exercise.name}</T>
                 <T size="small" bold tone="accent">{'minutes' in dose ? `${dose.minutes} min` : `${dose.sets} × ${dose.each}`}</T>

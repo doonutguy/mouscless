@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { ask, EXAMPLES } from '../src/lib/ask.ts';
 import * as store from '../src/lib/db.ts';
 import { ARMOR, CARE, DRILLS, SESSIONS } from '../src/lib/drills.ts';
+import { CLIPS, FILMED_IDS, filmOf, type Clip } from '../src/lib/library/clips.ts';
 import { doseOf } from '../src/lib/library/dose.ts';
 import { draw, poseAt, reach, skeleton, viewOf } from '../src/lib/library/figure.ts';
 import { byName, EXERCISES, goesWith, hurts, LIBRARY, possible, searchLibrary } from '../src/lib/library/index.ts';
@@ -12,6 +14,7 @@ import { applySwaps, findSwaps, REASONS, toDrill, withSwaps } from '../src/lib/l
 import { clearSwaps, listSwaps, saveSwap } from '../src/lib/library/swap-db.ts';
 import { TOPICS } from '../src/lib/library/topics.ts';
 import { AREAS } from '../src/lib/pain.ts';
+import { isSource } from '../src/lib/papers/sources.ts';
 import { openTestDb } from './helpers.ts';
 
 const get = (id: string) => EXERCISES[id] ?? assert.fail(`no exercise ${id}`);
@@ -167,4 +170,30 @@ test('search and pairs', () => {
   assert.ok(searchLibrary('hamstring').length > 2);
   assert.deepEqual(searchLibrary('xyzzy'), []);
   for (const e of LIBRARY) if (e.kind !== 'warm') assert.ok(goesWith(e).list.length > 0, e.id);
+});
+
+test('every film belongs to an exercise and has its files', () => {
+  const folder = new URL('../assets/clips/', import.meta.url);
+  const listed = readFileSync(new URL('../src/components/clip-files.ts', import.meta.url), 'utf8');
+  const used = new Set<string>();
+  for (const id of FILMED_IDS) {
+    get(id);
+    used.add(filmOf(id)!.clip);
+  }
+  const wanted: string[] = [];
+  for (const [id, clip] of Object.entries(CLIPS) as [string, Clip][]) {
+    assert.ok(used.has(id), `${id} is filmed for nothing`);
+    assert.ok(clip.papers.length > 0 && clip.papers.every(isSource), id);
+    wanted.push(`${id}.mp4`, `${id}.webp`, `${id}-thumb.webp`);
+    // See-through only where a main muscle lies under another one.
+    if (clip.deep) wanted.push(`${id}-inside.mp4`, `${id}-inside.webp`);
+    if (clip.wrong) wanted.push(`${id}-wrong.webp`);
+  }
+  assert.deepEqual(readdirSync(folder).sort(), wanted.sort());
+  for (const file of wanted) {
+    assert.ok(listed.includes(`/${file}'`), `run tools/add-clip.py: ${file} is not listed`);
+    // They are part of every full download.
+    assert.ok(statSync(new URL(file, folder)).size < 700_000, `${file} is too big`);
+  }
+  assert.equal(filmOf('toString'), undefined);
 });
