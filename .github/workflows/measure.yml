@@ -78,7 +78,9 @@ jobs:
           profile: pixel_7
           cores: 4
           ram-size: 4096M
+          # Right after the start the simulated phone is busy with itself, and that spoils the first version's numbers.
           script: |
+            sleep 90
             bash .github/measure/measure.sh published built/published.apk diary.db
             bash .github/measure/measure.sh this built/this.apk diary.db
       - name: Put both next to each other

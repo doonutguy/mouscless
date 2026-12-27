@@ -98,7 +98,9 @@ adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 2
 adb shell am force-stop "$APP"
 # How many positions were saved in all, about one a second. Zero means the run never started.
 rm -rf saved; adb pull "$DATA" saved > /dev/null
-note run_points "$(sqlite3 saved/mouscless.db 'SELECT COUNT(*) FROM track_points')"
+points=$(sqlite3 saved/mouscless.db 'SELECT COUNT(*) FROM track_points')
+note run_points "$points"
+[ "${points:-0}" -gt 0 ] || echo "::warning::$name did not record the run, so its numbers for the run mean nothing"
 
 # The widget's refresh, with the app closed. Without a widget on the home screen
 # Android has no number for it, so this measures the start of the task alone.
