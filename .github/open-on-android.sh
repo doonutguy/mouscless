@@ -354,6 +354,15 @@ scroll_to 'text="Run'
 adb exec-out screencap -p > screenshots/today-with-run.png
 echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$((10#$metres)) km."
 
+# The calendar of trained days: today's run is on it, and a finger can pick another day.
+go_to progress
+wait_for 'Days trained'
+scroll_to 'Trained for'
+adb exec-out screencap -p > screenshots/progress.png
+tap 'Calendar: '
+wait_for 'Before your diary began'
+echo '::notice title=Progress::The calendar shows the run, and a tap picks another day.'
+
 # One typed line becomes a workout, and one tap does it again. The rest bell then
 # rings with the app killed, and its button saves the set without opening the app.
 go_to quick

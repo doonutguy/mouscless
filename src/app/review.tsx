@@ -6,7 +6,7 @@ import { ChangeCard } from '@/components/plan-changes';
 import { colors } from '@/components/theme';
 import { Bar, Button, Card, Choice, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
-import { activeOn, canReview, liftHistory, weekCounts, type PlanChange } from '@/lib/adapt';
+import { activeOn, canReview, mainLifts, weekCounts, type PlanChange } from '@/lib/adapt';
 import { listChanges, markOpened, setChange } from '@/lib/adapt-db';
 import { addDays, formatDay, today, weekOf } from '@/lib/dates';
 import type { Db } from '@/lib/db';
@@ -44,11 +44,7 @@ export default function Review() {
   const past = changes.filter((c) => !now.includes(c) && c.state === 'on').reverse();
   const weeks = weekCounts({ ...input, week: addDays(week, 7) }, 6);
   const most = Math.max(1, ...weeks.map((w) => w.planned));
-  const lifts = [...new Set(input.sets.map((s) => s.name))]
-    .map((name) => ({ name, ...liftHistory(input.sets, name) }))
-    .filter((l) => l.points.length >= 2)
-    .sort((a, b) => b.points.length - a.points.length)
-    .slice(0, 6);
+  const lifts = mainLifts(input.sets);
   const shown = lifts.find((l) => l.name === lift) ?? lifts[0];
   const checkIns = input.checkIns;
   const swaps = [...new Set(input.swaps.map((s) => s.from_id))]

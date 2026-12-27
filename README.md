@@ -8,6 +8,7 @@ A training and food diary for your phone. It covers:
 - One typed or spoken line for a whole training ("bench 60 kg 8 8 7, ran 5 km in 27 min"), read by fixed rules on the phone
 - An old workout again with one tap, and a forgotten one closed for you
 - Daily routines that play themselves, with a clock and a voice, and a voice that says each kilometre of a run
+- A calendar of the days you trained, rested or didn't train, with graphs of your training time, scores, lifts, runs, swims, food and sleep
 - A picture of which muscles got enough sets in the last 7 days
 - A short how-to note the first time each screen opens, and all of them to read again under **About you > How the app works**
 - Swimming, running, soccer and other activities
