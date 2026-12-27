@@ -26,8 +26,8 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report, 11 is going easy on sore spots and waiting for a doctor, 12 is work hours and sleep, 13 is foods to avoid, 15 is running music. */
-const SCHEMA_VERSION = 15;
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report, 11 is going easy on sore spots and waiting for a doctor, 12 is work hours and sleep, 13 is foods to avoid, 15 is running music, 16 is the weight of a whole pack. */
+const SCHEMA_VERSION = 16;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
   ['Back squat', 0],
@@ -66,6 +66,7 @@ export async function migrate(db: Db): Promise<void> {
     await createMusicTables(db);
     await createShiftTables(db);
     await addAvoided(db);
+    await addPackWeight(db);
     if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
   await applySchedule(db);
@@ -195,6 +196,11 @@ async function addAvoided(db: Db) {
   await db.execAsync('CREATE TABLE IF NOT EXISTS avoided (what TEXT PRIMARY KEY);');
   const there = await db.getAllAsync<{ name: string }>('PRAGMA table_info(foods)', []);
   if (!there.some((c) => c.name === 'contains')) await db.execAsync('ALTER TABLE foods ADD COLUMN contains TEXT;');
+}
+
+async function addPackWeight(db: Db) {
+  const there = await db.getAllAsync<{ name: string }>('PRAGMA table_info(foods)', []);
+  if (!there.some((c) => c.name === 'pack_g')) await db.execAsync('ALTER TABLE foods ADD COLUMN pack_g REAL;');
 }
 
 async function addKitchen(db: Db) {
@@ -396,7 +402,7 @@ export function finishedTrainings(entries: DiaryEntry[]): Training[] {
 /** Eaten most recently first, then by name. */
 export function listFoods(db: Db) {
   return db.getAllAsync<Food>(
-    `SELECT f.id, f.name, f.per, f.kcal, f.protein_g, f.portion_g, f.barcode, f.contains FROM foods f
+    `SELECT f.id, f.name, f.per, f.kcal, f.protein_g, f.portion_g, f.barcode, f.contains, f.pack_g FROM foods f
      LEFT JOIN food_entries e ON e.food_id = f.id
      GROUP BY f.id ORDER BY MAX(e.id) IS NULL, MAX(e.id) DESC, f.name`,
     [],
@@ -408,16 +414,16 @@ export async function saveFood(db: Db, food: Omit<Food, 'id'> & { id?: number })
   const name = food.name.trim();
   const other = await db.getFirstAsync<{ id: number }>('SELECT id FROM foods WHERE name = ?', [name]);
   if (other && other.id !== food.id) return null;
-  const values = [name, food.per, food.kcal, food.protein_g, food.portion_g, food.barcode, food.contains ?? null];
+  const values = [name, food.per, food.kcal, food.protein_g, food.portion_g, food.barcode, food.contains ?? null, food.pack_g ?? null];
   if (food.id !== undefined) {
-    await db.runAsync('UPDATE foods SET name = ?, per = ?, kcal = ?, protein_g = ?, portion_g = ?, barcode = ?, contains = ? WHERE id = ?', [
+    await db.runAsync('UPDATE foods SET name = ?, per = ?, kcal = ?, protein_g = ?, portion_g = ?, barcode = ?, contains = ?, pack_g = ? WHERE id = ?', [
       ...values,
       food.id,
     ]);
     return { ...food, name, id: food.id };
   }
   const result = await db.runAsync(
-    'INSERT INTO foods (name, per, kcal, protein_g, portion_g, barcode, contains) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO foods (name, per, kcal, protein_g, portion_g, barcode, contains, pack_g) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     values,
   );
   return { ...food, name, id: result.lastInsertRowId };
@@ -574,7 +580,7 @@ const TABLES = {
   sets: ['id', 'workout_id', 'exercise_id', 'weight_kg', 'reps', 'logged_at'],
   activities: ['id', 'day', 'kind', 'minutes', 'effort', 'distance_km', 'sport'],
   measurements: ['day', ...MEASURES],
-  foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g', 'barcode', 'contains'],
+  foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g', 'barcode', 'contains', 'pack_g'],
   food_entries: ['id', 'day', 'food_id', 'name', 'amount', 'unit', 'kcal', 'protein_g'],
   full_days: ['day'],
   checkins: ['day', 'energy', 'sleep_hours'],

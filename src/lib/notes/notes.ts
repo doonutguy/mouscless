@@ -172,7 +172,12 @@ export const NOTES: Note[] = [
   {
     id: 'addfood', group: 'Food', title: 'Add what you ate', screens: ['add-food'], open: '/add-food',
     text: 'It is like a shopping list that remembers. The first time takes a moment, after that your foods are on top.',
-    steps: ['Search first. The food book works without internet.', 'A packet? Tap “Scan a barcode”. Without internet the code waits until you are online.', 'Something of your own? Tap “New food or meal”.'],
+    steps: ['Search first. The food book works without internet.', 'A packet? Tap “Scan a barcode”. The app knows many already. For a new one, take a picture of its label once.', 'Something of your own? Tap “New food or meal”.'],
+  },
+  {
+    id: 'homefood', group: 'Food', title: 'When someone else cooked', screens: ['home-food'], open: '/home-food',
+    text: 'You can’t weigh your mum’s couscous, but you can see the plate. It is like guessing a person’s height: never exact, close enough if you always look the same way.',
+    steps: ['Pick the dish and how big your plate was.', 'Tap + for extra meat, oil or bread. Oil counts most.', 'The app adds it all up.'],
   },
   {
     id: 'recipes', group: 'Food', title: 'What can I cook?', screens: ['recipes'], open: '/recipes',

@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.doonutguy.labelreader'
+version = '1.0.0'
+
+android {
+  namespace "com.doonutguy.labelreader"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Google's text reader with its model inside the app, so it works without
+  // internet. The play-services version would download the model first.
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+}

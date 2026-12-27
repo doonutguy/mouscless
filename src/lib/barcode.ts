@@ -1,12 +1,12 @@
 import { packWarnings, warningsIn, type Warning } from './avoid.ts';
-import type { FoodDraft } from './food.ts';
+import { believable, type FoodDraft } from './food.ts';
 
 /**
  * Open Food Facts, a free food database that anyone can edit. Only the number
  * under the barcode is sent. https://openfoodfacts.github.io/openfoodfacts-server/api
  */
 const PRODUCT_URL = 'https://world.openfoodfacts.org/api/v2/product/';
-const FIELDS = 'product_name,brands,serving_quantity,nutriments,allergens_tags,ingredients_tags,categories_tags';
+const FIELDS = 'product_name,brands,serving_quantity,product_quantity,nutriments,allergens_tags,ingredients_tags,categories_tags';
 const TIMEOUT_MS = 12_000;
 const KJ_PER_KCAL = 4.184;
 
@@ -37,14 +37,19 @@ export function readProduct(barcode: string, answer: any): FoodDraft | null {
     // "Nutella" by "Nutella" needs its name only once.
     .filter((part, i, all) => part && !(i === 0 && all[1]?.toLowerCase().includes(part.toLowerCase())))
     .join(' ');
+  const kcal = inRange(facts['energy-kcal_100g'], 0, 900) ?? (kj === null ? null : Math.round(kj / KJ_PER_KCAL));
+  const protein = inRange(facts.proteins_100g, 0, 100);
+  // Numbers that can't belong together are left empty, because nobody knows which one is wrong.
+  const wrong = kcal !== null && protein !== null && !believable(kcal, protein, inRange(facts.fat_100g, 0, 100), inRange(facts.carbohydrates_100g, 0, 100));
   return {
     name,
     per: '100g',
-    kcal: inRange(facts['energy-kcal_100g'], 0, 900) ?? (kj === null ? null : Math.round(kj / KJ_PER_KCAL)),
-    protein_g: inRange(facts.proteins_100g, 0, 100),
+    kcal: wrong ? null : kcal,
+    protein_g: wrong ? null : protein,
     portion_g: inRange(product.serving_quantity, 1, 5000),
     barcode,
     contains: packWarnings(readContents(product)),
+    pack_g: inRange(product.product_quantity, 1, 5000),
   };
 }
 

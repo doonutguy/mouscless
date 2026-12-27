@@ -46,6 +46,7 @@
       "react-native-health-connect",
       "./plugins/find-claude.js",
       "./plugins/open-asked-screen.js",
+      "./plugins/no-reader-statistics.js",
       [
         "react-native-android-widget",
         {
@@ -74,7 +75,7 @@
       ],
       [
         "expo-camera",
-        { "cameraPermission": "Scan the barcode on a food packet.", "microphonePermission": false, "recordAudioAndroid": false }
+        { "cameraPermission": "Scan the barcode or nutrition label on a food packet.", "microphonePermission": false, "recordAudioAndroid": false }
       ],
       [
         "expo-splash-screen",

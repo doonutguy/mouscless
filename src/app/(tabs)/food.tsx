@@ -74,8 +74,9 @@ export default function FoodScreen() {
         )}
         <Row>
           <Button label="Add food" icon="add" kind="main" onPress={() => router.push({ pathname: '/add-food', params: { day } })} style={styles.fill} />
-          <Button label="What can I cook?" onPress={() => router.push('/recipes')} style={styles.fill} />
+          <Button label="Home cooking" icon="home" onPress={() => router.push({ pathname: '/home-food', params: { day } })} style={styles.fill} />
         </Row>
+        <Button label="What can I cook?" onPress={() => router.push('/recipes')} />
       </Card>
 
       {entries.length > 0 ? (
