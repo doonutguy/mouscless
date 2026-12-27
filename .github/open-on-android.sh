@@ -339,12 +339,15 @@ adb exec-out screencap -p > screenshots/run.png
 adb shell input keyevent SLEEP
 move 30
 adb shell input keyevent WAKEUP
+sleep 2
+bash .github/check-lock-screen.sh || fail 'The run is not on the lock screen'
 adb shell wm dismiss-keyguard
 sleep 3
 # The running clock keeps the screen busy, so its text can't be read until the pause.
 read -r wide high < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 adb shell input tap $((wide / 2)) $((high * 925 / 1000))
 wait_for 'How hard was it?'
+adb shell cmd notification list | grep -q "$APP|4817" && fail 'The run is still on the lock screen after the pause'
 adb exec-out screencap -p > screenshots/run-paused.png
 metres=$(screen | grep -oE '"[0-9]+\.[0-9]{2} km"' | head -1 | tr -d '". km')
 [ "$((10#${metres:-0}))" -ge 25 ] && [ "$((10#$metres))" -le 45 ] || fail "The run should be about 0.33 km, not '$metres' hundredths"

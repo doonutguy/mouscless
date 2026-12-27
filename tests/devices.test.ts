@@ -5,6 +5,7 @@ import * as store from '../src/lib/db.ts';
 import * as devices from '../src/lib/device-db.ts';
 import { appName, kindOfExercise } from '../src/lib/health-map.ts';
 import { parseHeartRate } from '../src/lib/heart.ts';
+import { createRunDisplay, runNumbers, type RunNumbers } from '../src/lib/run-display.ts';
 import { emptyTrack, extendTrack, metresBetween, type TrackPoint } from '../src/lib/track.ts';
 import { openTestDb } from './helpers.ts';
 
@@ -239,4 +240,44 @@ test('a recording without any GPS speed, like a treadmill, keeps its time', asyn
   const open = (await devices.getOpenTrack(db))!;
   assert.equal(await devices.pauseForgotten(db, open, START + devices.FORGOTTEN_MS), true);
   assert.equal((await devices.getOpenTrack(db))!.active_ms, devices.FORGOTTEN_MS);
+});
+
+test('the lock screen shows distance, average, top speed, pace and the last kilometre', () => {
+  const track = extendTrack(emptyTrack(), walk(400, 3), 'run');
+  assert.deepEqual(runNumbers(track, 'Run', 400_000), {
+    kind: 'Run', elapsedMs: 400_000, distance: '1.20', average: '10.8', top: '10.8', pace: '5:33', lastKm: '5:33', speed: '10.8',
+  });
+  const start = runNumbers(emptyTrack(), 'Run', 2000);
+  assert.deepEqual([start.distance, start.average, start.top, start.pace, start.lastKm, start.speed], ['0.00', '–', '–', '–', '–', '–']);
+});
+
+test('the lock screen is updated every ten seconds and keeps up after a restart', async () => {
+  const points = walk(300, 3);
+  const shown: RunNumbers[] = [];
+  let visible = false;
+  const asked: number[] = [];
+  const show = (n: RunNumbers) => (visible ? shown.push(n) > 0 : false);
+  const at = (display: ReturnType<typeof createRunDisplay>, s: number, id = 1) =>
+    display(
+      { id, kind: 'run', name: 'Run', elapsedMs: s * 1000 },
+      async (after) => {
+        asked.push(after);
+        return points.filter((p) => p.at > after && p.at <= START + s * 1000);
+      },
+      START + s * 1000,
+    );
+  const display = createRunDisplay(show);
+  await at(display, 1);
+  visible = true;
+  for (let s = 2; s <= 100; s++) await at(display, s);
+  assert.equal(shown.length, 10, 'at 2, 12, 22 seconds and so on');
+  assert.equal(asked.length, 11, 'nothing is read in between');
+  assert.equal(asked.at(-1), START + 82_000, 'only what is new');
+  const restarted = createRunDisplay(show);
+  await at(restarted, 200);
+  await at(display, 200);
+  assert.deepEqual(shown.at(-1), shown.at(-2));
+  near(Number(shown.at(-1)!.distance), 0.6, 0.02);
+  await at(display, 201, 2);
+  assert.equal(shown.length, 13, 'a new recording shows at once');
 });

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Colours come from the phone, because it decides if a notification is dark or light. -->
+  <style name="RunDisplayNumber" parent="@android:style/TextAppearance.Material.Notification.Title">
+    <item name="android:textSize">20sp</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:fontFeatureSettings">tnum</item>
+  </style>
+  <style name="RunDisplayLabel" parent="@android:style/TextAppearance.Material.Notification">
+    <item name="android:textSize">11sp</item>
+  </style>
+  <style name="RunDisplayCell">
+    <item name="android:layout_width">0dp</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_weight">1</item>
+    <item name="android:orientation">vertical</item>
+  </style>
+  <style name="RunDisplayLine">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:includeFontPadding">false</item>
+  </style>
+</resources>
