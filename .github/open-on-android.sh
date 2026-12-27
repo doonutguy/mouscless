@@ -550,5 +550,69 @@ sleep 5
 adb exec-out screencap -p > screenshots/reminders.png
 adb shell dumpsys alarm | grep -q "NOTIFICATION_EVENT" || fail 'No reminder was planned'
 
+# The phone is lost. First two files go outside the app. The simulated phone has no
+# Google Drive, so they go to Downloads, through the same screen of Android. Then all
+# of the app's data is wiped, like on a new phone, and the backup has to bring it back.
+save_file() {
+  tap "$1"
+  wait_for 'com.google.android.documentsui'
+  wait_for "$2"
+  sleep 2
+  adb exec-out screencap -p > "screenshots/$3"
+  if screen | grep -qF 'text="SAVE"'; then tap 'SAVE"'; else tap 'Save"'; fi
+}
+go_to backup
+wait_for 'Automatic backup'
+adb exec-out screencap -p > screenshots/backup.png
+save_file 'Choose the place' 'mouscless-backup' backup-android-asks.png
+wait_for 'Saved: Today'
+wait_for 'it goes down with the phone'
+scroll_to 'Make the spreadsheet'
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
+save_file 'Make the spreadsheet' 'mouscless-numbers' numbers-android-asks.png
+for _ in $(seq 20); do [ "$(screen | grep -oF 'Saved: Today' | wc -l)" -ge 2 ] && break; sleep 1; done
+adb exec-out screencap -p > screenshots/backup-saved.png
+adb pull /sdcard/Download/mouscless-backup.json.gz . > /dev/null || fail 'The backup is not in Downloads'
+adb pull /sdcard/Download/mouscless-numbers.xlsx . > /dev/null || fail 'The spreadsheet is not in Downloads'
+zcat mouscless-backup.json.gz | jq -e '.tables.food_entries | length > 2' > /dev/null || fail 'The backup misses the food'
+unzip -tq mouscless-numbers.xlsx || fail 'The spreadsheet is damaged'
+unzip -p mouscless-numbers.xlsx 'xl/worksheets/*' | grep -qF 'Almonds' || fail 'The spreadsheet misses the food'
+echo "::notice title=Backup files::The backup is $(stat -c %s mouscless-backup.json.gz) bytes, the spreadsheet $(stat -c %s mouscless-numbers.xlsx)."
+adb shell pm clear "$APP" > /dev/null
+open_app
+wait_for 'Today is your dashboard'
+scroll_to 'I have a backup'
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
+tap 'I have a backup'
+wait_for 'Never lose your diary'
+scroll_to 'Pick my backup'
+adb shell input swipe 500 1500 500 1100 400
+sleep 1
+tap 'Pick my backup'
+wait_for 'mouscless-backup.json.gz, '
+adb exec-out screencap -p > screenshots/pick-backup.png
+tap 'mouscless-backup.json.gz, '
+wait_for 'Replace all'
+adb exec-out screencap -p > screenshots/restore-asks.png
+tap 'Replace all'
+wait_for 'Your diary is back'
+adb exec-out screencap -p > screenshots/restored.png
+# The hidden notes are hidden again, and the app goes on with the same file.
+if screen | grep -qF 'Got it'; then fail 'The backup forgot which notes were hidden'; fi
+for _ in 1 2 3; do adb shell input swipe 500 700 500 1700 300; done
+wait_for 'Saved: Today'
+tap 'Save now'
+sleep 8
+if screen | grep -qE 'did not work|Choose the place again'; then fail 'The restored app can not save to the same file'; fi
+wait_for 'Saved: Today'
+go_to food
+wait_for 'Almonds'
+go_to body
+wait_for 'text="80'
+adb exec-out screencap -p > screenshots/after-restore.png
+echo '::notice title=Lost phone::All data of the app was wiped, and the backup brought the food and the weight back.'
+
 adb shell pidof "$APP" > /dev/null || fail 'The app stopped after the update'
 echo "::notice title=Opened and updated on Android::A food was saved, the app updated itself from build $before to $(installed), and the food was still there."

@@ -5,7 +5,7 @@ import type { Day } from '@/lib/dates';
 
 /**
  * Where you are in each paper. Kept in a small store of its own and not in the
- * diary, so it is not part of a backup.
+ * diary. A backup takes it along: see KEPT in src/devices/backup.ts.
  */
 const KEY = 'study';
 
@@ -31,12 +31,14 @@ function read(saved: string | null): Places {
   }
 }
 
+/** Also after a backup was put back. Losing the bookmark is no reason to keep a paper shut. */
+export const rereadPlaces = () => Storage.getItemAsync(KEY).then((saved) => set(read(saved)), () => set({}));
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (!asked) {
     asked = true;
-    // Losing the bookmark is no reason to keep a paper shut.
-    Storage.getItemAsync(KEY).then((saved) => set(read(saved)), () => set({}));
+    void rereadPlaces();
   }
   return () => void listeners.delete(listener);
 }
