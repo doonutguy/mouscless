@@ -15,7 +15,7 @@ export const RULES: Rule[] = [
   { area: 'strength', advice: 'Rest 2 to 3 minutes between heavy sets.', grade: 'weak', papers: ['rest'], but: 'More than a minute seems enough for muscle size. Longer rests help you lift the same weight again.' },
   { area: 'strength', advice: 'Push one thing for 4 weeks and keep the others alive with one or two sessions a week.', grade: 'weak', papers: ['keep', 'mix'], but: 'Keeping strength with one session is well supported. The order of the 4-week blocks is our choice, and no study tested it.' },
   { area: 'strength', advice: 'Take an easier week every fourth week.', grade: 'opinion', papers: ['deload', 'weekoff'], but: 'Easier means fewer sets. A whole week off made people slightly less strong.' },
-  { area: 'strength', advice: 'Look back once a week and change the plan in small steps, by what you did and how you felt.', grade: 'weak', papers: ['adjust', 'feeling', 'variety'], but: 'Adjusting is at least as good as a fixed plan. How often and by how much is our choice, and nobody tested this app.' },
+  { area: 'strength', advice: 'Look back once a week and change the plan in small steps, by what you did and how you felt.', grade: 'weak', papers: ['adjust', 'feeling', 'variety'], but: 'Adjusting the weights works about as well as a fixed plan. Changing exercises by a weekly review is our own idea, and nobody tested it.' },
   { area: 'strength', advice: 'Lifting and cardio go together. Jump and sprint when you are fresh.', grade: 'moderate', papers: ['mix'] },
 
   { area: 'stamina', advice: 'Don’t run more than a tenth further than your longest run of the past 30 days.', grade: 'moderate', papers: ['spike'] },

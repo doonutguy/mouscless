@@ -101,7 +101,7 @@ export const PAPERS = {
   adjust: {
     area: 'strength', title: 'The Effect of Load and Volume Autoregulation on Muscular Strength and Hypertrophy: A Systematic Review and Meta-Analysis',
     by: 'Hickmott', year: 2022, journal: 'Sports Medicine - Open', kind: 'review', grade: 'moderate',
-    finding: 'Adjusting the weight to how the day goes made people as strong as a fixed plan. Stopping sets before they got very slow gave slightly more strength.',
+    finding: 'Adjusting the weight to how the day goes made people as strong as a fixed plan. Stopping sets before they got very slow gave slightly more strength but slightly less muscle.',
     limit: 'Fifteen studies of experienced lifters. It tested adjusting weights and sets, not a plan that swaps exercises.',
     url: doi('10.1186/s40798-021-00404-9'), pmcid: 'PMC8762534', licence: 'CC BY',
   },
@@ -109,7 +109,7 @@ export const PAPERS = {
     area: 'strength', title: 'Eight-week lat pull-down resistance training with joint instability leads to superior pull-up endurance performance and reduced antagonist coactivation in recreationally active male college students',
     by: 'Li', year: 2025, journal: 'European Journal of Sport Science', kind: 'trial', grade: 'weak',
     finding: 'After 8 weeks of lat pull-downs, the easier cousin of the pull-up, students could do more pull-ups.',
-    limit: 'Only 34 male students and one exercise. There was no group without training.',
+    limit: 'Only 34 male students and one exercise. There was no group without training. The bigger gain came from a wobbly version of the exercise.',
     url: doi('10.1002/ejsc.12243'), pmcid: 'PMC11667758', licence: 'CC BY-NC-ND',
   },
   variety: {
@@ -122,7 +122,7 @@ export const PAPERS = {
   feeling: {
     area: 'strength', title: 'Monitoring the athlete training response: subjective self-reported measures trump commonly used objective measures: a systematic review',
     by: 'Saw', year: 2016, journal: 'British Journal of Sports Medicine', kind: 'review', grade: 'moderate',
-    finding: 'How athletes said they felt showed too much training better than heart rate or blood tests did.',
+    finding: 'How athletes said they felt followed their training load better than heart rate or blood tests did.',
     limit: 'It looked at athletes with tested questionnaires. A single energy score like ours was not tested.',
     url: doi('10.1136/bjsports-2015-094758'), pmcid: 'PMC4789708', licence: 'CC BY-NC',
   },

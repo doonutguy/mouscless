@@ -73,7 +73,8 @@ export const PROOF: Record<ChangeKind, SourceId[]> = {
   build: ['pulldown', 'volume'],
   gear: [],
   like: ['variety', 'motivation'],
-  more: ['volume', 'adjust'],
+  // More sets help in general. That they get a stuck lift moving is our guess, and the card says so.
+  more: ['volume'],
   days: ['keep', 'shorttime'],
 };
 
