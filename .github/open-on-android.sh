@@ -5,6 +5,8 @@
 set -uo pipefail
 APP=com.doonutguy.mouscless
 mkdir -p screenshots
+# Room for the whole walk, so that a failure near its end can still be explained.
+adb logcat -G 16M
 
 screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
 
@@ -12,6 +14,10 @@ fail() {
   adb exec-out screencap -p > screenshots/failed.png
   crash=$(adb logcat -d -b crash | tail -25 | tr '\n' '~' | sed 's/%/%25/g; s/~/%0A/g')
   seen=$(screen | grep -oE '(text|content-desc)="[^"]+"' | tr '\n' ' ' | cut -c1-2500)
+  # What Android itself wrote about the app, its widget and its background jobs. In the log of this step.
+  echo '::group::Android log'
+  adb logcat -d -v time | grep -E "$APP|ReactNative|WM-|AppWidget|JobScheduler|AndroidRuntime|SQLite" | tail -250 | cut -c1-400
+  echo '::endgroup::'
   asked=$(cat server.log 2>/dev/null | tail -5 | tr '\n' '~' | sed 's/%/%25/g; s/~/%0A/g')
   echo "::error title=$1::On screen: $seen%0A$crash%0AUpdate server: $asked"
   exit 1
