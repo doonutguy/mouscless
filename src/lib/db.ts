@@ -68,9 +68,9 @@ export async function migrate(db: Db): Promise<void> {
     await createMusicTables(db);
     await createShiftTables(db);
     await addAvoided(db);
-    await createRepeatTable(db);
     await addPackWeight(db);
     await createAdaptTables(db);
+    await createRepeatTable(db);
     if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
   await applySchedule(db);
