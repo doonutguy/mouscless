@@ -77,6 +77,13 @@ export const PAPERS = {
     limit: 'Only nine studies, and the difference is small.',
     url: doi('10.3389/fspor.2024.1429789'), licence: 'CC BY',
   },
+  warmsets: {
+    area: 'strength', title: 'The Role of Specific Warm-up during Bench Press and Squat Exercises: A Novel Approach',
+    by: 'Ribeiro', year: 2020, journal: 'International Journal of Environmental Research and Public Health', kind: 'trial', grade: 'weak',
+    finding: 'A set of 6 at 80 percent of the training weight prepared people best for squats. For the bench press, 6 at 40 percent and then 6 at 80 percent did. Only the light set was the worst choice.',
+    limit: '40 trained young men, two exercises, and small differences.',
+    url: doi('10.3390/ijerph17186882'), pmcid: 'PMC7558980', licence: 'CC BY',
+  },
   mix: {
     area: 'strength', title: 'Compatibility of Concurrent Aerobic and Strength Training for Skeletal Muscle Size and Function: An Updated Systematic Review and Meta-Analysis',
     by: 'Schumann', year: 2022, journal: 'Sports Medicine', kind: 'review', grade: 'moderate',

@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { ClosedWorkout, closeOldWorkout } from '@/components/closed-workout';
 import { DeviceToday } from '@/components/device-today';
 import { DiaryRow } from '@/components/diary-row';
 import { DayBars, Gauge, Sparkline } from '@/components/gauges';
@@ -33,6 +34,7 @@ import { findRecords } from '@/lib/records';
 async function load(db: Db) {
   const day = today();
   const week = weekOf(day);
+  const closed = await closeOldWorkout(db);
   await adaptPlan(db);
   const [{ profile, weight, entries, target }, open, food, diary, weighIns, sets, planDay, scoreInput] = await Promise.all([
     loadDayTarget(db, day),
@@ -47,6 +49,7 @@ async function load(db: Db) {
   const { recordSets } = findRecords(sets);
   return {
     day,
+    closed,
     profile,
     weight,
     entries,
@@ -68,7 +71,7 @@ export default function Today() {
   const { data, reload } = useLoad(load);
   useAfterNewWeight(reload);
   if (!data) return <Screen top>{null}</Screen>;
-  const { day, profile, weight, entries, open, target, eaten, protein, week, weights, record, planDay, predator, monthAgo } = data;
+  const { day, closed, profile, weight, entries, open, target, eaten, protein, week, weights, record, planDay, predator, monthAgo } = data;
   const minutes = week.reduce((sum, d) => sum + d.minutes, 0);
   return (
     <Screen top>
@@ -77,6 +80,7 @@ export default function Today() {
       </PageTitle>
 
       <UpdateWhenReady />
+      {closed ? <ClosedWorkout closed={closed} onSeen={reload} /> : null}
 
       <Row style={styles.week}>
         {week.map((d) => {

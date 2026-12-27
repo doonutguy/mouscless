@@ -21,6 +21,7 @@ permission android.permission.POST_NOTIFICATIONS
 permission android.permission.READ_APP_BADGE
 permission android.permission.RECEIVE_BOOT_COMPLETED
 permission android.permission.REQUEST_INSTALL_PACKAGES
+permission android.permission.USE_EXACT_ALARM
 permission android.permission.VIBRATE
 permission android.permission.WAKE_LOCK
 permission android.permission.health.READ_DISTANCE

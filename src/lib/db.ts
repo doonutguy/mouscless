@@ -10,6 +10,7 @@ import { ADAPT_TABLES, createAdaptTables } from './adapt-db.ts';
 import { addSwaps } from './library/swap-db.ts';
 import type { Kitchen } from './recipes.ts';
 import type { LoggedSet } from './records.ts';
+import { createRepeatTable } from './repeat-table.ts';
 import { createReportTables } from './report-db.ts';
 import { createMusicTables, MUSIC_TABLES } from './run-music.ts';
 import { applySchedule, createShiftTables, SHIFT_TABLES } from './shift-db.ts';
@@ -27,7 +28,7 @@ export type Db = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report, 11 is going easy on sore spots and waiting for a doctor, 12 is work hours and sleep, 13 is foods to avoid, 15 is running music, 16 is the weight of a whole pack, 18 is the weekly plan review. */
+/** 4 is the predator training system, 5 is recipes and offline use, 6 is devices, 7 is left and right measurements, 8 is swapped exercises, 9 is climbing and the sports in the plan, 10 is the questions for the daily report, 11 is going easy on sore spots and waiting for a doctor, 12 is work hours and sleep, 13 is foods to avoid, 15 is running music, 16 is the weight of a whole pack, 17 is doing a workout again, 18 is the weekly plan review. */
 const SCHEMA_VERSION = 18;
 
 const STARTER_EXERCISES: [name: string, bodyweight: 0 | 1][] = [
@@ -69,6 +70,7 @@ export async function migrate(db: Db): Promise<void> {
     await addAvoided(db);
     await addPackWeight(db);
     await createAdaptTables(db);
+    await createRepeatTable(db);
     if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
   await applySchedule(db);
@@ -580,6 +582,7 @@ const TABLES = {
   exercises: ['id', 'name', 'bodyweight'],
   workouts: ['id', 'day', 'kind', 'started_at', 'minutes', 'effort'],
   sets: ['id', 'workout_id', 'exercise_id', 'weight_kg', 'reps', 'logged_at'],
+  repeats: ['workout_id', 'from_id'],
   activities: ['id', 'day', 'kind', 'minutes', 'effort', 'distance_km', 'sport'],
   measurements: ['day', ...MEASURES],
   foods: ['id', 'name', 'per', 'kcal', 'protein_g', 'portion_g', 'barcode', 'contains', 'pack_g'],
@@ -606,7 +609,7 @@ const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /** Added in version 2. Older backups don't have them. */
 const FOOD_TABLES: TableName[] = ['foods', 'food_entries', 'full_days'];
 /** Added later. A backup without them restores them empty. */
-const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'body_signs', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes', 'swaps', 'coach_questions', 'run_playlists', 'spotify_setup',
+const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'body_signs', 'test_results', 'plan_settings', 'plan_done', 'kitchen', 'waiting_barcodes', 'swaps', 'coach_questions', 'run_playlists', 'spotify_setup', 'repeats',
   ...(Object.keys(ADAPT_TABLES) as (keyof typeof ADAPT_TABLES)[]),
   ...(Object.keys(DEVICE_TABLES) as (keyof typeof DEVICE_TABLES)[]),
   ...(Object.keys(SHIFT_TABLES) as (keyof typeof SHIFT_TABLES)[])];

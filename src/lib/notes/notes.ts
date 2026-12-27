@@ -80,7 +80,22 @@ export const NOTES: Note[] = [
   {
     id: 'workout', group: 'Training', title: 'Write down each set', screens: ['workout/[id]'],
     text: 'A set is one round without stopping, and reps are how often you did the move. The app fills in your last numbers, like a friend who remembers.',
-    steps: ['Do the set, fix the numbers, tap “Save set”.', 'The rest clock starts by itself. Heavy sets need 2 to 3 minutes.', 'All done? Tap “Finish”.'],
+    steps: ['Do the set, fix the numbers, tap “Save set”. The rest clock starts by itself.', 'Tap “Ring when rest is over” once. Then you can lock the phone, and save the next set from the notification.', 'All done? Tap “Finish”. Forgot it? The app closes it for you.'],
+  },
+  {
+    id: 'quick', group: 'Training', title: 'One line for a whole training', screens: ['quick'], open: '/quick',
+    text: 'Like telling a friend what you did, while the friend writes it down. It works without internet, and it never makes up a number you didn’t say.',
+    steps: ['On Train, tap “Say or type what you did”.', 'Look at “What I understood” before you save.', 'Say “yesterday” and it goes to yesterday.'],
+  },
+  {
+    id: 'follow', group: 'Training', title: 'A routine that plays itself', screens: ['follow/[key]'],
+    text: 'Like a video lesson, but made from your own list for today. The phone counts and talks, you only move.',
+    steps: ['Open a loosening-up routine and tap “Play it”.', 'Lay the phone down. “Say it out loud” switches the voice on or off.', 'At the end it ticks the routine off by itself.'],
+  },
+  {
+    id: 'muscles', group: 'Training', title: 'Which muscles got their share', screens: ['records'], open: '/records',
+    text: 'Like watering plants: the bright ones had enough this week, the dark ones are still dry. It is about sets, not about how sore or rested you are.',
+    steps: ['Look at “Muscles, last 7 days” on Records.', 'Dark for weeks? Pick an exercise for it next time.'],
   },
   {
     id: 'activity', group: 'Training', title: 'Log a sport', screens: ['activity'],

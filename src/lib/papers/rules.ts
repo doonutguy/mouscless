@@ -13,6 +13,7 @@ export type Rule = {
 export const RULES: Rule[] = [
   { area: 'strength', advice: 'Lift heavy for 2 or 3 sets, at least twice a week, and stop with a few good reps left.', grade: 'strong', papers: ['acsm', 'failure', 'volume'] },
   { area: 'strength', advice: 'Rest 2 to 3 minutes between heavy sets.', grade: 'weak', papers: ['rest'], but: 'More than a minute seems enough for muscle size. Longer rests help you lift the same weight again.' },
+  { area: 'strength', advice: 'Before a heavy barbell exercise, do 6 reps with 40 percent and 6 with 80 percent of your weight.', grade: 'weak', papers: ['warmsets'], but: 'Only the squat and the bench press were tested. We use it for the other barbell exercises too.' },
   { area: 'strength', advice: 'Push one thing for 4 weeks and keep the others alive with one or two sessions a week.', grade: 'weak', papers: ['keep', 'mix'], but: 'Keeping strength with one session is well supported. The order of the 4-week blocks is our choice, and no study tested it.' },
   { area: 'strength', advice: 'Take an easier week every fourth week.', grade: 'opinion', papers: ['deload', 'weekoff'], but: 'Easier means fewer sets. A whole week off made people slightly less strong.' },
   { area: 'strength', advice: 'Look back once a week and change the plan in small steps, by what you did and how you felt.', grade: 'weak', papers: ['adjust', 'feeling', 'variety'], but: 'Adjusting the weights works about as well as a fixed plan. Changing exercises by a weekly review is our own idea, and nobody tested it.' },
