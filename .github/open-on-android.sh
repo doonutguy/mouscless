@@ -171,7 +171,7 @@ tap 'All of it'
 wait_for 'text="162"'
 adb exec-out screencap -p > screenshots/how-much.png
 tap 'Add to today'
-wait_for 'Yopro'
+wait_for 'YoPro'
 
 # A packet nobody knows. The camera sees no label here, so it has to say so. Then
 # a photo of one has to give 61 calories and 9.1 g, not the numbers for the bottle.
