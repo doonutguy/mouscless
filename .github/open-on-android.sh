@@ -13,7 +13,8 @@ screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
 # What Android itself wrote about the app, its widget and its background jobs. In the log of this step.
 android_log() {
   echo '::group::Android log'
-  adb logcat -d -v time | grep -E "$APP|ReactNative|WM-|AppWidget|JobScheduler|AndroidRuntime|SQLite" | tail -250 | cut -c1-400
+  adb logcat -d -v time | grep -E "$APP|TaskService|ReactNative|WM-|AppWidget|JobScheduler|AndroidRuntime|SQLite" |
+    grep -vE "RuntimeInit uid 2000|default boot image|lock profiling|uiautomator|Shutting down VM" | tail -250 | cut -c1-400
   echo '::endgroup::'
 }
 
