@@ -592,9 +592,10 @@ scroll_to 'content-desc="Pick my backup"'
 adb shell input swipe 500 1500 500 1100 400
 sleep 1
 tap 'Pick my backup"'
-wait_for 'mouscless-backup.json.gz, '
+wait_for 'text="mouscless-backup.json.gz"'
 adb exec-out screencap -p > screenshots/pick-backup.png
-tap 'mouscless-backup.json.gz, '
+# The name under the picture. The picture itself would only preview the file.
+tap 'mouscless-backup.json.gz"'
 scroll_to 'Replace all'
 adb shell input swipe 500 1500 500 1200 400
 sleep 1
