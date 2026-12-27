@@ -58,6 +58,11 @@ export const NOTES: Note[] = [
     steps: ['First come a few health questions, like the check before a flight.', 'Every fourth week is easy, so you shake off tiredness. Look ahead with “Week after”.', 'Life changed? Tap “Change my plan”.'],
   },
   {
+    id: 'review', group: 'Training', title: 'A plan that adapts', screens: ['review'], open: '/review',
+    text: 'Like a tailor who takes in your suit while you get fitter. Once a week I look at your workouts, swaps, pain and energy, and change the plan in small steps.',
+    steps: ['Swapping an exercise? Tap the honest reason. “Too hard” builds you up, “It hurts” goes gentler.', 'Don’t like a change? Tap “Undo this change”.', 'Check in most days, or I am guessing.'],
+  },
+  {
     id: 'gentle', group: 'Training', title: 'Go easy on a sore spot', screens: ['plan'], open: '/plan', needs: 'gentle',
     text: 'Like taking the smooth road because one tire is weak: you still get there. Tick a spot that hurts often, and the plan picks kinder exercises for it every day.',
     steps: ['Tap “Change my plan”, then look for “Go easy on”.', 'Tick “Joints that don’t hurt” to double the daily joint work.', 'This is not a treatment. Pain that stays needs a doctor or physio.'],

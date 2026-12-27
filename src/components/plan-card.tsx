@@ -7,6 +7,7 @@ import { isDone, planWeek, weekInfo } from '@/lib/plan';
 import type { loadPlanDay } from '@/lib/predator-db';
 
 import { Icon, IconTile, type IconName } from './icon';
+import { NewReview } from './plan-changes';
 import { FOCUS_LABEL } from './labels';
 import { colors, KIND_COLOR } from './theme';
 import { Button, Card, Row, T } from './ui';
@@ -42,6 +43,7 @@ export function PlanCard({ data, day }: { data: PlanDay; day: Day }) {
       ) : (
         <T>Rest day. Muscles grow while you rest, like bread rising after the kneading.</T>
       )}
+      {data.news > 0 ? <NewReview /> : null}
       {session === 'flow' ? null : <SessionRow session="armor" day={day} done={isDone('armor', day, ticks, diary)} />}
     </Card>
   );
