@@ -1,0 +1,55 @@
+name: Lock screen, temporary
+
+on:
+  push:
+    paths: ['.github/try-lock-screen.sh', '.github/workflows/lock-screen.yml', 'modules/run-display/**']
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci --ignore-scripts && npm run postinstall
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+        working-directory: android
+      - run: mv android/app/build/outputs/apk/release/app-release.apk mouscless.apk
+      - run: sudo apt-get install -y tesseract-ocr imagemagick
+      - name: Let the simulated phone use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          script: bash .github/try-lock-screen.sh
+      - if: always()
+        run: |
+          convert screenshots/run-lock-screen.png -resize 480x -quality 45 p.jpg
+          base64 -w 3500 p.jpg | awk '{ printf "::notice title=run-lock-screen %02d::%s\n", NR, $0 }' | head -10
+      - if: always()
+        run: |
+          convert screenshots/open.png -resize 480x -quality 45 p.jpg
+          base64 -w 3500 p.jpg | awk '{ printf "::notice title=open %02d::%s\n", NR, $0 }' | head -10
+      - if: always()
+        run: |
+          convert screenshots/light.png -resize 480x -quality 45 p.jpg
+          base64 -w 3500 p.jpg | awk '{ printf "::notice title=light %02d::%s\n", NR, $0 }' | head -10
