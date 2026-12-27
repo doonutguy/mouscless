@@ -56,6 +56,7 @@ export default function WorkoutScreen() {
               easyOn: day.plan?.easyOn,
               tired: day.sleep.care.tired.length > 0,
               legs: hasLegWork(day.plan, planned.day, planned.session),
+              changes: day.changes,
               longest: day.plan?.longest,
               hold: day.hold !== null,
             })

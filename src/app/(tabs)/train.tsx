@@ -14,7 +14,7 @@ import { minutesByDay } from '@/components/week';
 import { formatDay, today, weekOf } from '@/lib/dates';
 import { getOpenWorkout, listDiary, listDiarySince, startWorkout, type Db, type DiaryEntry } from '@/lib/db';
 import { trim } from '@/lib/numbers';
-import { loadPlanDay } from '@/lib/predator-db';
+import { adaptPlan, loadPlanDay } from '@/lib/predator-db';
 
 const PAGE = 30;
 const SPORTS = [
@@ -32,6 +32,7 @@ export default function Train() {
     async (d: Db) => {
       const day = today();
       const week = weekOf(day);
+      await adaptPlan(d);
       const [entries, open, recent, plan] = await Promise.all([
         listDiary(d, limit),
         getOpenWorkout(d),
