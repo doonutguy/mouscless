@@ -13,22 +13,23 @@ import { addDays, calendarDay, formatDay, formatLongDay, today } from '@/lib/dat
 import type { Db } from '@/lib/db';
 import type { SourceId } from '@/lib/library/sources';
 import { trim } from '@/lib/numbers';
+import { sessionLimit } from '@/lib/plan';
 import { getPlan, listSigns } from '@/lib/predator-db';
 import { getReminders, loadSleep, saveReminders } from '@/lib/shift-db';
 import { holdOf } from '@/lib/signs';
-import { anyReminder, clock, dayInOrder, dayTurn, GENTLE, hoursAhead, nightAhead, nightsNear, NO_REMINDERS, planDay, SERGEANT, sleepBefore, workOn, type DayPlan, type ReminderSettings, type Schedule, type WorkHours } from '@/lib/shifts';
+import { anyReminder, clock, dayInOrder, dayTurn, GENTLE, hoursAhead, MOST_A_DAY, nightAhead, nightsNear, NO_REMINDERS, planDay, remindersFor, SERGEANT, sleepBefore, workOn, type DayPlan, type Reminder, type ReminderSettings, type Schedule, type WorkHours } from '@/lib/shifts';
 
 const load = async (db: Db) => {
   const day = today();
   const [sleep, reminders, signs, training] = await Promise.all([loadSleep(db, day, addDays(day, -27)), getReminders(db), listSigns(db), getPlan(db)]);
-  return { day, ...sleep, reminders, training, hold: holdOf(signs) !== null };
+  return { day, ...sleep, reminders, training, hold: holdOf(signs) !== null, emergency: !!holdOf(signs)?.emergency };
 };
 
 export default function SleepScreen() {
   const router = useRouter();
   const { db, data, reload } = useLoad(load);
   if (!data) return <Screen>{null}</Screen>;
-  const { day, schedule, nights, care, reminders, training, hold } = data;
+  const { day, schedule, nights, care, reminders, training, hold, emergency } = data;
   if (!schedule) {
     return (
       <Screen>
@@ -47,6 +48,8 @@ export default function SleepScreen() {
   // Further away, the list only says why a bedtime in it moves.
   const moves = firstNight ? undefined : week.find((p) => nightAhead(schedule, p.day));
   const newHours = firstNight ? null : hoursAhead(schedule, day);
+  const after = addDays(day, 1);
+  const tomorrow = remindersFor(schedule, emergency ? { ...reminders, desk: false } : reminders, [after], hold || trainingOn(training, after).rest || !training ? [] : [after], new Date(0), sessionLimit(training));
   return (
     <Screen>
       <Card bright>
@@ -103,13 +106,15 @@ export default function SleepScreen() {
         {care.last === null ? <Button label="Check in" icon="energy" onPress={() => router.push('/checkin')} /> : null}
       </Card>
 
-      <ReminderCard db={db} saved={reminders} onSaved={reload} />
+      <ReminderCard db={db} saved={reminders} next={tomorrow} onSaved={reload} />
       {nightsNear(schedule, day) ? <NightCard /> : null}
       <Button label="My daily blocks" icon="timer" onPress={() => router.push('/blocks')} />
       <Button label="Change work and sleep hours" onPress={() => router.push('/work-hours')} />
     </Screen>
   );
 }
+
+const formatClock = (at: Date) => clock(at.getHours() * 60 + at.getMinutes());
 
 function NewHoursCard({ hours }: { hours: WorkHours }) {
   const off = hours.weekdays.length === 0;
@@ -143,33 +148,30 @@ function ChangeCard({ schedule, first }: { schedule: Schedule; first: DayPlan })
   );
 }
 
-const STAND = [
-  { value: '0', label: 'Off' },
-  { value: '30', label: '30 min' },
-  { value: '45', label: '45 min' },
-  { value: '60', label: '60 min' },
-] as const;
 const MODES = [
   { value: 'off', label: 'Off' },
   { value: 'gentle', label: 'Gentle' },
   { value: 'strict', label: 'Drill sergeant' },
 ] as const;
 const PRESET = { off: NO_REMINDERS, gentle: GENTLE, strict: SERGEANT };
-const SWITCHES: { key: 'up' | 'train' | 'coffee' | 'bed' | 'blocks'; label: string }[] = [
-  { key: 'up', label: 'Wake up and check in' },
-  { key: 'train', label: 'Train, on days in your plan' },
-  { key: 'coffee', label: 'Last coffee' },
+/** In the order they win a place, on a day without a night shift. */
+const SWITCHES: { key: Exclude<keyof ReminderSettings, 'strict'>; label: string }[] = [
   { key: 'bed', label: 'Bedtime' },
+  { key: 'train', label: 'Train, on days in your plan' },
   { key: 'blocks', label: 'Protected time' },
+  { key: 'desk', label: 'Desk break, halfway through work' },
+  { key: 'coffee', label: 'Last coffee' },
+  { key: 'up', label: 'Wake up and check in' },
 ];
+const SHORT: Record<Reminder['kind'], string> = { bed: 'bedtime', train: 'training', block: 'protected time', desk: 'desk break', coffee: 'last coffee', up: 'check-in' };
 
-function ReminderCard({ db, saved, onSaved }: { db: Db; saved: ReminderSettings; onSaved: () => Promise<void> }) {
+function ReminderCard({ db, saved, next, onSaved }: { db: Db; saved: ReminderSettings; /** Those of tomorrow, as an example. */ next: Reminder[]; onSaved: () => Promise<void> }) {
   const [blocked, setBlocked] = useState(false);
   const on = anyReminder(saved);
-  const change = async (next: ReminderSettings) => {
-    if (anyReminder(next) && !(await askForReminders())) return setBlocked(true);
+  const change = async (wanted: ReminderSettings) => {
+    if (anyReminder(wanted) && !(await askForReminders())) return setBlocked(true);
     setBlocked(false);
-    await saveReminders(db, next);
+    await saveReminders(db, wanted);
     await onSaved();
     await planReminders(db);
   };
@@ -179,6 +181,8 @@ function ReminderCard({ db, saved, onSaved }: { db: Db; saved: ReminderSettings;
       <Choice label="How strict?" options={MODES} value={!on ? 'off' : saved.strict ? 'strict' : 'gentle'} onChange={(m) => change(PRESET[m])} />
       {on ? (
         <>
+          <T>{`At most ${MOST_A_DAY} a day. When more are on, the ones higher in this list go first. On night shifts, coffee goes before the desk break.`}</T>
+          <T bold tone="accent">{`Tomorrow: ${next.length > 0 ? next.map((r) => `${formatClock(r.at)} ${r.name ?? SHORT[r.kind]}`).join(', ') : 'none'}`}</T>
           {SWITCHES.map(({ key, label }) => (
             <Pressable
               key={key}
@@ -191,7 +195,6 @@ function ReminderCard({ db, saved, onSaved }: { db: Db; saved: ReminderSettings;
               {saved[key] ? <Icon name="check" color={colors.background} size={22} /> : null}
             </Pressable>
           ))}
-          <Choice label="Stand up at work, every" options={STAND} value={(STAND.find((o) => Number(o.value) === saved.stand_min) ?? STAND[0]).value} onChange={(v) => change({ ...saved, stand_min: Number(v) })} />
         </>
       ) : null}
       {blocked ? (
@@ -200,7 +203,7 @@ function ReminderCard({ db, saved, onSaved }: { db: Db; saved: ReminderSettings;
           <Button label="Open app settings" onPress={() => Linking.openSettings()} />
         </>
       ) : (
-        <T size="small" tone="quiet">Silent during your planned sleep. Too much? Turn it down to Gentle any time. They work without internet, and Android can be some minutes late, so keep your alarm clock for waking up. Open the app at least once a week, or they stop.</T>
+        <T size="small" tone="quiet">Silent during your planned sleep. They work without internet, and Android can be some minutes late, so keep your alarm clock for waking up. Open the app at least once a week, or they stop.</T>
       )}
     </Card>
   );
