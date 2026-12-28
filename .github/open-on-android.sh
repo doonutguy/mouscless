@@ -193,7 +193,14 @@ wait_for 'YoPro'
 # A packet nobody knows. The camera sees no label here, so it has to say so. Then
 # a photo of one has to give 61 calories and 9.1 g, not the numbers for the bottle.
 adb push .github/label.jpg /sdcard/Download/label.jpg > /dev/null
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/label.jpg > /dev/null
+# Android's file screen only shows files that Android has listed, and doesn't look again
+# while it is open. Once in a while the first scan misses the file.
+for _ in $(seq 10); do
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/label.jpg > /dev/null
+  sleep 2
+  adb shell content query --uri content://media/external/file --projection _display_name | grep -qF 'label.jpg' && listed=1 && break
+done
+[ -n "${listed:-}" ] || fail 'Android did not list the photo of the label'
 tap 'Add food'
 wait_for 'Search your foods'
 type_barcode 2000000000008
