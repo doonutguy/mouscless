@@ -1,7 +1,7 @@
 import { useIsFocused } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, AppState, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { CLIPS, type Clip as About, type ClipId } from '@/lib/library/clips';
 
@@ -25,6 +25,7 @@ export function Clip({ id, name, note, size, full = false }: { id: ClipId; name:
   const [paused, setPaused] = useState(false);
   const [slow, setSlow] = useState(false);
   const [still, setStill] = useState<boolean | null>(null);
+  const seen = useIsSeen();
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setStill, () => setStill(false));
   }, []);
@@ -50,7 +51,7 @@ export function Clip({ id, name, note, size, full = false }: { id: ClipId; name:
           onPress={() => setPaused(!paused)}
           style={frame}>
           <Image source={picture} style={styles.fill} />
-          <Film key={film} source={film} paused={paused} slow={slow} />
+          {seen ? <Film key={film} source={film} paused={paused} slow={slow} /> : null}
         </Pressable>
       ) : (
         <View accessible accessibilityRole="image" accessibilityLabel={label} style={frame}>
@@ -78,9 +79,19 @@ export function Clip({ id, name, note, size, full = false }: { id: ClipId; name:
   );
 }
 
+/** False under another screen, and while the app is in the background or the phone is locked. */
+function useIsSeen() {
+  const focused = useIsFocused();
+  const [open, setOpen] = useState(AppState.currentState !== 'background');
+  useEffect(() => {
+    const watch = AppState.addEventListener('change', (now) => setOpen(now !== 'background'));
+    return () => watch.remove();
+  }, []);
+  return focused && open;
+}
+
+/** Only there while somebody can see it: a paused player still costs battery. */
 function Film({ source, paused, slow }: { source: number; paused: boolean; slow: boolean }) {
-  // A screen under another one stays alive, and would go on playing for nobody.
-  const seen = useIsFocused();
   const player = useVideoPlayer(source, (p) => {
     p.loop = true;
     p.muted = true;
@@ -92,9 +103,9 @@ function Film({ source, paused, slow }: { source: number; paused: boolean; slow:
     player.playbackRate = slow ? SLOW : 1;
   }, [player, slow]);
   useEffect(() => {
-    if (seen && !paused) player.play();
-    else player.pause();
-  }, [player, seen, paused]);
+    if (paused) player.pause();
+    else player.play();
+  }, [player, paused]);
   return <VideoView player={player} nativeControls={false} surfaceType="textureView" contentFit="cover" style={styles.film} pointerEvents="none" />;
 }
 
