@@ -30,9 +30,11 @@ A training and food diary for your phone. It covers:
 - A sleep plan around your work hours, also for night shifts and changes of shift: when to sleep, train and have the last coffee, with optional reminders, from gentle to drill sergeant
 - Daily blocks, such as a side job or a call: they get a spot around sleep, work and training, and a protected one is never moved for training
 - A day that follows your sleep instead of midnight, so one night shift with its meals and training stays on one day
+- A backup that makes itself about once a day in a place you pick, such as Google Drive, and brings everything back on a new phone
+- Your numbers as a spreadsheet next to it, one line for every day, for your own graphs
 - A daily calorie target that follows your training and learns from your weight trend
 
-Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). The daily report is only copied to the clipboard when you tap the button, and it goes nowhere until you paste it. Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account, but only encrypted with your screen lock. Usage reports from Google's barcode reader are switched off. Use **About you > Backup** to save a copy.
+Built with Expo SDK 58 for Android first, sized for the Xiaomi 13. The diary is stored on the phone, and the app has no server. Scanning a barcode sends its number, and nothing else from your diary, to [Open Food Facts](https://world.openfoodfacts.org). The daily report is only copied to the clipboard when you tap the button, and it goes nowhere until you paste it. Looking for an update asks GitHub for the newest version number and sends nothing from your diary. Android's own backup may copy it to your Google account, but only encrypted with your screen lock. Usage reports from Google's barcode reader are switched off. Under **About you > Backup** you pick one file, for example in Google Drive. The app may write to that file only, and the app that owns the place does the uploading. The backup is not encrypted, so keep it somewhere only you can open.
 
 ## Get it on your phone
 
@@ -65,6 +67,7 @@ npm test
 | --- | --- |
 | `src/app` | Screens. Each file is one screen. |
 | `src/components` | Shared buttons, fields, colours and the chart |
+| `modules/outside-file` | One file outside the app, picked in Android's own file screen. The backup and the spreadsheet use it, see `src/devices/backup.ts`. |
 | `modules/spotify-remote` | The line to the Spotify app, for running music. |
 | `src/devices` | Health Connect, Bluetooth and GPS. The `.web.ts` files are stand-ins for the browser. |
 | `src/lib` | Storage, PR rules, calorie sums, starter foods. No screen code. |

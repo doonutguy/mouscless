@@ -1,6 +1,4 @@
-import { File, Paths } from 'expo-file-system';
 import { useRouter } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -11,7 +9,7 @@ import { WidgetCard } from '@/components/widget-card';
 import { useLoad } from '@/components/use-load';
 import { tooLightToLose, type Goal, type Movement, type Profile, type Sex } from '@/lib/calories';
 import { today } from '@/lib/dates';
-import { exportBackup, getAvoided, getProfile, listWeighIns, readBackup, restoreBackup, saveProfile, type Db } from '@/lib/db';
+import { getAvoided, getProfile, listWeighIns, saveProfile, type Db } from '@/lib/db';
 import { parseInRange, trim } from '@/lib/numbers';
 
 const SEXES: { value: Sex; label: string }[] = [
@@ -35,23 +33,16 @@ const load = async (db: Db) => ({ profile: await getProfile(db), avoid: await ge
 export default function Settings() {
   const { db, data, reload } = useLoad(load);
   const router = useRouter();
-  const [restored, setRestored] = useState(0);
   if (!data) return <Screen>{null}</Screen>;
   return (
     <Screen>
       <Button label="Work and sleep hours" icon="bed" onPress={() => router.push('/work-hours')} />
-      <ProfileForm key={restored} db={db} profile={data.profile} weight={data.weight} />
+      <ProfileForm key={JSON.stringify(data.profile)} db={db} profile={data.profile} weight={data.weight} />
       <AvoidCard db={db} avoid={data.avoid} onChange={reload} />
       <Button label="Devices" icon="watch" onPress={() => router.push('/devices')} />
       <WidgetCard />
       <Button label="The proof behind the advice" onPress={() => router.push('/proof')} />
-      <BackupCard
-        db={db}
-        onRestored={async () => {
-          await reload();
-          setRestored(restored + 1);
-        }}
-      />
+      <Button label="Backup" icon="lock" onPress={() => router.push('/backup')} />
       <Button label="How the app works" onPress={() => router.push('/guide')} />
       <UpdateCard />
     </Screen>
@@ -92,66 +83,6 @@ function ProfileForm({ db, profile, weight }: { db: Db; profile: Profile | null;
       <Choice label="Goal" options={GOALS} value={goal} onChange={setGoal} />
       {problem ? <T tone="danger" accessibilityLiveRegion="polite">{problem}</T> : null}
       <Button label="Save" kind="main" onPress={save} />
-    </Card>
-  );
-}
-
-function BackupCard({ db, onRestored }: { db: Db; onRestored: () => Promise<void> }) {
-  const [picked, setPicked] = useState<ReturnType<typeof readBackup> | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-
-  const attempt = async (task: () => Promise<void>) => {
-    setMessage(null);
-    try {
-      await task();
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  const makeBackup = () =>
-    attempt(async () => {
-      const file = new File(Paths.cache, `mouscless-${today()}.json`);
-      file.create({ overwrite: true });
-      file.write(await exportBackup(db));
-      await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Save your backup' });
-    });
-
-  const pickBackup = () =>
-    attempt(async () => {
-      const choice = await File.pickFileAsync();
-      if (choice.canceled) return;
-      setPicked(readBackup(await choice.result.text()));
-    });
-
-  const restore = () =>
-    attempt(async () => {
-      if (!picked) return;
-      await restoreBackup(db, picked);
-      setPicked(null);
-      await onRestored();
-      setMessage('Your backup is back in the app.');
-    });
-
-  return (
-    <Card>
-      <T size="heading">Backup</T>
-      <T tone="quiet">Your diary is stored on this phone. Save a copy somewhere else, such as Google Drive, in case you lose it.</T>
-      {picked ? (
-        <>
-          <T>{`This backup has ${picked.tables.workouts.length} workouts, ${picked.tables.activities.length} other activities and ${picked.tables.food_entries.length} food entries. Restoring replaces everything in the app now.`}</T>
-          <Row>
-            <Button label="Cancel" onPress={() => setPicked(null)} style={styles.fill} />
-            <Button label="Replace all" kind="danger" onPress={restore} style={styles.fill} />
-          </Row>
-        </>
-      ) : (
-        <Row>
-          <Button label="Save a copy" onPress={makeBackup} style={styles.fill} />
-          <Button label="Restore" onPress={pickBackup} style={styles.fill} />
-        </Row>
-      )}
-      {message ? <T size="small" accessibilityLiveRegion="polite">{message}</T> : null}
     </Card>
   );
 }

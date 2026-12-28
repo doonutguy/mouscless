@@ -1,0 +1,3 @@
+A backup that makes itself: pick a place in Google Drive once, and a fresh copy goes there about once a day
+New phone? Tap I have a backup on Today, and your diary is back
+My numbers: a spreadsheet with one line for every day, for your own graphs

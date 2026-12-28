@@ -13,6 +13,12 @@ function replanReminders(db: Db) {
   planReminders(db).catch(() => undefined);
 }
 
+/** The hourly refresh also reaches people who never open the app. Loaded late, for the same reason. */
+async function saveCopies(db: Db) {
+  const { saveDueCopies } = require('@/devices/backup') as typeof import('@/devices/backup');
+  await saveDueCopies(db).catch(() => undefined);
+}
+
 type Task = import('react-native-android-widget').WidgetTaskHandlerProps;
 
 /** Android calls this for a tap, once an hour, after a restart and after an update. No screen is open. */
@@ -29,6 +35,7 @@ async function handle({ widgetInfo, widgetAction, clickActionData, renderWidget 
       if (tap.do === 'tick') replanReminders(db);
     }
     renderWidget(DailyWidget({ daily: await loadDaily(db, draft, ask), size: widgetInfo }));
+    if (widgetAction === 'WIDGET_UPDATE') await saveCopies(db);
   } catch {
     renderWidget(WidgetProblem());
   }
