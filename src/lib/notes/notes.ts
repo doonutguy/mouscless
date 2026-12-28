@@ -105,7 +105,7 @@ export const NOTES: Note[] = [
   {
     id: 'gps', group: 'Training', title: 'Track with GPS', screens: ['track'], open: '/track',
     text: 'Your phone listens to satellites, like a sailor looking at the stars. It draws your route and measures distance, pace and top speed, without internet.',
-    steps: ['Go outside, tap “Start” and put the phone away. You can lock the screen.', 'Pace is minutes per kilometre, so a lower number is faster.', 'Tap “Pause or finish” to stop and save.'],
+    steps: ['Go outside, tap “Start” and put the phone away. You can lock the screen, and wake it up for your numbers.', 'Pace is minutes per kilometre, so a lower number is faster.', 'Tap “Pause or finish” to stop and save.'],
   },
   {
     id: 'gpsready', group: 'Training', title: 'Give GPS a moment', screens: ['track'], open: '/track', needs: 'gpsready',

@@ -78,6 +78,8 @@ jobs:
         working-directory: android
       - run: mv android/app/build/outputs/apk/release/app-release.apk mouscless.apk
       - run: bash .github/fake-scale/build.sh
+      # Reads the picture of the lock screen.
+      - run: sudo apt-get install -y tesseract-ocr
       - name: Build the same app again as the next version
         run: |
           sed -i "s/versionCode $BUILD_NUMBER\$/versionCode $((BUILD_NUMBER + 1))/" android/app/build.gradle

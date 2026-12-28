@@ -10,6 +10,7 @@ import { Splits } from '@/components/track-numbers';
 import { Button, Card, Choice, Row, Screen, Stat, T, Tick } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { gpsProblem, isGpsOn, mayUseGps, startGps, stopGps, warmUpGps } from '@/devices/gps';
+import { mayShowRun } from '@/devices/run-display';
 import { wasForgotten } from '@/devices/track-task';
 import { useVoice } from '@/devices/voice';
 import type { Effort } from '@/lib/calories';
@@ -36,6 +37,7 @@ const load = async (db: Db) => ({
   open: await getOpenTrack(db),
   first: !(await hasSavedTrack(db)),
   allowed: await mayUseGps(),
+  shown: mayShowRun(),
 });
 
 /** Records a run, a match or a ride with the phone's GPS. */
@@ -44,11 +46,11 @@ export default function TrackScreen() {
   const { db, data, reload } = useLoad(load);
   if (!data) return <Screen>{null}</Screen>;
   if (data.open) return <Recording key={data.open.id} db={db} open={data.open} reload={reload} />;
-  return <Ready db={db} kind={kind} allowed={data.allowed} first={data.first} reload={reload} />;
+  return <Ready db={db} kind={kind} allowed={data.allowed} first={data.first} shown={data.shown} reload={reload} />;
 }
 
 /** Before the start: wakes GPS up, so the first metres count too. */
-function Ready({ db, kind, allowed, first, reload }: { db: Db; kind: TrackKind; allowed: boolean; first: boolean; reload: () => Promise<void> }) {
+function Ready({ db, kind, allowed, first, shown, reload }: { db: Db; kind: TrackKind; allowed: boolean; first: boolean; shown: boolean; reload: () => Promise<void> }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -96,12 +98,17 @@ function Ready({ db, kind, allowed, first, reload }: { db: Db; kind: TrackKind; 
             ? 'Stand under open sky for a moment. You can start now, but the first metres may be missed.'
             : 'Your phone measures distance, pace and top speed. It works without internet, but needs open sky.'}
         </T>
-        <T tone="quiet">You can lock the screen and put the phone away while you move. Recording goes on.</T>
+        <T tone="quiet">You can lock the screen and put the phone away while you move. Wake it up to see distance, time and speed on the lock screen.</T>
       </Card>
       {first ? (
         <Card>
           <T size="heading">Do this once</T>
-          <T>Xiaomi phones put apps to sleep to save battery, and that can cut a run in half. In the app settings, open Battery saver and pick No restrictions.</T>
+          <T>Xiaomi phones put apps to sleep to save battery, and that can cut a run in half. In the app settings, open Battery saver and pick No restrictions. Then open Notifications and allow the lock screen, to see your numbers there.</T>
+          <Button label="Open app settings" onPress={() => Linking.openSettings()} />
+        </Card>
+      ) : !shown ? (
+        <Card>
+          <T>Your phone hides notifications from this app, so your lock screen stays empty during a run. You can allow them in the app settings.</T>
           <Button label="Open app settings" onPress={() => Linking.openSettings()} />
         </Card>
       ) : null}

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The first row has to fit in a closed notification, which is only 48dp high. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:orientation="vertical">
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
+    <LinearLayout style="@style/RunDisplayCell">
+      <TextView android:id="@+id/run_distance" style="@style/RunDisplayLine" android:textAppearance="@style/RunDisplayNumber" />
+      <TextView style="@style/RunDisplayLine" android:text="@string/run_distance" android:textAppearance="@style/RunDisplayLabel" />
+    </LinearLayout>
+    <LinearLayout style="@style/RunDisplayCell">
+      <Chronometer android:id="@+id/run_time" style="@style/RunDisplayLine" android:textAppearance="@style/RunDisplayNumber" />
+      <TextView style="@style/RunDisplayLine" android:text="@string/run_time" android:textAppearance="@style/RunDisplayLabel" />
+    </LinearLayout>
+    <LinearLayout style="@style/RunDisplayCell">
+      <TextView android:id="@+id/run_average" style="@style/RunDisplayLine" android:textAppearance="@style/RunDisplayNumber" />
+      <TextView style="@style/RunDisplayLine" android:text="@string/run_average" android:textAppearance="@style/RunDisplayLabel" />
+    </LinearLayout>
+    <LinearLayout style="@style/RunDisplayCell">
+      <TextView android:id="@+id/run_top" style="@style/RunDisplayLine" android:textAppearance="@style/RunDisplayNumber" />
+      <TextView style="@style/RunDisplayLine" android:text="@string/run_top" android:textAppearance="@style/RunDisplayLabel" />
+    </LinearLayout>
+  </LinearLayout>
+  <LinearLayout
+    android:id="@+id/run_more"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="10dp"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
+    <LinearLayout style="@style/RunDisplayCell">
+      <TextView android:id="@+id/run_pace" style="@style/RunDisplayLine" android:textAppearance="@style/RunDisplayNumber" />
+      <TextView style="@style/RunDisplayLine" android:text="@string/run_pace" android:textAppearance="@style/RunDisplayLabel" />
+    </LinearLayout>
+    <LinearLayout style="@style/RunDisplayCell">
+      <TextView android:id="@+id/run_last_km" style="@style/RunDisplayLine" android:textAppearance="@style/RunDisplayNumber" />
+      <TextView style="@style/RunDisplayLine" android:text="@string/run_last_km" android:textAppearance="@style/RunDisplayLabel" />
+    </LinearLayout>
+    <LinearLayout style="@style/RunDisplayCell">
+      <TextView android:id="@+id/run_speed" style="@style/RunDisplayLine" android:textAppearance="@style/RunDisplayNumber" />
+      <TextView style="@style/RunDisplayLine" android:text="@string/run_speed" android:textAppearance="@style/RunDisplayLabel" />
+    </LinearLayout>
+  </LinearLayout>
+</LinearLayout>

@@ -1,6 +1,7 @@
 /**
  * Makes a diary with a year of training, food, weight and check-ins, so the
  * measurements are about a phone that is really used. All of it is made up.
+ * Make it with the code of the older version: that one can't open a newer diary.
  * Usage: node make-diary.ts <file>
  */
 import { DatabaseSync } from 'node:sqlite';

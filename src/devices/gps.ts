@@ -3,7 +3,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 
 import { colors } from '@/components/theme';
 
-import { TRACK_TASK } from './track-task';
+import { stopRecording, TRACK_TASK } from './track-task';
 
 /** Asks for what GPS needs. Returns what is wrong, or null when all is well. */
 export async function gpsProblem(): Promise<string | null> {
@@ -16,7 +16,7 @@ export async function gpsProblem(): Promise<string | null> {
     return 'The app only gets your rough location. Turn on "precise location" in the phone settings, or the distance will be wrong.';
   }
   if (!(await Location.hasServicesEnabledAsync())) return 'Location is off. Turn it on from the menu at the top of your phone.';
-  // Only for the notification while recording. Recording works without it.
+  // Only for the numbers on the lock screen. Recording works without it.
   if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
     await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS');
   }
@@ -61,5 +61,5 @@ export async function startGps() {
 export const isGpsOn = async () => Platform.OS !== 'web' && Location.hasStartedLocationUpdatesAsync(TRACK_TASK);
 
 export async function stopGps() {
-  if (await isGpsOn()) await Location.stopLocationUpdatesAsync(TRACK_TASK);
+  if (await isGpsOn()) await stopRecording();
 }

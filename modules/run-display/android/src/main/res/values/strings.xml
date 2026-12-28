@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="run_distance">km</string>
+  <string name="run_time">time</string>
+  <string name="run_average">avg km/h</string>
+  <string name="run_top">max km/h</string>
+  <string name="run_pace">pace per km</string>
+  <string name="run_last_km">last km</string>
+  <string name="run_speed">km/h now</string>
+</resources>
