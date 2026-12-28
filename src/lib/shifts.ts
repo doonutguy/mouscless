@@ -429,45 +429,64 @@ export type ReminderSettings = {
   bed: boolean;
   /** Protected blocks. */
   blocks: boolean;
-  /** Minutes between two at work, or 0 for none. */
-  stand_min: number;
+  /** Halfway through work. */
+  desk: boolean;
   /** Shorter words and a banner on top of other apps. */
   strict: boolean;
 };
-export const NO_REMINDERS: ReminderSettings = { up: false, train: false, coffee: false, bed: false, blocks: false, stand_min: 0, strict: false };
+export const NO_REMINDERS: ReminderSettings = { up: false, train: false, coffee: false, bed: false, blocks: false, desk: false, strict: false };
 export const GENTLE: ReminderSettings = { ...NO_REMINDERS, coffee: true, bed: true, blocks: true };
-export const SERGEANT: ReminderSettings = { up: true, train: true, coffee: true, bed: true, blocks: true, stand_min: 30, strict: true };
-export const anyReminder = (r: ReminderSettings) => r.up || r.train || r.coffee || r.bed || r.blocks || r.stand_min > 0;
+export const SERGEANT: ReminderSettings = { up: true, train: true, coffee: true, bed: true, blocks: true, desk: true, strict: true };
+export const anyReminder = (r: ReminderSettings) => r.up || r.train || r.coffee || r.bed || r.blocks || r.desk;
 
-export type Reminder = { at: Date; kind: 'up' | 'train' | 'coffee' | 'bed' | 'lights' | 'stand' | 'block'; /** The block's own name. */ name?: string };
+export type Reminder = { at: Date; kind: 'up' | 'train' | 'coffee' | 'bed' | 'desk' | 'block'; /** The block's own name. */ name?: string };
 
-/** `trainDays` are the days with training that isn't done yet. Nothing ever rings during planned sleep or protected time. */
-export function remindersFor(s: Schedule, want: ReminderSettings, days: Day[], trainDays: Day[], now: Date, most: number | null = null): Reminder[] {
+/** More than this and people stop looking. Ours. */
+export const MOST_A_DAY = 3;
+
+/**
+ * At most three for each waking day, the most useful ones first: bedtime,
+ * training, protected time. On a night shift the last coffee comes before the
+ * desk break, because sleep by day is lighter. The order is ours.
+ *
+ * `trainDays` are the days with training in the plan, `done` those where it is
+ * behind them. A done day keeps its place, so finishing training doesn't bring
+ * another reminder instead. Nothing ever rings during planned sleep or
+ * protected time.
+ */
+export function remindersFor(s: Schedule, want: ReminderSettings, days: Day[], trainDays: Day[], now: Date, most: number | null = null, done: Day[] = []): Reminder[] {
   const list: Reminder[] = [];
   for (const day of days) {
     const plan = planDay(s, day);
     const own = plan.blocks.flatMap((b) => (b.block.protected && b.at ? [{ ...b.at, name: b.block.name }] : []));
+    const picked: Reminder[] = [];
     const add = (wanted: number, kind: Reminder['kind'], name?: string) => {
       const during = own.find((x) => wanted > x.start && wanted < x.end);
-      // A stand-up can be missed. The others wait until the protected time is over.
-      if (during && kind === 'stand') return;
       const minutes = during ? during.end : wanted;
       const asleep = [plan.sleep, plan.nap, plan.next].some((x) => x && minutes > x.start && minutes < x.end);
-      if (!asleep) list.push({ at: timeOn(day, minutes), kind, ...(name ? { name } : {}) });
+      if (!asleep && picked.length < MOST_A_DAY) picked.push({ at: timeOn(day, minutes), kind, ...(name ? { name } : {}) });
     };
-    if (want.up && length(plan.sleep) > 0) add(plan.sleep.end, 'up');
-    if (want.blocks) for (const b of own) add(b.start - 5, 'block', b.name);
+    const coffee = () => {
+      if (want.coffee && plan.coffee !== null && plan.coffee > plan.sleep.end) add(plan.coffee - 15, 'coffee');
+    };
+    // Before a first night without a nap, bed comes a day later.
+    if (want.bed && plan.next.start === plan.until) add(plan.next.start - 45, 'bed');
     const training = suggestTraining(plan, most);
     if (want.train && training && trainDays.includes(day)) add(training.start, 'train');
-    if (want.coffee && plan.coffee !== null && plan.coffee > plan.sleep.end) add(plan.coffee - 15, 'coffee');
-    if (want.stand_min > 0) {
-      for (const w of plan.work) for (let t = w.start + want.stand_min; t < w.end - 15; t += want.stand_min) add(t, 'stand');
+    if (want.blocks) for (const b of own) add(b.start - 5, 'block', b.name);
+    const night = plan.work.some((w) => w.night);
+    if (night) coffee();
+    if (want.desk && plan.work.length > 0) {
+      const longest = plan.work.reduce((a, b) => (length(b) > length(a) ? b : a));
+      const middle = (longest.start + longest.end) / 2;
+      // Two close together feel like nagging, so this one comes an hour after the other.
+      const apart = (r: Reminder) => (r.at.getTime() - timeOn(day, middle).getTime()) / 60_000;
+      const near = picked.map(apart).filter((m) => Math.abs(m) < 45);
+      add(near.length > 0 ? middle + Math.max(...near) + 60 : middle, 'desk');
     }
-    // Before a first night without a nap, bed comes a day later.
-    if (want.bed && plan.next.start === plan.until) {
-      add(plan.next.start - 45, 'bed');
-      if (want.strict) add(plan.next.start, 'lights');
-    }
+    if (!night) coffee();
+    if (want.up && length(plan.sleep) > 0) add(plan.sleep.end, 'up');
+    list.push(...picked.filter((r) => r.kind !== 'train' || !done.includes(day)));
   }
   return list.filter((r) => r.at > now).sort((a, b) => a.at.getTime() - b.at.getTime());
 }

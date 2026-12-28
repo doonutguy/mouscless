@@ -236,7 +236,7 @@ export const NOTES: Note[] = [
   {
     id: 'reminders', group: 'Sleep and work', title: 'Reminders', screens: ['sleep'], open: '/sleep', needs: 'sleep',
     text: 'You choose the voice: a kind friend or a drill sergeant. Both are quiet while you should be asleep, and neither tells you to train through pain.',
-    steps: ['Pick “Gentle” or “Drill sergeant”, then switch single ones on or off.', 'Android can be late, so keep your alarm clock.', 'Open the app once a week, or they stop.'],
+    steps: ['Pick “Gentle” or “Drill sergeant”, then switch single ones on or off. You get at most 3 a day.', 'Android can be late, so keep your alarm clock.', 'Open the app once a week, or they stop.'],
   },
   {
     id: 'workhours', group: 'Sleep and work', title: 'Your work hours', screens: ['work-hours'], open: '/work-hours', needs: 'sleep',

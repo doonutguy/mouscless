@@ -126,21 +126,22 @@ export async function deleteBlock(db: Db, id: number) {
   await db.runAsync('DELETE FROM day_blocks WHERE id = ?', [id]);
 }
 
+/** `remind_stand_min` held minutes up to 0.11. Any number but 0 now means one desk break. */
 export async function getReminders(db: Db): Promise<ReminderSettings> {
   const row = await db.getFirstAsync<Record<keyof ReminderSettings, number>>(
     `SELECT remind_up AS up, remind_train AS train, remind_coffee AS coffee, remind_bed AS bed, remind_blocks AS blocks,
-     remind_stand_min AS stand_min, remind_strict AS strict FROM sleep_settings WHERE id = 1`,
+     remind_stand_min AS desk, remind_strict AS strict FROM sleep_settings WHERE id = 1`,
     [],
   );
   if (!row) return NO_REMINDERS;
-  return { up: !!row.up, train: !!row.train, coffee: !!row.coffee, bed: !!row.bed, blocks: !!row.blocks, stand_min: row.stand_min, strict: !!row.strict };
+  return { up: !!row.up, train: !!row.train, coffee: !!row.coffee, bed: !!row.bed, blocks: !!row.blocks, desk: !!row.desk, strict: !!row.strict };
 }
 
 export async function saveReminders(db: Db, r: ReminderSettings) {
   await db.runAsync(
     `UPDATE sleep_settings SET remind_up = ?, remind_train = ?, remind_coffee = ?, remind_bed = ?, remind_blocks = ?,
      remind_stand_min = ?, remind_strict = ? WHERE id = 1`,
-    [Number(r.up), Number(r.train), Number(r.coffee), Number(r.bed), Number(r.blocks), r.stand_min, Number(r.strict)],
+    [Number(r.up), Number(r.train), Number(r.coffee), Number(r.bed), Number(r.blocks), Number(r.desk), Number(r.strict)],
   );
 }
 
