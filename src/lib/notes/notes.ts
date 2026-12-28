@@ -63,6 +63,11 @@ export const NOTES: Note[] = [
     steps: ['Swapping an exercise? Tap the honest reason. “Too hard” builds you up, “It hurts” goes gentler.', 'Don’t like a change? Tap “Undo this change”.', 'Check in most days, or I am guessing.'],
   },
   {
+    id: 'progress', group: 'Training', title: 'Your days as a wall of lights', screens: ['progress'], open: '/progress',
+    text: 'Each square is one day, and a column is a week. A day you trained lights up, and more minutes shine brighter. A small dot is a rest day of your plan. There is no streak to lose: a garden doesn’t die from one day without water.',
+    steps: ['Tap a square to see what you did that day.', 'Pick “3 months”, “6 months” or “1 year” at the top. All the graphs follow.', 'You also get here from “My progress” on Train.'],
+  },
+  {
     id: 'gentle', group: 'Training', title: 'Go easy on a sore spot', screens: ['plan'], open: '/plan', needs: 'gentle',
     text: 'Like taking the smooth road because one tire is weak: you still get there. Tick a spot that hurts often, and the plan picks kinder exercises for it every day.',
     steps: ['Tap “Change my plan”, then look for “Go easy on”.', 'Tick “Joints that don’t hurt” to double the daily joint work.', 'This is not a treatment. Pain that stays needs a doctor or physio.'],

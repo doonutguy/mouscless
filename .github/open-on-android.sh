@@ -13,8 +13,8 @@ screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
 # What Android itself wrote about the app, its widget and its background jobs. In the log of this step.
 android_log() {
   echo '::group::Android log'
-  adb logcat -d -v time | grep -E "$APP|TaskService|ReactNative|WM-|AppWidget|JobScheduler|AndroidRuntime|SQLite" |
-    grep -vE "RuntimeInit uid 2000|default boot image|lock profiling|uiautomator|Shutting down VM" | tail -250 | cut -c1-400
+  adb logcat -d -v time | grep -E "$APP|PackageInstaller|TaskService|ReactNative|WM-|AppWidget|JobScheduler|AndroidRuntime|SQLite" |
+    grep -vE "RuntimeInit uid 2000|I/artd|AccessibilityNodeInfoDumper|default boot image|lock profiling|uiautomator|Shutting down VM" | tail -250 | cut -c1-400
   echo '::endgroup::'
 }
 
@@ -60,8 +60,9 @@ scroll_up() {
 }
 
 # Taps the middle of the last thing on screen with this text or description.
+# A second word limits it to things of that app.
 tap() {
-  read -r x1 y1 x2 y2 < <(screen | grep -oE '<node [^>]*>' | grep -E "(text|content-desc)=\"[^\"]*$1" | tail -1 |
+  read -r x1 y1 x2 y2 < <(screen | grep -oE '<node [^>]*>' | grep -F "${2:-}" | grep -E "(text|content-desc)=\"[^\"]*$1" | tail -1 |
     grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
   [ -n "${y2:-}" ] || fail "Nothing to tap called '$1'"
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
@@ -364,6 +365,15 @@ scroll_to 'text="Run'
 adb exec-out screencap -p > screenshots/today-with-run.png
 echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$((10#$metres)) km."
 
+# The calendar of trained days: today's run is on it, and a finger can pick another day.
+go_to progress
+wait_for 'Days trained'
+scroll_to 'Trained for'
+adb exec-out screencap -p > screenshots/progress.png
+tap 'Calendar: '
+wait_for 'Before your diary began'
+echo '::notice title=Progress::The calendar shows the run, and a tap picks another day.'
+
 # One typed line becomes a workout, and one tap does it again. The rest bell then
 # rings with the app killed, and its button saves the set without opening the app.
 go_to quick
@@ -488,10 +498,16 @@ wait_for 'A test note'
 adb exec-out screencap -p > screenshots/update.png
 before=$(installed)
 tap 'Update"'
-wait_for 'packageinstaller'
-sleep 2
+# Android first unpacks the file and then opens its question. In between, our own
+# screen can be in front for a moment. A tap on our Update button then lands next
+# to the question and closes it, so only Android's own button will do.
+for _ in $(seq 30); do
+  screen | grep -oE '<node [^>]*>' | grep -F packageinstaller | grep -qE '(text|content-desc)="[^"]*Update' && break
+  sleep 1
+done
+sleep 1
 adb exec-out screencap -p > screenshots/android-asks.png
-tap 'Update'
+tap 'Update' packageinstaller
 for _ in $(seq 30); do [ "$(installed)" -gt "$before" ] && break; sleep 2; done
 [ "$(installed)" -gt "$before" ] || fail "Still on build $before"
 # Only the small patch was downloaded, and the phone made the install file from it.
