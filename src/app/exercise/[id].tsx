@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { BodyCredit } from '@/components/clip';
-import { Demo, hasDemo } from '@/components/demo';
+import { Demo } from '@/components/demo';
 import { Amount, describeGear, ExerciseRow, lastTime, LEVEL_LABEL, Mistakes, SPORT_LABEL, Steps } from '@/components/exercise';
 import { AREA_LABEL } from '@/components/labels';
 import { Sources } from '@/components/proof';
@@ -36,7 +36,7 @@ export default function ExerciseScreen() {
       }>
       <Stack.Screen options={{ title: exercise.name }} />
       <Card>
-        {hasDemo(exercise) ? <Demo exercise={exercise} full /> : <T tone="quiet">No drawing for this one. It is too small to show with a stick figure.</T>}
+        <Demo exercise={exercise} full />
       </Card>
       <T>{exercise.works}</T>
       <T size="small" tone="quiet">{`${SPORT_LABEL[exercise.sport]} · ${LEVEL_LABEL[exercise.level]} · ${describeGear(exercise)}`}</T>

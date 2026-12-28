@@ -2,7 +2,8 @@
 """Puts filmed exercises into the app: python3 tools/add-clip.py <folder with the films>
 
 Takes <name>.mp4 (the body from outside), <name>-inside.mp4 (see-through) and
-<name>-wrong.png (a common mistake), all square. Makes the small films, a still
+<name>-wrong.png (a common mistake), all square. A film that is already small
+(H.265, 720 pixels) is only copied. Makes the small films, a still
 for people who turned animations off, and a thumbnail. Then writes
 src/components/clip-files.ts from everything in assets/clips. Needs ffmpeg and Pillow.
 """
@@ -25,6 +26,13 @@ def ffmpeg(*args):
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *map(str, args)], check=True, stdin=subprocess.DEVNULL)
 
 
+def ready(film: Path):
+    """Already a small film: encoding it again would only make it worse."""
+    out = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,width,height', '-of', 'csv=p=0', str(film)],
+                         capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL).stdout.strip()
+    return out == f'hevc,{SIZE},{SIZE}'
+
+
 def thumbnail(still: Path, out: Path):
     """The body alone fills the thumbnail: the square around everything that is brighter than the floor."""
     im = Image.open(still).convert('RGB')
@@ -41,8 +49,10 @@ def add(film: Path):
         Image.open(film).convert('RGB').resize((STILL, STILL), Image.LANCZOS).save(CLIPS / f'{name}.webp', quality=82, method=6)
         return
     # H.265 needs about half the space of H.264, and Android has been able to play it since version 5.
-    ffmpeg('-i', film, '-vf', f'scale={SIZE}:{SIZE}:flags=lanczos', '-c:v', 'libx265', '-preset', 'slow', '-crf', 27, '-tag:v', 'hvc1',
-           '-x265-params', 'log-level=error:keyint=60', '-pix_fmt', 'yuv420p', '-an', '-map_metadata', -1, '-movflags', '+faststart', CLIPS / f'{name}.mp4')
+    how = ['-c:v', 'copy'] if ready(film) else [
+        '-vf', f'scale={SIZE}:{SIZE}:flags=lanczos', '-c:v', 'libx265', '-preset', 'slow', '-crf', 27,
+        '-x265-params', 'log-level=error:keyint=60', '-pix_fmt', 'yuv420p']
+    ffmpeg('-i', film, *how, '-tag:v', 'hvc1', '-an', '-map_metadata', -1, '-movflags', '+faststart', CLIPS / f'{name}.mp4')
     still = CLIPS / f'{name}.png'
     ffmpeg('-ss', MOMENT, '-i', film, '-frames:v', 1, '-vf', f'scale={STILL}:{STILL}:flags=lanczos', still)
     Image.open(still).save(CLIPS / f'{name}.webp', quality=82, method=6)

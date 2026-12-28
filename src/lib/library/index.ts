@@ -1,6 +1,6 @@
 /**
  * The exercise library. It is part of the app, so it works without internet.
- * Texts and drawings are our own. An exercise that is also in the training plan
+ * Texts and films are our own. An exercise that is also in the training plan
  * has the same id there (drills.ts).
  */
 import type { Area } from '../pain.ts';

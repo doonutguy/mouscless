@@ -124,7 +124,7 @@ export const NOTES: Note[] = [
   },
   {
     id: 'library', group: 'Training', title: 'The exercise library', screens: ['library'], open: '/library',
-    text: 'An encyclopedia of moves that lives on your phone. Every page has the steps and the usual mistakes, and nearly every page has a moving drawing or a 3D film.',
+    text: 'An encyclopedia of moves that lives on your phone. Every page has the steps and the usual mistakes, and a 3D film that lights up the muscles at work.',
     steps: ['Search a name or a body part, like “knee”.', 'Tap a sport to see only that one.'],
   },
   {

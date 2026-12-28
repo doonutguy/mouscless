@@ -44,7 +44,7 @@ export function DrillList({ drills, hint, onPick, pickedId, onSwap }: {
               {onPick ? null : <Icon name="next" color={colors.quiet} size={20} />}
             </View>
             {note ? <T size="small" bold>{note}</T> : null}
-            {shown && guide ? <Demo exercise={guide} size={180} behind={colors.field} /> : null}
+            {shown && guide ? <Demo exercise={guide} size={180} /> : null}
             {shown ? <T size="small" tone="quiet">{d.how}</T> : null}
             {shown && guide ? (
               <View style={styles.line}>

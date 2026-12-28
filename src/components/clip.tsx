@@ -36,7 +36,8 @@ export function Clip({ id, name, note, size, full = false }: { id: ClipId; name:
   ];
   const picture = view === 'wrong' ? files.wrong! : view === 'inside' ? files.insideStill! : files.still;
   const film = view === 'wrong' || still !== false ? null : view === 'inside' ? files.inside! : files.film;
-  const label = view === 'wrong' ? `Common mistake in ${name}. ${about.wrong}` : `${name}${view === 'inside' ? ', seen from inside' : ''}. Main work: ${about.main}`;
+  const [mainTitle, helpTitle] = about.stretch ? ['Gets longer', 'Also gets longer'] : ['Main work', 'Helping'];
+  const label = view === 'wrong' ? `Common mistake in ${name}. ${about.wrong}` : `${name}${view === 'inside' ? ', seen from inside' : ''}. ${mainTitle}: ${about.main}`;
   const frame = [styles.frame, size ? { width: size } : null];
   return (
     <View style={styles.box}>
@@ -62,10 +63,14 @@ export function Clip({ id, name, note, size, full = false }: { id: ClipId; name:
       {full && view !== 'wrong' ? (
         <>
           {film ? <Tick label="Slow motion" on={slow} onPress={() => setSlow(!slow)} /> : null}
-          <Muscles color={MAIN} title="Main work" text={about.main} />
-          <Muscles color={HELP} title="Helping" text={about.help} />
+          <Muscles color={MAIN} title={mainTitle} text={about.main} />
+          {about.help ? <Muscles color={HELP} title={helpTitle} text={about.help} /> : null}
           {view === 'inside' && about.deep ? <T>{about.deep}</T> : null}
-          <Sources ids={about.papers} />
+          {about.papers.length > 0 ? (
+            <Sources ids={about.papers} />
+          ) : (
+            <T size="small" tone="quiet">Known from anatomy: where each muscle is attached shows what it moves. We have no study that measured it in this exercise.</T>
+          )}
           {about.unmeasured ? <T size="small" tone="quiet">{`Known from anatomy, not measured there: ${about.unmeasured}.`}</T> : null}
         </>
       ) : null}
