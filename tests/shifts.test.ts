@@ -85,6 +85,7 @@ test('protected time keeps its spot, and the rest moves', () => {
   const free = planDay({ ...worker, blocks: BLOCKS }, '2026-05-16');
   assert.equal(text(free.blocks[0].at), '19:00-20:00');
   const list = remindersFor({ ...worker, blocks: BLOCKS }, SERGEANT, ['2026-05-16'], ['2026-05-16'], timeOn('2026-05-16', 0));
+  assert.deepEqual(list.map((r) => r.kind).sort(), ['bed', 'block', 'train']);
   assert.deepEqual(list.find((r) => r.kind === 'block'), { at: timeOn('2026-05-16', 18 * 60 + 55), kind: 'block', name: 'Choir' });
 });
 
@@ -201,11 +202,14 @@ test('typed sleep wins from the watch', async () => {
 
 test('reminders follow the shift', () => {
   const now = timeOn('2026-06-09', 22 * 60);
-  const list = remindersFor(worker, { ...GENTLE, stand_min: 60 }, ['2026-06-10'], [], now);
-  assert.equal(list.filter((r) => r.kind === 'stand').length, 7);
-  assert.deepEqual(list[0], { at: timeOn('2026-06-10', 0), kind: 'stand' });
-  assert.deepEqual(list.at(-1), { at: timeOn('2026-06-10', 13 * 60), kind: 'bed' });
-  assert.deepEqual(remindersFor(worker, { ...NO_REMINDERS, stand_min: 30 }, ['2026-06-13', '2026-06-14'], [], timeOn('2026-06-13', 7 * 60)), []);
+  const list = remindersFor(worker, { ...GENTLE, desk: true }, ['2026-06-10'], [], now);
+  // Halfway from 23:00 to 07:00, then coffee, then bed.
+  assert.deepEqual(list, [
+    { at: timeOn('2026-06-10', 3 * 60), kind: 'desk' },
+    { at: timeOn('2026-06-10', 4 * 60 + 30), kind: 'coffee' },
+    { at: timeOn('2026-06-10', 13 * 60), kind: 'bed' },
+  ]);
+  assert.deepEqual(remindersFor(worker, { ...NO_REMINDERS, desk: true }, ['2026-06-13', '2026-06-14'], [], timeOn('2026-06-13', 7 * 60)), []);
 
   // The strict set, on a day with training to do and one without. Nothing rings during any sleep.
   const days = Array.from({ length: 30 }, (_, i) => addDays('2026-06-01', i));
@@ -224,7 +228,9 @@ test('work hours survive a backup, and restoring one sets the day again', async 
   for (const w of WORK) await shiftDb.saveWorkHours(db, w);
   await shiftDb.saveSleepSettings(db, { need_min: 510, bed_min: 60, ready_min: 60, home_min: 0, nights: 'after', naps: false });
   await shiftDb.saveBlock(db, { id: null, name: 'Course', minutes: 60, start_min: null, weekdays: [1, 3], protected: true });
-  await shiftDb.saveReminders(db, { ...SERGEANT, stand_min: 45 });
+  await shiftDb.saveReminders(db, SERGEANT);
+  // As 0.11 saved it: every 45 minutes.
+  await db.runAsync('UPDATE sleep_settings SET remind_stand_min = 45', []);
   const saved = await shiftDb.getSchedule(db);
   const file = await store.exportBackup(db);
   const report = writeReport(await loadReport(db, '2026-06-10'));
@@ -234,7 +240,7 @@ test('work hours survive a backup, and restoring one sets the day again', async 
   assert.equal(dayOf(timeOn('2026-06-09', 22 * 60)), '2026-06-09');
   await store.restoreBackup(other, store.readBackup(file));
   assert.deepEqual(await shiftDb.getSchedule(other), saved);
-  assert.deepEqual(await shiftDb.getReminders(other), { ...SERGEANT, stand_min: 45 });
+  assert.deepEqual(await shiftDb.getReminders(other), SERGEANT);
   assert.equal(dayOf(timeOn('2026-06-09', 22 * 60)), '2026-06-10');
 });
 
@@ -305,4 +311,36 @@ test('a change of hours stays in the background until it is close', () => {
   assert.equal(hoursAhead(worker, '2026-06-19')?.start_min, 8 * 60);
   assert.equal(hoursAhead(worker, '2026-06-22'), null);
   assert.equal(nightsNear(worker, '2026-06-25'), false);
+});
+
+test('never more than three reminders a day, and training always has its place', () => {
+  const days = Array.from({ length: 60 }, (_, i) => addDays('2026-05-04', i));
+  const kinds = (s: Schedule, day: string, train: string[], done: string[] = []) =>
+    remindersFor(s, SERGEANT, [day], train, new Date(0), 60, done).map((r) => r.kind).sort();
+  const two = [0, 1].map((n) => ({ ...BLOCKS[0], id: 10 + n, name: `Block ${n}`, start_min: (10 + 8 * n) * 60, weekdays: [0, 1, 2, 3, 4, 5, 6], protected: true }));
+  for (const naps of [true, false]) {
+    for (const blocks of [[], BLOCKS, two]) {
+      const s: Schedule = { ...worker, blocks, sleep: { ...USUAL_SLEEP, naps } };
+      for (const day of days) {
+        for (const train of [[], [day]]) {
+          const got = kinds(s, day, train);
+          assert.ok(got.length <= 3, `${day}: ${got}`);
+          if (train.length > 0 && planDay(s, day).train) assert.ok(got.includes('train'), day);
+          // Training is done: one less, and nothing new in its place.
+          assert.deepEqual(kinds(s, day, train, train), got.filter((k) => k !== 'train'), day);
+        }
+      }
+    }
+  }
+  // A late shift: with training, and without.
+  assert.deepEqual(kinds(worker, '2026-05-13', ['2026-05-13']), ['bed', 'desk', 'train']);
+  assert.deepEqual(kinds(worker, '2026-05-13', []), ['bed', 'coffee', 'desk']);
+  // A night shift, where the last coffee matters more.
+  assert.deepEqual(kinds(worker, '2026-06-10', ['2026-06-10']), ['bed', 'coffee', 'train']);
+  // Coffee until 02:45 and the middle of the shift at 02:30: an hour apart.
+  const nights: Schedule = { work: [{ ...WORK[1], from_day: '2026-05-01', start_min: 21 * 60 + 30, end_min: 7 * 60 + 30 }], sleep: { ...USUAL_SLEEP, home_min: 0 } };
+  const [first, second] = remindersFor(nights, { ...NO_REMINDERS, coffee: true, desk: true }, ['2026-06-10'], [], new Date(0));
+  assert.ok(second.at.getTime() - first.at.getTime() >= 45 * 60_000, `${first.at} ${second.at}`);
+  // A free day.
+  assert.deepEqual(kinds(worker, '2026-05-16', []), ['bed', 'coffee', 'up']);
 });

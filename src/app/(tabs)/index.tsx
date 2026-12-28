@@ -162,7 +162,7 @@ export default function Today() {
           value={trim(minutes, 0)}
           unit="min"
           picture={<View style={styles.picture}><DayBars days={week} height={36} width={7} /></View>}
-          onPress={() => router.navigate('/train')}
+          onPress={() => router.push('/progress')}
         />
         <Tile
           title="Protein"

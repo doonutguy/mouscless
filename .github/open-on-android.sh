@@ -13,8 +13,8 @@ screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
 # What Android itself wrote about the app, its widget and its background jobs. In the log of this step.
 android_log() {
   echo '::group::Android log'
-  adb logcat -d -v time | grep -E "$APP|TaskService|ReactNative|WM-|AppWidget|JobScheduler|AndroidRuntime|SQLite" |
-    grep -vE "RuntimeInit uid 2000|default boot image|lock profiling|uiautomator|Shutting down VM" | tail -250 | cut -c1-400
+  adb logcat -d -v time | grep -E "$APP|PackageInstaller|TaskService|ReactNative|WM-|AppWidget|JobScheduler|AndroidRuntime|SQLite" |
+    grep -vE "RuntimeInit uid 2000|I/artd|AccessibilityNodeInfoDumper|default boot image|lock profiling|uiautomator|Shutting down VM" | tail -250 | cut -c1-400
   echo '::endgroup::'
 }
 
@@ -341,15 +341,25 @@ wait_for 'GPS is ready'
 tap 'Start'
 move 30
 adb exec-out screencap -p > screenshots/run.png
+# Without a PIN the simulated phone has no lock screen.
+adb shell locksettings set-pin 1234
 adb shell input keyevent SLEEP
 move 30
 adb shell input keyevent WAKEUP
+sleep 2
+bash .github/check-lock-screen.sh || fail 'The run is not on the lock screen'
 adb shell wm dismiss-keyguard
+sleep 2
+adb shell input text 1234
+adb shell input keyevent ENTER
+sleep 2
+adb shell locksettings clear --old 1234
 sleep 3
 # The running clock keeps the screen busy, so its text can't be read until the pause.
 read -r wide high < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 adb shell input tap $((wide / 2)) $((high * 925 / 1000))
 wait_for 'How hard was it?'
+adb shell cmd notification list | grep -q "$APP|4817" && fail 'The run is still on the lock screen after the pause'
 adb exec-out screencap -p > screenshots/run-paused.png
 metres=$(screen | grep -oE '"[0-9]+\.[0-9]{2} km"' | head -1 | tr -d '". km')
 [ "$((10#${metres:-0}))" -ge 25 ] && [ "$((10#$metres))" -le 45 ] || fail "The run should be about 0.33 km, not '$metres' hundredths"
@@ -359,6 +369,15 @@ scroll_to 'Training today'
 scroll_to 'text="Run'
 adb exec-out screencap -p > screenshots/today-with-run.png
 echo "::notice title=GPS::A simulated run with the screen off halfway measured 0.$((10#$metres)) km."
+
+# The calendar of trained days: today's run is on it, and a finger can pick another day.
+go_to progress
+wait_for 'Days trained'
+scroll_to 'Trained for'
+adb exec-out screencap -p > screenshots/progress.png
+tap 'Calendar: '
+wait_for 'Before your diary began'
+echo '::notice title=Progress::The calendar shows the run, and a tap picks another day.'
 
 # One typed line becomes a workout, and one tap does it again. The rest bell then
 # rings with the app killed, and its button saves the set without opening the app.

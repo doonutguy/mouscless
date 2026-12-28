@@ -1,0 +1,4 @@
+New app icon: a lightning bolt breaking out of its ring
+Wake your phone during a run: distance, time, average and top speed on the lock screen
+At most 3 reminders a day, the most useful ones for that day
+My progress: every trained day on a calendar, with graphs

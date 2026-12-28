@@ -70,6 +70,7 @@ export default function RootLayout() {
           <Stack.Screen name="quick" options={{ title: 'What did you do?' }} />
           <Stack.Screen name="plan" options={{ title: 'My plan' }} />
           <Stack.Screen name="review" options={{ title: 'My weekly review' }} />
+          <Stack.Screen name="progress" options={{ title: 'My progress' }} />
           <Stack.Screen name="checkin" options={{ title: 'Check in' }} />
           <Stack.Screen name="weigh-in" options={{ title: 'Weight' }} />
           <Stack.Screen name="care" options={{ title: 'Pain and care' }} />

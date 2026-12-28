@@ -63,6 +63,11 @@ export const NOTES: Note[] = [
     steps: ['Swapping an exercise? Tap the honest reason. “Too hard” builds you up, “It hurts” goes gentler.', 'Don’t like a change? Tap “Undo this change”.', 'Check in most days, or I am guessing.'],
   },
   {
+    id: 'progress', group: 'Training', title: 'Your days as a wall of lights', screens: ['progress'], open: '/progress',
+    text: 'Each square is one day, and a column is a week. A day you trained lights up, and more minutes shine brighter. A small dot is a rest day of your plan. There is no streak to lose: a garden doesn’t die from one day without water.',
+    steps: ['Tap a square to see what you did that day.', 'Pick “3 months”, “6 months” or “1 year” at the top. All the graphs follow.', 'You also get here from “My progress” on Train.'],
+  },
+  {
     id: 'gentle', group: 'Training', title: 'Go easy on a sore spot', screens: ['plan'], open: '/plan', needs: 'gentle',
     text: 'Like taking the smooth road because one tire is weak: you still get there. Tick a spot that hurts often, and the plan picks kinder exercises for it every day.',
     steps: ['Tap “Change my plan”, then look for “Go easy on”.', 'Tick “Joints that don’t hurt” to double the daily joint work.', 'This is not a treatment. Pain that stays needs a doctor or physio.'],
@@ -105,7 +110,7 @@ export const NOTES: Note[] = [
   {
     id: 'gps', group: 'Training', title: 'Track with GPS', screens: ['track'], open: '/track',
     text: 'Your phone listens to satellites, like a sailor looking at the stars. It draws your route and measures distance, pace and top speed, without internet.',
-    steps: ['Go outside, tap “Start” and put the phone away. You can lock the screen.', 'Pace is minutes per kilometre, so a lower number is faster.', 'Tap “Pause or finish” to stop and save.'],
+    steps: ['Go outside, tap “Start” and put the phone away. You can lock the screen, and wake it up for your numbers.', 'Pace is minutes per kilometre, so a lower number is faster.', 'Tap “Pause or finish” to stop and save.'],
   },
   {
     id: 'gpsready', group: 'Training', title: 'Give GPS a moment', screens: ['track'], open: '/track', needs: 'gpsready',
@@ -236,7 +241,7 @@ export const NOTES: Note[] = [
   {
     id: 'reminders', group: 'Sleep and work', title: 'Reminders', screens: ['sleep'], open: '/sleep', needs: 'sleep',
     text: 'You choose the voice: a kind friend or a drill sergeant. Both are quiet while you should be asleep, and neither tells you to train through pain.',
-    steps: ['Pick “Gentle” or “Drill sergeant”, then switch single ones on or off.', 'Android can be late, so keep your alarm clock.', 'Open the app once a week, or they stop.'],
+    steps: ['Pick “Gentle” or “Drill sergeant”, then switch single ones on or off. You get at most 3 a day.', 'Android can be late, so keep your alarm clock.', 'Open the app once a week, or they stop.'],
   },
   {
     id: 'workhours', group: 'Sleep and work', title: 'Your work hours', screens: ['work-hours'], open: '/work-hours', needs: 'sleep',
