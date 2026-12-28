@@ -44,6 +44,8 @@ Open the [latest release](https://github.com/doonutguy/mouscless/releases/latest
 
 Every push to the default branch becomes a release once the tests pass and the app has opened on a simulated phone. That release is what the update button offers. Other branches only build a file to try, under **Actions**. GitHub sets the build number. Raise `version` in `app.json` and `package.json` when people should notice the change. For a big version, write its news in `whats-new/<version>.txt`, one line each. Without that file the button shows the titles of the last changes.
 
+Releases are signed with the app's own key, which is the GitHub secret `SIGNING_KEY`. `.github/signing/sign.sh` explains the files around it. A phone that has such a release takes no update signed with anything else, so if the key is lost, nobody can update that app again: save a backup, install a new copy and restore. The files under **Actions** still have the old test key and don't fit over a release.
+
 `.github/measure` compares how heavy two versions are on one simulated phone: starting, scrolling, recording a run and refreshing the widget. The **How heavy is the app** workflow runs it, and its table is on the run's page. It can't measure battery, only the work that uses it.
 
 The build stops when the install file has a permission, or a part other apps can open, that is not in `.github/app-can.txt`. If a new feature needs one, add it there.
