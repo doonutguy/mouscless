@@ -197,6 +197,14 @@ export function liftHistory(sets: ReviewSet[], name: string): { unit: 'kg' | 're
   return { unit: body ? 'reps' : 'kg', points: [...best.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)) };
 }
 
+/** The lines of the lifts you do most, for a chart. One point is not a line yet. */
+export const mainLifts = (sets: ReviewSet[]) =>
+  [...new Set(sets.map((s) => s.name))]
+    .map((name) => ({ name, ...liftHistory(sets, name) }))
+    .filter((l) => l.points.length >= 2)
+    .sort((a, b) => b.points.length - a.points.length)
+    .slice(0, 6);
+
 /**
  * Lifts that stand still: four workouts or more in 8 weeks, and the last two no
  * better than the ones before. Only when you slept, ate and felt well enough,

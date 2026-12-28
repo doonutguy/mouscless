@@ -618,15 +618,27 @@ const NEWER_TABLES: TableName[] = ['checkins', 'pains', 'body_signs', 'test_resu
   ...(Object.keys(SHIFT_TABLES) as (keyof typeof SHIFT_TABLES)[])];
 
 type Row = Record<string, Value>;
-type Backup = { app: 'mouscless'; version: number; tables: Record<TableName, Row[]> };
+/** Small settings kept beside the diary, such as which notes were read. */
+export type Kept = Record<string, string>;
+export type Backup = { app: 'mouscless'; version: number; tables: Record<TableName, Row[]>; kept?: Kept };
 
-export async function exportBackup(db: Db): Promise<string> {
-  const tables = {} as Backup['tables'];
-  for (const name of TABLE_NAMES) {
-    tables[name] = await db.getAllAsync<Row>(`SELECT ${TABLES[name].join(', ')} FROM ${name}`, []);
+/** The phone is still in use while a copy is made. After this many tries, a later moment is better. */
+const EXPORT_TRIES = 5;
+
+export async function exportBackup(db: Db, kept?: Kept): Promise<string> {
+  const changes = async () => (await db.getFirstAsync<{ n: number }>('SELECT total_changes() AS n', []))?.n;
+  for (let i = 0; i < EXPORT_TRIES; i++) {
+    const before = await changes();
+    const tables = {} as Backup['tables'];
+    for (const name of TABLE_NAMES) {
+      tables[name] = await db.getAllAsync<Row>(`SELECT ${TABLES[name].join(', ')} FROM ${name}`, []);
+    }
+    // A set saved halfway would be in the copy without its workout, and such a copy can't be restored.
+    if ((await changes()) !== before) continue;
+    const backup: Backup = { app: 'mouscless', version: SCHEMA_VERSION, tables, ...(kept ? { kept } : {}) };
+    return JSON.stringify(backup);
   }
-  const backup: Backup = { app: 'mouscless', version: SCHEMA_VERSION, tables };
-  return JSON.stringify(backup);
+  throw new Error('The diary is busy right now. Try again in a moment.');
 }
 
 export function readBackup(text: string): Backup {
@@ -661,6 +673,10 @@ export function readBackup(text: string): Backup {
   if (!TABLE_NAMES.every((name) => (name === 'avoided' && !data.tables?.[name]) || Array.isArray(data.tables?.[name]))) {
     throw new Error('This file is not a Mouscless backup.');
   }
+  // Extras. A copy with damaged ones is still a good diary.
+  const kept = data.kept && typeof data.kept === 'object' ? Object.entries(data.kept).filter(([, v]) => typeof v === 'string') : null;
+  if (kept) data.kept = Object.fromEntries(kept);
+  else delete data.kept;
   return data as Backup;
 }
 

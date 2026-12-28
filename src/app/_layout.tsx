@@ -10,6 +10,7 @@ import { HowTo } from '@/components/how-to';
 import { colors, FONT } from '@/components/theme';
 import { TopSlot } from '@/components/top-slot';
 import { Button, Card, Screen, T } from '@/components/ui';
+import { BackupSync } from '@/devices/backup';
 import { Reminders } from '@/devices/reminders';
 import { DeviceSync } from '@/devices/sync';
 import { WidgetSync } from '@/widget/sync';
@@ -49,6 +50,7 @@ export default function RootLayout() {
       <SQLiteProvider databaseName="mouscless.db" onInit={prepareDiary}>
         <DeviceSync />
         <WidgetSync />
+        <BackupSync />
         <Stack screenLayout={withNotes} screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: FONT.score, fontSize: 28 } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="guide" options={{ title: 'How it works' }} />
@@ -68,6 +70,7 @@ export default function RootLayout() {
           <Stack.Screen name="quick" options={{ title: 'What did you do?' }} />
           <Stack.Screen name="plan" options={{ title: 'My plan' }} />
           <Stack.Screen name="review" options={{ title: 'My weekly review' }} />
+          <Stack.Screen name="progress" options={{ title: 'My progress' }} />
           <Stack.Screen name="checkin" options={{ title: 'Check in' }} />
           <Stack.Screen name="weigh-in" options={{ title: 'Weight' }} />
           <Stack.Screen name="care" options={{ title: 'Pain and care' }} />
@@ -85,6 +88,7 @@ export default function RootLayout() {
           <Stack.Screen name="sleep" options={{ title: 'Sleep and work' }} />
           <Stack.Screen name="blocks" options={{ title: 'Daily blocks' }} />
           <Stack.Screen name="work-hours" options={{ title: 'Work hours' }} />
+          <Stack.Screen name="backup" options={{ title: 'Backup' }} />
           <Stack.Screen name="settings" options={{ title: 'About you' }} />
         </Stack>
         <Reminders />

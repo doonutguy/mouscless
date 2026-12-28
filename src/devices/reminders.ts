@@ -8,7 +8,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { addDays, today } from '@/lib/dates';
+import { addDays, today, type Day } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { isDone, planWeek, sessionLimit } from '@/lib/plan';
 import { loadPlanDay } from '@/lib/predator-db';
@@ -21,14 +21,13 @@ import { REST_BELL } from './rest-bell';
 const DAYS_AHEAD = 7;
 
 type Words = { title: string; body: string };
-const URL: Record<Reminder['kind'], Href> = { up: '/checkin', train: '/', coffee: '/sleep', bed: '/sleep', lights: '/sleep', stand: '/session/desk', block: '/sleep' };
+const URL: Record<Reminder['kind'], Href> = { up: '/checkin', train: '/', coffee: '/sleep', bed: '/sleep', desk: '/session/desk', block: '/sleep' };
 const GENTLE: Record<Reminder['kind'], Words> = {
   up: { title: 'Good morning, whatever the clock says', body: 'Check in, so today’s training fits how you feel.' },
   train: { title: 'A good time to train', body: 'Your session is ready. If something hurts, check in first and it adjusts.' },
   coffee: { title: 'Last call for coffee', body: 'From now on, coffee takes away from your sleep.' },
   bed: { title: 'Time to slow down', body: 'Bed in about 45 minutes. Dim the lights and make the room dark and cool.' },
-  lights: { title: 'Bedtime', body: 'Put the phone away. See you after your sleep.' },
-  stand: { title: 'Stand up for 2 minutes', body: 'Your back and neck like a change. Tap for the moves.' },
+  desk: { title: 'Halfway. Stand up for 2 minutes', body: 'Your back and neck like a change. Tap for the moves.' },
   block: { title: 'Starts in 5 minutes', body: 'This time is protected. Training and reminders wait.' },
 };
 /** Strict about showing up, never about pushing through pain. */
@@ -37,8 +36,7 @@ const STRICT: Record<Reminder['kind'], Words> = {
   train: { title: 'Training time. No debate.', body: 'Do today’s session, no more. Pain means check in and take the gentle version. That is an order too.' },
   coffee: { title: 'Last coffee. Then the bar is closed.', body: 'Anything after this steals your sleep.' },
   bed: { title: '45 minutes to bed. Wrap it up.', body: 'Log your food, dim the lights, screens down.' },
-  lights: { title: 'Lights out. Now.', body: 'Phone away. Sleep is part of the training.' },
-  stand: { title: 'On your feet. 2 minutes.', body: 'That chair is not your friend. Tap for the moves.' },
+  desk: { title: 'Halfway. On your feet, 2 minutes.', body: 'That chair is not your friend. Tap for the moves.' },
   block: { title: 'In 5 minutes. Be there.', body: 'This time is protected. Everything else waits.' },
 };
 
@@ -91,19 +89,17 @@ async function replan(db: Db) {
   await addChannels();
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today(), i));
   const { plan, ticks, diary, hold } = await loadPlanDay(db, today());
-  const trainDays = days.filter((day) => {
-    // Nobody gets sent to training while they wait for a doctor.
-    if (hold) return false;
-    const session = plan && planWeek(plan, day).find((d) => d.day === day)?.session;
-    return session && !isDone(session, day, ticks, diary);
-  });
-  const wanted = hold?.emergency ? { ...want, stand_min: 0 } : want;
+  const sessionOn = (day: Day) => plan && planWeek(plan, day).find((d) => d.day === day)?.session;
+  // Nobody gets sent to training while they wait for a doctor.
+  const trainDays = hold ? [] : days.filter(sessionOn);
+  const done = trainDays.filter((day) => isDone(sessionOn(day)!, day, ticks, diary));
+  const wanted = hold?.emergency ? { ...want, desk: false } : want;
   if (!handed) await cancelReminders();
   const before = handed ?? new Map<string, number>();
   // Only filled in again at the end, so a failure halfway starts over next time.
   handed = null;
   const now = new Map<string, number>();
-  for (const r of remindersFor(schedule, wanted, days, trainDays, new Date(), sessionLimit(plan))) {
+  for (const r of remindersFor(schedule, wanted, days, trainDays, new Date(), sessionLimit(plan), done)) {
     const name = [r.kind, r.at.getTime(), want.strict, r.name].join(' ');
     now.set(name, r.at.getTime());
     if (before.has(name)) continue;
@@ -114,7 +110,7 @@ async function replan(db: Db) {
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: r.at,
-        channelId: want.strict ? 'strict' : r.kind === 'stand' ? 'stand' : 'sleep',
+        channelId: want.strict ? 'strict' : r.kind === 'desk' ? 'stand' : 'sleep',
       },
     });
   }
@@ -142,7 +138,7 @@ export function Reminders() {
       // Without reminders the app still works, so a failure here stays quiet.
       planReminders(db).catch(() => undefined);
     };
-    // The first screen goes first: this can be a hundred small jobs.
+    // The first screen goes first: this can be some twenty small jobs.
     const timer = setTimeout(plan, 3000);
     const listener = AppState.addEventListener('change', (s) => {
       if (s === 'active') plan();

@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ClosedWorkout, closeOldWorkout } from '@/components/closed-workout';
+import { DayGrid } from '@/components/day-grid';
 import { DiaryRow } from '@/components/diary-row';
 import { DayBars } from '@/components/gauges';
 import { Icon, KindTile } from '@/components/icon';
@@ -12,13 +13,17 @@ import { colors, KIND_COLOR } from '@/components/theme';
 import { Button, Card, PageTitle, Row, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { minutesByDay } from '@/components/week';
+import { countDays } from '@/lib/consistency';
 import { formatDay, today, weekOf } from '@/lib/dates';
 import { getOpenWorkout, listDiary, listDiarySince, startWorkout, type Db, type DiaryEntry } from '@/lib/db';
 import { trim } from '@/lib/numbers';
 import { adaptPlan, loadPlanDay } from '@/lib/predator-db';
+import { loadCalendar } from '@/lib/progress-db';
 import { listRepeatable, repeatWorkout, type Repeatable } from '@/lib/workout-db';
 
 const PAGE = 30;
+/** Weeks in the small calendar. */
+const WEEKS = 13;
 const SPORTS = [
   { kind: 'swim', label: 'Swim' },
   { kind: 'run', label: 'Run' },
@@ -36,14 +41,15 @@ export default function Train() {
       const week = weekOf(day);
       const closed = await closeOldWorkout(d);
       await adaptPlan(d);
-      const [entries, open, recent, plan, again] = await Promise.all([
+      const [entries, open, recent, plan, again, calendar] = await Promise.all([
         listDiary(d, limit),
         getOpenWorkout(d),
         listDiarySince(d, week[0]),
         loadPlanDay(d, day),
         listRepeatable(d),
+        loadCalendar(d, WEEKS),
       ]);
-      return { day, closed, entries, open, plan, again, week: minutesByDay(week, recent) };
+      return { day, closed, entries, open, plan, again, calendar, week: minutesByDay(week, recent) };
     },
     [limit],
   );
@@ -67,6 +73,7 @@ export default function Train() {
   for (const e of data?.entries ?? []) days.set(e.day, [...(days.get(e.day) ?? []), e]);
   const minutes = data?.week.reduce((sum, d) => sum + d.minutes, 0) ?? 0;
   const open = data?.open;
+  const counts = countDays(data?.calendar ?? []);
 
   return (
     <Screen top>
@@ -121,6 +128,25 @@ export default function Train() {
         <Button label="Ask the coach" style={styles.half} onPress={() => router.push('/coach')} />
       </Row>
       <Button label="Study" icon="study" onPress={() => router.push('/study')} />
+
+      {data && counts.days > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`My progress. ${counts.trained} of ${counts.days} days trained`}
+          onPress={() => router.push('/progress')}
+          style={({ pressed }) => pressed && { opacity: 0.8 }}>
+          <Card>
+            <Row>
+              <View style={styles.fill}>
+                <T size="heading">My progress</T>
+                <T size="small" tone="quiet">{`${counts.trained} of ${counts.days} ${counts.days === 1 ? 'day' : 'days'} trained. Tap for graphs.`}</T>
+              </View>
+              <Icon name="next" color={colors.quiet} />
+            </Row>
+            <DayGrid marks={data.calendar} />
+          </Card>
+        </Pressable>
+      ) : null}
 
       {data && minutes > 0 ? (
         <Card>

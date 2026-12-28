@@ -5,6 +5,8 @@ import { BARS, type BarWeight } from '@/lib/bar';
 
 const KEY = 'bar-kg';
 let known: BarWeight | null = null;
+/** After a backup was put back. */
+export const forgetBar = () => void (known = null);
 
 /** The bar in this person's gym, kept on the phone. */
 export function useBar(): [BarWeight, () => void] {
