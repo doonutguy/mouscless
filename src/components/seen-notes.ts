@@ -5,8 +5,8 @@ import { useSyncExternalStore } from 'react';
 import { notesIn, readSeen, type Built } from '@/lib/notes/notes';
 
 /**
- * Which notes were read. Kept in a small store of its own and not in the diary,
- * so a backup, a restore or a diary change never touches it.
+ * Which notes were read. Kept in a small store of its own and not in the diary.
+ * A backup takes it along: see KEPT in src/devices/backup.ts.
  */
 const KEY = 'seen-notes';
 
@@ -22,12 +22,14 @@ function set(next: ReadonlySet<string>) {
   listeners.forEach((l) => l());
 }
 
+/** Also after a backup was put back. If the store can't be read, the notes stay away. They are extra, and the app must go on. */
+export const rereadSeen = () => Storage.getItemAsync(KEY).then((saved) => set(readSeen(saved)), () => undefined);
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (!asked) {
     asked = true;
-    // If the store can't be read, the notes stay away. They are extra, and the app must go on.
-    Storage.getItemAsync(KEY).then((saved) => set(readSeen(saved)), () => undefined);
+    void rereadSeen();
   }
   return () => void listeners.delete(listener);
 }

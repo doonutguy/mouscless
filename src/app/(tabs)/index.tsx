@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { BackupNudge } from '@/components/backup-nudge';
 import { ClosedWorkout, closeOldWorkout } from '@/components/closed-workout';
 import { DeviceToday } from '@/components/device-today';
 import { DiaryRow } from '@/components/diary-row';
@@ -108,6 +109,7 @@ export default function Today() {
                   <T size="title">How much should you eat today?</T>
                   <T tone="quiet">Add your age, height and goal, and the app works out a calorie target.</T>
                   <Button label="Add my details" kind="main" onPress={() => router.push('/settings')} />
+                  <Button label="I have a backup" onPress={() => router.push('/backup')} />
                 </>
               ) : !weight ? (
                 <>
@@ -121,6 +123,8 @@ export default function Today() {
           )
         }
       />
+
+      <BackupNudge hasDiary={profile !== null} />
 
       {planDay.hold ? <HoldCard hold={planDay.hold} /> : null}
       <Predator day={day} planDay={planDay} score={predator} />

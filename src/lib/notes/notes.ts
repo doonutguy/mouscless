@@ -313,9 +313,9 @@ export const NOTES: Note[] = [
     steps: ['“A normal day, without training” means without your sport. The app adds that itself.', 'Change your goal here when you want to gain, lose or stay.'],
   },
   {
-    id: 'backup', group: 'Your data', title: 'Keep a copy', screens: ['settings'], open: '/settings',
-    text: 'Your diary lives on this phone, like a paper notebook. Lose the phone and the notebook can be gone. A backup is a photocopy in another house.',
-    steps: ['Tap “Save a copy” and put it in Google Drive, about once a month.', '“Restore” replaces everything in the app with the copy.'],
+    id: 'backup', group: 'Your data', title: 'Never lose your diary', screens: ['backup'], open: '/backup',
+    text: 'Your diary lives on this phone, like a paper notebook. Lose the phone and the notebook is gone. A backup is a photocopy in another house, and the app makes a fresh one about once a day.',
+    steps: ['Tap “Choose the place” once and pick Google Drive.', 'New phone? Install the app, come here and tap “Pick my backup”.', '“My numbers” is a spreadsheet of your training, for graphs.'],
   },
   {
     id: 'updates', group: 'Your data', title: 'New versions', screens: [], open: '/settings',
