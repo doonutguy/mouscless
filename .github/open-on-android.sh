@@ -60,8 +60,9 @@ scroll_up() {
 }
 
 # Taps the middle of the last thing on screen with this text or description.
+# A second word limits it to things of that app.
 tap() {
-  read -r x1 y1 x2 y2 < <(screen | grep -oE '<node [^>]*>' | grep -E "(text|content-desc)=\"[^\"]*$1" | tail -1 |
+  read -r x1 y1 x2 y2 < <(screen | grep -oE '<node [^>]*>' | grep -F "${2:-}" | grep -E "(text|content-desc)=\"[^\"]*$1" | tail -1 |
     grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
   [ -n "${y2:-}" ] || fail "Nothing to tap called '$1'"
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
@@ -69,9 +70,14 @@ tap() {
 
 # Always around noon, whenever GitHub runs this. With work hours set, a day in the
 # diary starts in the middle of the night, so food saved at 1:00 is then on tomorrow's page.
+# Its network would set the clock back after a while, so the phone may not listen to that.
 ahead=$((12 - 10#$(date -u +%H)))
+adb shell settings put global auto_time_zone 0
 adb shell cmd alarm set-timezone "Etc/GMT$(printf '%+d' $((-ahead)))"
-[ "$(adb shell date +%H | tr -d '\r')" = "$(date -u -d "$ahead hours" +%H)" ] || fail 'The clock of the phone could not be set to noon'
+check_noon() {
+  [ "$(adb shell date +%H | tr -d '\r')" = "$(date -u -d "$ahead hours" +%H)" ] || fail 'The clock of the phone is not around noon'
+}
+check_noon
 
 adb install mouscless.apk || fail 'Install failed'
 adb shell pm grant "$APP" android.permission.CAMERA
@@ -478,10 +484,16 @@ wait_for 'A test note'
 adb exec-out screencap -p > screenshots/update.png
 before=$(installed)
 tap 'Update"'
-wait_for 'packageinstaller'
-sleep 2
+# Android first unpacks the file and then opens its question. In between, our own
+# screen can be in front for a moment. A tap on our Update button then lands next
+# to the question and closes it, so only Android's own button will do.
+for _ in $(seq 30); do
+  screen | grep -oE '<node [^>]*>' | grep -F packageinstaller | grep -qE '(text|content-desc)="[^"]*Update' && break
+  sleep 1
+done
+sleep 1
 adb exec-out screencap -p > screenshots/android-asks.png
-tap 'Update'
+tap 'Update' packageinstaller
 for _ in $(seq 30); do [ "$(installed)" -gt "$before" ] && break; sleep 2; done
 [ "$(installed)" -gt "$before" ] || fail "Still on build $before"
 # Only the small patch was downloaded, and the phone made the install file from it.
@@ -529,6 +541,7 @@ grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' <<< "$old" || fail "The old key was
 echo '::notice title=Signing key::A build with a new key was installed over the old one and the diary stayed. After that the old key was refused.'
 
 # Work hours and a reminder. Last, because they move the start of the diary day.
+check_noon
 go_to work-hours
 wait_for 'When do you work?'
 tap 'Start'
