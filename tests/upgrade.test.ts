@@ -15,7 +15,7 @@ const tablesOf = (sqlite: DatabaseSync) =>
 const layout = (sqlite: DatabaseSync) =>
   tablesOf(sqlite).map((t) => [t, sqlite.prepare(`PRAGMA table_info(${t})`).all().map((c) => `${c.name} ${c.type} ${c.notnull}`)]);
 
-for (const version of ['0.1.0', '0.2.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0']) {
+for (const version of ['0.1.0', '0.2.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0']) {
   test(`a diary from ${version} keeps every row`, async () => {
     const sqlite = new DatabaseSync(':memory:');
     sqlite.exec(read(`${version}.sql`));
