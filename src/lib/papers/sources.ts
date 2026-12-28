@@ -214,7 +214,7 @@ export const PAPERS = {
   legextgrowth: {
     area: 'strength', title: 'Drop-Set Training Elicits Differential Increases in Non-Uniform Hypertrophy of the Quadriceps in Leg Extension Exercise',
     by: 'Varović', year: 2021, journal: 'Sports', kind: 'trial', grade: 'weak',
-    finding: 'After 8 weeks of leg extensions the front of the thigh had grown, also the long muscle down the middle that squats hardly grow.',
+    finding: 'After 8 weeks of leg extensions the front of the thigh had grown, also the long muscle down the middle.',
     limit: '16 active young men. Two of the four parts of the thigh were measured.',
     url: doi('10.3390/sports9090119'), pmcid: 'PMC8473065', licence: 'CC BY',
   },
@@ -242,8 +242,8 @@ export const PAPERS = {
   glutegrowth: {
     area: 'strength', title: 'The impact of resistance training on gluteus maximus hypertrophy: a systematic review and meta-analysis',
     by: 'Krause Neto', year: 2025, journal: 'Frontiers in Physiology', kind: 'review', grade: 'moderate',
-    finding: 'In 12 studies the backside grew with hip thrusts, deep squats and leg presses alike. The hip thrust does it with the least growth elsewhere.',
-    limit: 'The studies used very different exercises and programs.',
+    finding: 'In most of 12 studies the backside grew, for example with hip thrusts, deep squats and leg presses. If it is your main goal, the authors put the hip thrust first.',
+    limit: 'Very different exercises and programs. Two of the 12 studies come from a research group that had other papers withdrawn.',
     url: doi('10.3389/fphys.2025.1542334'), pmcid: 'PMC12018462', licence: 'CC BY',
   },
   nordicwork: {
@@ -334,7 +334,7 @@ export const PAPERS = {
     area: 'stamina', title: 'Muscle contributions to propulsion and support during running',
     by: 'Hamner', year: 2010, journal: 'Journal of Biomechanics', kind: 'study', grade: 'weak',
     finding: 'When the foot lands, the front of the thigh catches you. After that the two calf muscles push you on.',
-    limit: 'A computer model of one running style, not a direct measurement.',
+    limit: 'A computer model of one man at one speed, not a direct measurement.',
     url: doi('10.1016/j.jbiomech.2010.06.025'), pmcid: 'PMC2973845',
   },
   sprintwork: {
