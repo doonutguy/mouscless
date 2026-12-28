@@ -536,7 +536,7 @@ tap 'Yes, all of it'
 wait_for '4 of 4 done'
 adb exec-out screencap -p > screenshots/widget-after-update.png
 
-# The same build with a new signing key, made by new-key.sh. Android has to accept
+# The same build with a new signing key, signed the way releases are. Android has to accept
 # it and keep the diary, and after that refuse the old key.
 adb install -r new-key.apk || fail 'The new signing key was refused'
 go_to food

@@ -1,0 +1,1 @@
+A private seal: from now on only updates from your own app can replace this one
