@@ -70,9 +70,14 @@ tap() {
 
 # Always around noon, whenever GitHub runs this. With work hours set, a day in the
 # diary starts in the middle of the night, so food saved at 1:00 is then on tomorrow's page.
+# Its network would set the clock back after a while, so the phone may not listen to that.
 ahead=$((12 - 10#$(date -u +%H)))
+adb shell settings put global auto_time_zone 0
 adb shell cmd alarm set-timezone "Etc/GMT$(printf '%+d' $((-ahead)))"
-[ "$(adb shell date +%H | tr -d '\r')" = "$(date -u -d "$ahead hours" +%H)" ] || fail 'The clock of the phone could not be set to noon'
+check_noon() {
+  [ "$(adb shell date +%H | tr -d '\r')" = "$(date -u -d "$ahead hours" +%H)" ] || fail 'The clock of the phone is not around noon'
+}
+check_noon
 
 adb install mouscless.apk || fail 'Install failed'
 adb shell pm grant "$APP" android.permission.CAMERA
@@ -555,6 +560,7 @@ grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' <<< "$old" || fail "The old key was
 echo '::notice title=Signing key::A build with a new key was installed over the old one and the diary stayed. After that the old key was refused.'
 
 # Work hours and a reminder. Last, because they move the start of the diary day.
+check_noon
 go_to work-hours
 wait_for 'When do you work?'
 tap 'Start'
