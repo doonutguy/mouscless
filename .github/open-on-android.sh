@@ -267,14 +267,15 @@ for p in health.READ_STEPS health.READ_SLEEP health.READ_HEART_RATE health.READ_
   adb shell pm grant "$APP" "android.permission.$p" || fail "Can't allow $p"
 done
 go_to exercise/deadlift
-wait_for 'Bar over the middle'
+wait_for 'Main work: Lower back'
 adb exec-out screencap -p > screenshots/exercise.png
-# The drawing only moves when animations are on, and then the screen's text can't be read.
+scroll_to 'Bar over the middle'
+# A film only moves when animations are on, and then the screen's text can't be read.
 adb shell settings put global transition_animation_scale 1
 go_to exercise/freestyle
 sleep 4
 adb exec-out screencap -p > screenshots/exercise-moving.png
-adb shell pidof "$APP" > /dev/null || fail 'The app stopped while a drawing moved'
+adb shell pidof "$APP" > /dev/null || fail 'The app stopped while a film moved'
 # A filmed exercise: two looks at the screen, a second apart, have to differ.
 go_to exercise/dbrow
 sleep 6
