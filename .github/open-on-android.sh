@@ -280,14 +280,35 @@ for p in health.READ_STEPS health.READ_SLEEP health.READ_HEART_RATE health.READ_
   adb shell pm grant "$APP" "android.permission.$p" || fail "Can't allow $p"
 done
 go_to exercise/deadlift
-wait_for 'Bar over the middle'
+wait_for 'Main work: Lower back'
 adb exec-out screencap -p > screenshots/exercise.png
-# The drawing only moves when animations are on, and then the screen's text can't be read.
+scroll_to 'Bar over the middle'
+# A film only moves when animations are on, and then the screen's text can't be read.
 adb shell settings put global transition_animation_scale 1
 go_to exercise/freestyle
 sleep 4
 adb exec-out screencap -p > screenshots/exercise-moving.png
-adb shell pidof "$APP" > /dev/null || fail 'The app stopped while a drawing moved'
+adb shell pidof "$APP" > /dev/null || fail 'The app stopped while a film moved'
+# A filmed exercise: two looks at the screen, a second apart, have to differ.
+go_to exercise/dbrow
+sleep 6
+adb exec-out screencap > film-1.raw
+sleep 1
+adb exec-out screencap > film-2.raw
+adb exec-out screencap -p > screenshots/exercise-film.png
+moved=$(python3 - <<'PY'
+import struct
+a, b = (open(f'film-{n}.raw', 'rb').read() for n in (1, 2))
+width, height = struct.unpack('<II', a[:8])
+pixels = width * height * 4
+a, b = a[-pixels:], b[-pixels:]
+# Not the top and bottom edge, where the clock and the buttons are.
+print(sum(abs(a[i] - b[i]) > 24 for i in range(pixels // 10 // 4 * 4, pixels * 9 // 10, 16)))
+PY
+)
+adb logcat -d | grep -m 3 -E 'ExoPlaybackException|MediaCodecVideoRenderer.*(rror|xception)' && fail 'A film could not be played'
+[ "$moved" -gt 500 ] || fail "The film stood still ($moved)"
+echo "::notice title=3D film::It played on the simulated phone: $moved sampled points changed within a second."
 adb shell settings put global transition_animation_scale 0
 adb shell input keyevent BACK
 go_to music

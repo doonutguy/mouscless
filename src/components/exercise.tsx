@@ -10,7 +10,7 @@ import { toDrill, type Reason } from '@/lib/library/swap';
 import { trim } from '@/lib/numbers';
 import { liftHint } from '@/lib/plan';
 
-import { FigureThumb } from './figure';
+import { DemoThumb } from './demo';
 import { Icon, type IconName } from './icon';
 import { colors } from './theme';
 import { T } from './ui';
@@ -64,7 +64,7 @@ export function ExerciseRow({ exercise, note, onPress }: { exercise: Exercise; n
       accessibilityLabel={exercise.name}
       onPress={onPress ?? (() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } }))}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}>
-      <FigureThumb id={exercise.move} />
+      <DemoThumb exercise={exercise} />
       <View style={styles.fill}>
         <T bold>{exercise.name}</T>
         <T size="small" tone="quiet" numberOfLines={note ? undefined : 2}>{note ?? exercise.works}</T>

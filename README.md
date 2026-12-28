@@ -23,7 +23,7 @@ A training and food diary for your phone. It covers:
 - A pain check that leaves out exercises for a sore area and says when to see a professional
 - Recipes from what is in your kitchen, that fit the calories you have left
 - Foods you avoid (nuts, pork, alcohol) stay out of recipes and get a warning in the food log. It is a preference, not allergy protection
-- A library of 160 exercises for gym, calisthenics, running, jumping, swimming, climbing and mobility, each with a moving drawing, the common mistakes and how much to do
+- A library of 160 exercises for gym, calisthenics, running, jumping, swimming, climbing and mobility, each with a 3D film that lights up the muscles at work, the common mistakes and how much to do.
 - A swap button for an exercise that is too hard, hurts, or needs something you don't have
 - A study section with real research papers to read without internet, flip cards that explain each one, and suggestions from your check-ins and plan. One part is about the female body.
 - A coach on the phone that answers typed questions from that library and from your diary, with fixed rules, and says when it doesn't know
@@ -73,8 +73,9 @@ npm test
 | `modules/spotify-remote` | The line to the Spotify app, for running music. |
 | `src/devices` | Health Connect, Bluetooth and GPS. The `.web.ts` files are stand-ins for the browser. |
 | `src/lib` | Storage, PR rules, calorie sums, starter foods. No screen code. |
-| `src/lib/library` | The exercise library: guides, drawings, doses, swaps, articles and their sources |
+| `src/lib/library` | The exercise library: guides, films, doses, swaps, articles and their sources |
 | `src/lib/study` | The study section: our explanations, suggestions, and how a paper is cut into parts |
+| `assets/clips` | The 3D exercise films, put there by `tools/add-clip.py` |
 | `assets/papers` | The papers themselves, made by `tools/add-paper.py` |
 | `src/widget` | The home screen widget. Its rules are in `src/lib/daily.ts`. |
 | `patches` | A small change to the widget library, so Xiaomi phones let it open a screen |
@@ -93,7 +94,11 @@ The papers in the study section belong to their authors. Only papers under CC BY
 
 The sleep plan is in `src/lib/shifts.ts`. A diary day begins in the middle of the planned sleep before it, and has the date that most of the waking hours fall on. Without work hours it begins at midnight. The studies behind the plan are listed in the app. The exact minutes are ours.
 
-The exercise library is our own text and our own drawings. A drawing is a list of poses in `src/lib/library/moves.ts`, and `figure.ts` works out the elbows and knees. Doses and articles name the study or guideline they rest on (`sources.ts`), or say that they are common coaching practice. No coach or physio has checked them. The coach matches words (`src/lib/ask.ts`). It is not an AI model, and nothing leaves the phone.
+The exercise library is our own text and our own films. Doses and articles name the study or guideline they rest on (`sources.ts`), or say that they are common coaching practice. No coach or physio has checked them.
+
+The 3D films were made in Blender. The body is [Z-Anatomy](https://www.z-anatomy.com) (CC BY-SA 4.0), built on BodyParts3D, © The Database Center for Life Science ([CC BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en)). We gave it joints, a skin and colours, and worked out the movements ourselves. So everything in `assets/clips` is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) too, and each page with a film names the source. Which muscles light up is in `src/lib/library/clips.ts`, with the studies that measured them. Where nobody has measured an exercise, the page says that we know it from anatomy. To add a film, run `python3 tools/add-clip.py <folder>` and describe it in that file. A film has no sound, stops when you leave the screen, and is a still picture for people who turned animations off.
+
+The coach matches words (`src/lib/ask.ts`). It is not an AI model, and nothing leaves the phone.
 
 The widget saves a check-in only once both energy and pain are answered, because energy alone would say that nothing hurts. It is drawn again after each tap, when you leave the app, and once an hour.
 

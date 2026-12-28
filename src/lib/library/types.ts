@@ -1,5 +1,4 @@
 import type { Area } from '../pain.ts';
-import type { MoveId } from './moves.ts';
 
 export const SPORTS = ['gym', 'calis', 'run', 'jump', 'swim', 'climb', 'care'] as const;
 export type Sport = (typeof SPORTS)[number];
@@ -31,8 +30,6 @@ export type Exercise = {
   loads: Area[];
   /** What it trains, in plain words. */
   works: string;
-  /** Null when it is too small to show with a stick figure. */
-  move: MoveId | null;
   kind: DoseKind;
   /** Reps or time for one set, when the usual ones for its kind don't fit. */
   each?: string;
@@ -70,12 +67,11 @@ export const entry = (sport: Sport) => (
   level: Exercise['level'],
   gear: Gear[],
   works: string,
-  move: MoveId | null,
   how: string[],
   mistakes: [string, string][],
   rest: Rest = {},
 ): Exercise => {
   const bodyweight = rest.bodyweight ?? !gear.some((g) => WEIGHTS.includes(g));
   const kind = rest.kind ?? (KIND[pattern] === 'lift' && bodyweight ? 'body' : KIND[pattern]);
-  return { id, name, sport, pattern, level, gear, works, move, how, mistakes, aka: [], loads: LOADS[pattern], easier: [], ...rest, bodyweight, kind };
+  return { id, name, sport, pattern, level, gear, works, how, mistakes, aka: [], loads: LOADS[pattern], easier: [], ...rest, bodyweight, kind };
 };

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Drill } from '@/lib/drills';
 import { EXERCISES } from '@/lib/library/index';
 
-import { Figure } from './figure';
+import { Demo } from './demo';
 import { Icon } from './icon';
 import { describeDose } from './labels';
 import { colors } from './theme';
@@ -44,7 +44,7 @@ export function DrillList({ drills, hint, onPick, pickedId, onSwap }: {
               {onPick ? null : <Icon name="next" color={colors.quiet} size={20} />}
             </View>
             {note ? <T size="small" bold>{note}</T> : null}
-            {shown && guide?.move ? <Figure id={guide.move} name={d.name} height={130} behind={colors.field} /> : null}
+            {shown && guide ? <Demo exercise={guide} size={180} /> : null}
             {shown ? <T size="small" tone="quiet">{d.how}</T> : null}
             {shown && guide ? (
               <View style={styles.line}>
