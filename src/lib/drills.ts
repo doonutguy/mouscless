@@ -18,8 +18,6 @@ export type Drill = {
   log?: { name: string; bodyweight: boolean; goalReps: number };
   /** Takes its place every other week. */
   everyOther?: string;
-  /** Replaces it when training at home. */
-  home?: string;
 };
 
 const drill = (id: string, name: string, dose: Dose, how: string, loads: Area[], rest: Partial<Drill> = {}): Drill => ({
@@ -33,12 +31,12 @@ const LIST: Drill[] = [
   drill('runwarmup', 'Sprint warm-up', { minutes: 15 }, 'Jog 5 minutes. Then leg swings, high knees and heel flicks. Then 3 runs of 40 m, each a bit faster.', []),
 
   // Strength
-  drill('squat', 'Back squat', x(3, '5 reps'), 'Bar on your upper back, feet about shoulder width. Sit down between your hips, push the floor away. Stop with 2 good reps left in you.', ['back', 'hip', 'knee'], { log: logged('Back squat', 5), home: 'splitsquat' }),
-  drill('rdl', 'Romanian deadlift', x(3, '8 reps'), 'Soft knees, flat back. Push your hips back like closing a car door, until you feel the back of your legs.', ['back', 'hip'], { log: logged('Romanian deadlift', 8), home: 'bridge', everyOther: 'deadlift' }),
-  drill('deadlift', 'Deadlift', x(3, '5 reps'), 'Bar over the middle of your feet, flat back, push the floor away. Put it down with control.', ['back', 'hip'], { log: logged('Deadlift', 5), home: 'bridge' }),
-  drill('bench', 'Bench press', x(3, '5 reps'), 'Shoulder blades squeezed together, bar to the lower chest. Use a spotter or safety bars.', ['shoulder', 'elbow', 'wrist'], { log: logged('Bench press', 5), home: 'pushup' }),
-  drill('ohp', 'Overhead press', x(3, '8 reps'), 'Squeeze your backside, press the bar up close to your face, finish with it over your ears.', ['shoulder', 'back'], { log: logged('Overhead press', 8), home: 'pike' }),
-  drill('row', 'Barbell row', x(3, '8 reps'), 'Hips back, flat back, pull the bar to your belly button.', ['back', 'elbow'], { log: logged('Barbell row', 8), home: 'towelrow' }),
+  drill('squat', 'Back squat', x(3, '5 reps'), 'Bar on your upper back, feet about shoulder width. Sit down between your hips, push the floor away. Stop with 2 good reps left in you.', ['back', 'hip', 'knee'], { log: logged('Back squat', 5) }),
+  drill('rdl', 'Romanian deadlift', x(3, '8 reps'), 'Soft knees, flat back. Push your hips back like closing a car door, until you feel the back of your legs.', ['back', 'hip'], { log: logged('Romanian deadlift', 8), everyOther: 'deadlift' }),
+  drill('deadlift', 'Deadlift', x(3, '5 reps'), 'Bar over the middle of your feet, flat back, push the floor away. Put it down with control.', ['back', 'hip'], { log: logged('Deadlift', 5) }),
+  drill('bench', 'Bench press', x(3, '5 reps'), 'Shoulder blades squeezed together, bar to the lower chest. Use a spotter or safety bars.', ['shoulder', 'elbow', 'wrist'], { log: logged('Bench press', 5) }),
+  drill('ohp', 'Overhead press', x(3, '8 reps'), 'Squeeze your backside, press the bar up close to your face, finish with it over your ears.', ['shoulder', 'back'], { log: logged('Overhead press', 8) }),
+  drill('row', 'Barbell row', x(3, '8 reps'), 'Hips back, flat back, pull the bar to your belly button.', ['back', 'elbow'], { log: logged('Barbell row', 8) }),
   drill('splitsquat', 'Split squat', x(3, '10 reps each side'), 'One foot forward, one back. Drop straight down until the back knee almost touches the floor.', ['knee', 'hip'], { log: logged('Split squat', 10, true) }),
   drill('bridge', 'One-leg hip bridge', x(3, '10 reps each side'), 'Lie on your back, one foot down. Push your hips up and squeeze at the top.', ['hip'], { log: logged('One-leg hip bridge', 10, true) }),
   drill('pike', 'Pike push-up', x(3, '8 reps'), 'Hips high like a tent. Lower the top of your head toward the floor.', ['shoulder', 'wrist', 'neck'], { log: logged('Pike push-up', 8, true) }),
@@ -46,7 +44,7 @@ const LIST: Drill[] = [
 
   // Calisthenics
   drill('pullup', 'Pull-up', x(4, '2 fewer than your best'), 'Straight arms to chin over the bar. No bar or not there yet? Step up and lower yourself for 5 slow seconds.', ['shoulder', 'elbow'], { log: logged('Pull-up', 8, true) }),
-  drill('dip', 'Dip', x(3, '2 fewer than your best'), 'Lean forward a little, go down until your upper arms are level.', ['shoulder', 'elbow'], { log: logged('Dip', 8, true), home: 'closepushup' }),
+  drill('dip', 'Dip', x(3, '2 fewer than your best'), 'Lean forward a little, go down until your upper arms are level.', ['shoulder', 'elbow'], { log: logged('Dip', 8, true) }),
   drill('closepushup', 'Narrow push-up', x(3, '10 reps'), 'Hands under your chest, elbows close to your body.', ['shoulder', 'elbow', 'wrist'], { log: logged('Narrow push-up', 10, true) }),
   drill('pushup', 'Push-up', x(4, '2 fewer than your best'), 'Body like a plank of wood. Too hard? Put your hands on a bench.', ['shoulder', 'elbow', 'wrist'], { log: logged('Push-up', 15, true) }),
   drill('hollow', 'Hollow hold', x(3, '20 s'), 'Lie down, lower back pressed into the floor, shoulders and legs a little up. A banana shape. Bend your knees if your back lifts.', ['back', 'hip']),

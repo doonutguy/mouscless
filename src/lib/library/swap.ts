@@ -2,6 +2,7 @@
 import { DRILLS, type Drill } from '../drills.ts';
 import type { Area } from '../pain.ts';
 import { doseOf } from './dose.ts';
+import type { Gear } from './types.ts';
 import { easierThan, EXERCISES, hurts, LIBRARY, NEIGHBOURS, possible, type Exercise, type Where } from './index.ts';
 
 export const REASONS = ['hard', 'tired', 'pain', 'gear', 'other'] as const;
@@ -19,6 +20,8 @@ export type SwapQuery = {
   taken?: string[];
   /** Ids that ask too much of a spot the plan goes easy on. */
   avoid?: string[];
+  /** What you have at home, when that is known. */
+  gear?: Gear[];
 };
 export type Swap = {
   exercise: Exercise;
@@ -28,10 +31,13 @@ export type Swap = {
 };
 
 /** The best few replacements, best first. Empty when nothing safe fits. */
-export function findSwaps(from: Exercise, { reason, where, sore, taken = [], avoid = [] }: SwapQuery, limit = 3): Swap[] {
-  const place: Where = reason === 'gear' ? 'nothing' : where;
+export function findSwaps(from: Exercise, { reason, where, sore, taken = [], avoid = [], gear }: SwapQuery, limit = 3): Swap[] {
+  // Something is missing today. At home that is the thing this exercise needs, elsewhere it could be anything.
+  const known = where === 'home' && gear !== undefined;
+  const place: Where = reason === 'gear' && !known ? 'nothing' : where;
+  const around = known ? gear.filter((g) => reason !== 'gear' || !from.gear.includes(g)) : reason === 'gear' ? [] : from.gear;
   const fits = (x: Exercise) =>
-    x.id !== from.id && !taken.includes(x.id) && !avoid.includes(x.id) && x.kind !== 'warm' && hurts(x, sore).length === 0 && possible(x, place, reason === 'gear' ? [] : from.gear);
+    x.id !== from.id && !taken.includes(x.id) && !avoid.includes(x.id) && x.kind !== 'warm' && hurts(x, sore).length === 0 && possible(x, place, around) && !(known && reason === 'gear' && x.gear.some((g) => from.gear.includes(g)));
   const easier = easierThan(from);
   const neighbours = NEIGHBOURS[from.pattern] ?? [];
   // Pulling yourself up without a bar has no easy version, so one step up is allowed there.

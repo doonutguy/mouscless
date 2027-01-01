@@ -8,6 +8,7 @@ import { Sources } from '@/components/proof';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { useLoad } from '@/components/use-load';
 import { listSets, type Db } from '@/lib/db';
+import { gearFor } from '@/lib/home';
 import { amountOf } from '@/lib/library/dose';
 import { filmOf } from '@/lib/library/clips';
 import { easierThan, EXERCISES, goesWith, harderThan } from '@/lib/library/index';
@@ -15,7 +16,7 @@ import { getPlan } from '@/lib/predator-db';
 
 async function load(db: Db) {
   const [sets, plan] = await Promise.all([listSets(db), getPlan(db)]);
-  return { sets, place: plan?.place ?? ('gym' as const) };
+  return { sets, place: plan?.place ?? ('gym' as const), gear: plan?.gear };
 }
 
 export default function ExerciseScreen() {
@@ -26,7 +27,7 @@ export default function ExerciseScreen() {
   if (!data) return <Screen>{null}</Screen>;
 
   const [easier, harder] = [easierThan(exercise), harderThan(exercise)];
-  const pair = goesWith(exercise, data.place);
+  const pair = goesWith(exercise, data.place, data.gear && gearFor('upper', data.gear));
   return (
     <Screen
       footer={

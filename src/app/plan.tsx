@@ -5,12 +5,14 @@ import { StyleSheet, View } from 'react-native';
 import { HealthAsk, type Health } from '@/components/health-ask';
 import { FOCUS_LABEL } from '@/components/labels';
 import { SessionRow } from '@/components/plan-card';
+import { Sources } from '@/components/proof';
 import { Bar, Button, Card, Choice, Row, Screen, T, Tick } from '@/components/ui';
 import { colors } from '@/components/theme';
 import { useLoad } from '@/components/use-load';
 import { addDays, today, weekOf } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { GENTLE_AREAS, type GentleArea } from '@/lib/gentle';
+import { HOME_GEAR, type HomeGear } from '@/lib/home';
 import type { Area } from '@/lib/pain';
 import { DAY_COUNTS, HEART_GOAL, heartWeek, isDone, legDays, LONGEST, planWeek, SPORTS, weekInfo, type DayCount, type KneeSide, type Longest, type Place, type PlanSettings, type Sport } from '@/lib/plan';
 import { adaptPlan, loadPlanDay, savePlan } from '@/lib/predator-db';
@@ -20,6 +22,10 @@ const PLACES: { value: Place; label: string }[] = [
   { value: 'gym', label: 'Gym' },
   { value: 'home', label: 'Home' },
 ];
+const GEAR_LABEL: Record<HomeGear, string> = {
+  table: 'A heavy table that can’t tip', band: 'Resistance bands', handles: 'Push-up handles', pullbar: 'Pull-up bar', dipbars: 'Dip bars',
+  dumbbell: 'Dumbbells or a kettlebell', bench: 'Bench', barbell: 'Barbell', rack: 'Rack with safety bars', bike: 'Exercise bike', park: 'Bars in a park nearby',
+};
 const LENGTHS = LONGEST.map((n) => ({ value: `${n}` as `${Longest}`, label: `${n} min` }));
 const SIDES: { value: KneeSide; label: string }[] = [
   { value: 'left', label: 'Left' },
@@ -121,6 +127,7 @@ export default function Plan() {
 function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: PlanSettings) => Promise<void> }) {
   const [days, setDays] = useState<`${DayCount}`>(plan ? `${plan.days}` : '4');
   const [place, setPlace] = useState<Place>(plan?.place ?? 'gym');
+  const [gear, setGear] = useState<HomeGear[]>(plan?.gear ?? []);
   const [sports, setSports] = useState<Sport[]>(plan?.sports ?? [...SPORTS]);
   const [easyOn, setEasyOn] = useState<Area[]>(plan?.easyOn ?? []);
   const [longest, setLongest] = useState<`${Longest}`>(`${plan?.longest ?? 120}`);
@@ -131,7 +138,7 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
   const save = async (start_day: string) => {
     setSaving(true);
     try {
-      await onSave({ start_day, days: Number(days) as DayCount, place, sports, easyOn, kneeSide, longest: Number(longest) as Longest, jointsFirst });
+      await onSave({ start_day, days: Number(days) as DayCount, place, gear, sports, easyOn, kneeSide, longest: Number(longest) as Longest, jointsFirst });
     } finally {
       setSaving(false);
     }
@@ -141,6 +148,18 @@ function Setup({ plan, onSave }: { plan: PlanSettings | null; onSave: (plan: Pla
       <Card>
         <Choice label="Training days a week" options={DAYS} value={days} onChange={setDays} />
         <Choice label="Where do you lift?" options={PLACES} value={place} onChange={setPlace} />
+        {place === 'home' ? (
+          <View style={styles.sports}>
+            <T size="small" tone="quiet">What do you have? Nothing is fine too.</T>
+            {HOME_GEAR.map((g) => {
+              const on = gear.includes(g);
+              return <Tick key={g} label={GEAR_LABEL[g]} on={on} onPress={() => setGear(HOME_GEAR.filter((x) => (x === g ? !on : gear.includes(x))))} />;
+            })}
+            <T size="small" tone="quiet">Without weights, a backpack with books or water bottles does the job. Tick something new the day you buy it, and the plan changes with you. Bars in a park are used on Calisthenics day.</T>
+            <T size="small" tone="quiet">Honest: muscles can grow as well with light weights as with heavy ones, if the last reps are hard. Your strongest single lift grows more with heavy ones.</T>
+            <Sources ids={['loads', 'bandwork', 'bodysquats']} />
+          </View>
+        ) : null}
         <View style={styles.sports}>
           <T size="small" tone="quiet">What else do you do?</T>
           {SPORTS.map((s) => {

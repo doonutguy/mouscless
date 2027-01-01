@@ -11,6 +11,7 @@ import { addDays, today } from '@/lib/dates';
 import { loadDayTarget } from '@/lib/day-target';
 import { getKitchen, listDiarySince, listFoodSince, listSets, listWeighIns, type Db } from '@/lib/db';
 import { proteinTarget } from '@/lib/food';
+import { gearFor } from '@/lib/home';
 import { ROUGH_WHEN_TIRED, roughFor } from '@/lib/gentle';
 import { sorePlaces } from '@/lib/pain';
 import { isLowDay } from '@/lib/plan';
@@ -42,7 +43,7 @@ async function load(db: Db) {
     { question: 'Am I getting stronger?', answer: strengthCheck(sets, now) },
   ] satisfies { question: string; answer: Answer }[];
   const tired = isLowDay(checkIn) || sleep.care.tired.length > 0;
-  return { answers, sets, place: plan?.place ?? ('gym' as const), sore: sorePlaces(checkIn), avoid: [...roughFor(plan?.easyOn ?? []), ...(tired ? ROUGH_WHEN_TIRED : [])] };
+  return { answers, sets, place: plan?.place ?? ('gym' as const), gear: plan ? gearFor('upper', plan.gear) : undefined, sore: sorePlaces(checkIn), avoid: [...roughFor(plan?.easyOn ?? []), ...(tired ? ROUGH_WHEN_TIRED : [])] };
 }
 
 export default function Coach() {
@@ -54,7 +55,7 @@ export default function Coach() {
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Coach' }} />
-      <AskCoach sets={data.sets} place={data.place} sore={data.sore} avoid={data.avoid} />
+      <AskCoach sets={data.sets} place={data.place} gear={data.gear} sore={data.sore} avoid={data.avoid} />
       <T size="heading">About your diary</T>
       {open ? (
         <Card>

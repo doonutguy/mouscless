@@ -58,6 +58,11 @@ export const NOTES: Note[] = [
     steps: ['First come a few health questions, like the check before a flight.', 'Every fourth week is easy, so you shake off tiredness. Look ahead with “Week after”.', 'Life changed? Tap “Change my plan”.'],
   },
   {
+    id: 'homegear', group: 'Training', title: 'Training at home', screens: ['plan'], open: '/plan',
+    text: 'Like cooking with what is in the fridge. Tell me what you have at home, even nothing, and the plan makes every strength day from that. A backpack full of books is your first dumbbell.',
+    steps: ['Tap “Change my plan” and pick “Home”.', 'Tick what you have. Bought something new? Tick it the same day.', 'Tick “Bars in a park nearby” and Calisthenics day goes there.'],
+  },
+  {
     id: 'review', group: 'Training', title: 'A plan that adapts', screens: ['review'], open: '/review',
     text: 'Like a tailor who takes in your suit while you get fitter. Once a week I look at your workouts, swaps, pain and energy, and change the plan in small steps.',
     steps: ['Swapping an exercise? Tap the honest reason. “Too hard” builds you up, “It hurts” goes gentler.', 'Don’t like a change? Tap “Undo this change”.', 'Check in most days, or I am guessing.'],

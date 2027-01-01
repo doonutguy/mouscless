@@ -11,13 +11,13 @@ import { useLoad } from '@/components/use-load';
 import { formatDay, today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { ARMOR, DRILLS, SESSIONS, type SessionKey } from '@/lib/drills';
-import { loadScoreInput } from '@/lib/predator-db';
+import { getPlan, loadScoreInput } from '@/lib/predator-db';
 import { FRESH_DAYS, MIN_CHECK_INS, predatorScore, testsOf, type Quality } from '@/lib/qualities';
 import { papersFor } from '@/lib/study/papers';
 
 async function load(db: Db) {
-  const input = await loadScoreInput(db);
-  return { input, score: input && predatorScore(input, today()) };
+  const [input, plan] = await Promise.all([loadScoreInput(db), getPlan(db)]);
+  return { home: plan?.place === 'home' && !plan.gear.includes('barbell'), input, score: input && predatorScore(input, today()) };
 }
 
 export default function QualityScreen() {
@@ -44,6 +44,9 @@ export default function QualityScreen() {
         <T>{what}</T>
         {id === 'stamina' || id === 'endurance' ? (
           <T size="small" tone="quiet">Running and swimming are scored apart. The better one counts.</T>
+        ) : null}
+        {id === 'strength' && data.home ? (
+          <T size="small" tone="quiet">{`These three tests need a barbell. Without one, old results stop counting after ${FRESH_DAYS} days and this score goes empty. That doesn’t mean you got weaker: it means nobody measured. Your push-ups and pull-ups count under Calisthenics.`}</T>
         ) : null}
         {painBased ? (
           <T size="small" tone="quiet">Pain sets the ceiling. If it hurts, the score can’t be higher than your pain-free part.</T>

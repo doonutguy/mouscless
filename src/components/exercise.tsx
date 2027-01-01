@@ -8,6 +8,7 @@ import { amountOf } from '@/lib/library/dose';
 import type { Exercise, Gear, Sport } from '@/lib/library/index';
 import { toDrill, type Reason } from '@/lib/library/swap';
 import { trim } from '@/lib/numbers';
+import { bodyHint, type BodyHint } from '@/lib/home';
 import { liftHint } from '@/lib/plan';
 
 import { DemoThumb } from './demo';
@@ -34,6 +35,7 @@ const GEAR_LABEL: Record<Gear, string> = {
   barbell: 'barbell', dumbbell: 'dumbbell or kettlebell', machine: 'machine', cable: 'cable machine', bench: 'bench', sled: 'sled', bike: 'bike',
   rower: 'rowing machine', pullbar: 'pull-up bar', dipbars: 'dip bars', step: 'step or sturdy chair', table: 'heavy table', band: 'band', rope: 'jump rope',
   ball: 'medicine ball', wheel: 'ab wheel', pool: 'pool', climbwall: 'climbing wall', space: 'some space',
+  pack: 'backpack', handles: 'push-up handles', rack: 'rack with safety bars', park: 'bars in a park',
 };
 export const describeGear = (e: Exercise) => (e.gear.length === 0 ? 'No equipment' : `Needs: ${e.gear.map((g) => GEAR_LABEL[g]).join(', ')}`);
 
@@ -45,6 +47,8 @@ export const REASON_LABEL: Record<Reason, string> = {
   other: 'Something else',
 };
 
+export const describeBody = ({ reps, next }: BodyHint) => `Last time ${reps.join(', ')} reps. ${next}`;
+
 /** What was lifted last time, and what to try now. Null without history. */
 export function lastTime(e: Exercise, sets: WorkoutSet[]): string | null {
   const name = DRILLS[e.id]?.log?.name ?? e.name;
@@ -52,6 +56,8 @@ export function lastTime(e: Exercise, sets: WorkoutSet[]): string | null {
   const drill = toDrill(e);
   const lift = liftHint(sets, name, drill.log?.goalReps ?? 8, 'sets' in drill.dose ? drill.dose.sets : 3);
   if (lift) return `Last time you did ${trim(lift.weight_kg, 2)} kg × ${lift.reps}. ${lift.next > lift.weight_kg ? `Try ${trim(lift.next, 2)} kg.` : 'Stay there until every set is complete.'}`;
+  const body = drill.log && bodyHint(sets, e, drill.log, 'sets' in drill.dose ? drill.dose.sets : 3);
+  if (body) return describeBody(body);
   const last = mine.at(-1);
   return last ? `Last time you did ${last.reps} reps.` : null;
 }

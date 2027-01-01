@@ -20,6 +20,7 @@ export function sessionToday(key: SessionKey, day: Day, data: PlanDay, saved: Sa
   const info = plan ? weekInfo(plan, day) : null;
   const planned = buildSession(key, day, {
     place,
+    gear: plan?.gear,
     checkIn,
     easyWeek: info?.easy ?? false,
     recentRuns,

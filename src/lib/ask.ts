@@ -3,7 +3,7 @@
  * library. It matches words, it does not think. When nothing fits, it says so
  * and offers what comes closest. Nothing leaves the phone.
  */
-import { EXERCISES, LIBRARY, possible, searchLibrary, type Exercise, type Pattern, type Sport, type Where } from './library/index.ts';
+import { EXERCISES, LIBRARY, possible, searchLibrary, type Exercise, type Gear, type Pattern, type Sport, type Where } from './library/index.ts';
 import type { Reason } from './library/swap.ts';
 import { TOPICS, type Topic } from './library/topics.ts';
 import { AREAS, type Area } from './pain.ts';
@@ -18,7 +18,7 @@ export type Reply =
   | { kind: 'urgent' }
   | { kind: 'unknown'; topics: Topic[]; exercises: Exercise[] };
 
-export type Context = { last: Exercise | null; where: Where };
+export type Context = { last: Exercise | null; where: Where; /** What there is at home. */ gear?: Gear[] };
 
 const clean = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 /** Cuts endings, so that "pull-ups", "pullup" and "pulling" meet. */
@@ -149,7 +149,7 @@ const SPORT_GROUPS: [RegExp, string, Sport][] = [
 const WANTS_LIST = /\b(exercises?|drills?|stretch(es)?|workouts?|movements?|moves|train|strengthen|stronger|build|bigger|work out|options|ideas)\b/;
 const AT_HOME = /\b(at home|no equipment|without equipment|no gym|hotel|bodyweight|travel\w*)\b/;
 
-function findList(text: string, where: Where): Reply | null {
+function findList(text: string, where: Where, gear: Gear[]): Reply | null {
   if (!WANTS_LIST.test(text)) return null;
   const place: Where = AT_HOME.test(text) ? 'nothing' : where;
   const spot = place === 'nothing' ? ', without equipment' : '';
@@ -157,7 +157,7 @@ function findList(text: string, where: Where): Reply | null {
   const sport = SPORT_GROUPS.find(([r]) => r.test(text));
   const pick = (test: (e: Exercise) => boolean) => LIBRARY.filter((e) => e.kind !== 'warm' && test(e)).sort((a, b) => a.level - b.level).slice(0, 12);
   if (group) {
-    const list = pick((e) => group[2].includes(e.pattern) && possible(e, place));
+    const list = pick((e) => group[2].includes(e.pattern) && possible(e, place, gear));
     if (list.length > 0) return { kind: 'list', title: `${group[1]}${spot}`, list };
   }
   if (sport) return { kind: 'list', title: sport[1], list: pick((e) => e.sport === sport[2]) };
@@ -172,7 +172,7 @@ const PLAIN_WORDS = new Set(('a an the my your his some any do does did doing to
 const POINTS = /\b(it|this|that|these|them|one|ones)\b/;
 const FOLLOW_UP = /^(mistakes?|wrong|avoid|easier|harder|swap|replacement|alternatives?|substitute|switch|change|instead|something|else|different|exercises?|tired|exhausted|fail(ed|ing)?|unable|form|technique|posture|position|preview|seconds|minutes|rest|times|week|per|main|usual|people|common|pair|combine|goes|go|other|together|equipment|version|level|progression|dangerous|safe|difficult|advanced|also|again|okay|ok|coach|day|today)$/;
 
-export function ask(question: string, { last, where }: Context): Reply {
+export function ask(question: string, { last, where, gear = [] }: Context): Reply {
   const text = clean(question);
   const words = text.split(' ').filter(Boolean);
   if (words.length === 0) return { kind: 'unknown', topics: [], exercises: [] };
@@ -192,7 +192,7 @@ export function ask(question: string, { last, where }: Context): Reply {
 
   // "Exercises for my back" is not about one exercise.
   if (!hit || hit.broad) {
-    const list = !hurt && !(topic && topic.words >= 2) ? findList(text, where) : null;
+    const list = !hurt && !(topic && topic.words >= 2) ? findList(text, where, gear) : null;
     if (list) return list;
   }
   if (hit && topic && (topic.words >= 3 || (topic.words >= 2 && hit.broad)) && !(wantsSwap && !hit.broad)) hit = null;

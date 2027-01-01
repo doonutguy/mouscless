@@ -64,21 +64,25 @@ export const NEIGHBOURS: Partial<Record<Pattern, Pattern[]>> = {
 };
 
 /** Special equipment a gym doesn't have. */
-const NOT_IN_GYM: Gear[] = ['pool', 'climbwall'];
+const NOT_IN_GYM: Gear[] = ['pool', 'climbwall', 'park'];
 /** Things every home has, or that count as nothing. */
-const HOUSEHOLD: Gear[] = ['step', 'table', 'space'];
+const HOUSEHOLD: Gear[] = ['step', 'space', 'pack'];
+/** A bar over your neck or chest needs something that catches it. */
+const NEEDS_RACK = ['squat', 'frontsquat', 'boxsquat', 'bench', 'incline'];
 
 export type Where = 'gym' | 'home' | 'nothing';
+/** `usualGear` is what you have at home, or what the exercise before it already used. */
 export function possible(e: Exercise, where: Where, usualGear: Gear[] = []): boolean {
+  if (where === 'home' && NEEDS_RACK.includes(e.id) && !usualGear.includes('rack')) return false;
   return e.gear.every((g) =>
-    HOUSEHOLD.includes(g) || (where === 'gym' ? !NOT_IN_GYM.includes(g) || usualGear.includes(g) : where === 'home' && usualGear.includes(g)));
+    HOUSEHOLD.includes(g) || (g === 'table' && where === 'nothing') || (where === 'gym' ? !NOT_IN_GYM.includes(g) || usualGear.includes(g) : where === 'home' && usualGear.includes(g)));
 }
 
-export function goesWith(e: Exercise, where: Where = 'gym'): { why: string; list: Exercise[] } {
+export function goesWith(e: Exercise, where: Where = 'gym', gear: Gear[] = []): { why: string; list: Exercise[] } {
   const [patterns, why] = PARTNERS[e.pattern] ?? [[], ''];
   const near = (x: Exercise) => Math.abs(x.level - e.level) + (x.sport === e.sport ? 0 : 0.5);
   const list = patterns.flatMap((p) =>
-    LIBRARY.filter((x) => x.pattern === p && x.id !== e.id && x.kind !== 'warm' && possible(x, where, e.gear)).sort((a, b) => near(a) - near(b)).slice(0, 1));
+    LIBRARY.filter((x) => x.pattern === p && x.id !== e.id && x.kind !== 'warm' && possible(x, where, where === 'home' ? gear : e.gear)).sort((a, b) => near(a) - near(b)).slice(0, 1));
   return { why, list };
 }
 

@@ -8,6 +8,7 @@ import { getProfile, listActivities, listDiarySince, listSets, listWeighIns } fr
 import type { SessionKey } from './drills.ts';
 import type { Area, CheckIn } from './pain.ts';
 import { holdOf, type Sign, type SignsAnswer } from './signs.ts';
+import { isHomeGear } from './home.ts';
 import { SPORTS, type KneeSide, type Longest, type PlanSettings, type Sport } from './plan.ts';
 import type { Result, ScoreInput } from './qualities.ts';
 import { loadSleep } from './shift-db.ts';
@@ -128,17 +129,19 @@ export function listResults(db: Db) {
 
 /** A plan from before sports could be picked gets all of them. */
 export async function getPlan(db: Db): Promise<PlanSettings | null> {
-  const row = await db.getFirstAsync<Pick<PlanSettings, 'start_day' | 'days' | 'place'> & Record<'sports' | 'easy_on' | 'knee_side' | 'longest' | 'joints_first', string | null>>(
-    'SELECT start_day, days, place, sports, easy_on, knee_side, longest, joints_first FROM plan_settings WHERE id = 1',
+  const row = await db.getFirstAsync<Pick<PlanSettings, 'start_day' | 'days' | 'place'> & Record<'sports' | 'easy_on' | 'knee_side' | 'longest' | 'joints_first' | 'gear', string | null>>(
+    'SELECT start_day, days, place, sports, easy_on, knee_side, longest, joints_first, gear FROM plan_settings WHERE id = 1',
     [],
   );
   if (!row) return null;
-  const { sports, easy_on, knee_side, longest, joints_first, ...rest } = row;
-  return { ...rest, sports: sports ? (sports.split(',') as Sport[]) : [...SPORTS], easyOn: easy_on ? (easy_on.split(',') as Area[]) : [], kneeSide: (knee_side as KneeSide | null) ?? 'both', longest: Number(longest ?? 120) as Longest, jointsFirst: joints_first === '1' };
+  const { sports, easy_on, knee_side, longest, joints_first, gear, ...rest } = row;
+  // Before the equipment could be picked, home meant a heavy table to row under.
+  const own = gear === null ? (rest.place === 'home' ? (['table'] as const).slice() : []) : gear.split(',').filter(isHomeGear);
+  return { ...rest, gear: own, sports: sports ? (sports.split(',') as Sport[]) : [...SPORTS], easyOn: easy_on ? (easy_on.split(',') as Area[]) : [], kneeSide: (knee_side as KneeSide | null) ?? 'both', longest: Number(longest ?? 120) as Longest, jointsFirst: joints_first === '1' };
 }
 
 export async function savePlan(db: Db, p: PlanSettings) {
-  await db.runAsync('INSERT OR REPLACE INTO plan_settings (id, start_day, days, place, sports, easy_on, knee_side, longest, joints_first) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)', [
+  await db.runAsync('INSERT OR REPLACE INTO plan_settings (id, start_day, days, place, sports, easy_on, knee_side, longest, joints_first, gear) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
     p.start_day,
     p.days,
     p.place,
@@ -147,6 +150,7 @@ export async function savePlan(db: Db, p: PlanSettings) {
     p.kneeSide,
     `${p.longest}`,
     p.jointsFirst ? '1' : '0',
+    p.gear.join(','),
   ]);
 }
 
