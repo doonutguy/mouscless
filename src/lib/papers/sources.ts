@@ -67,7 +67,7 @@ export const PAPERS = {
     area: 'strength', title: 'Resistance Training Load Effects on Muscle Hypertrophy and Strength Gain: Systematic Review and Network Meta-analysis',
     by: 'Lopez', year: 2021, journal: 'Medicine & Science in Sports & Exercise', kind: 'review', grade: 'moderate',
     finding: 'Muscles grew about the same with light, medium and heavy weights. Strength in one heavy lift grew more with medium and heavy ones.',
-    limit: '28 studies with 747 healthy adults, most of them of low quality. In all of them, people went on until they couldn’t lift any more.',
+    limit: '28 studies, most of them of low quality, with 747 healthy adults. In all of them, people went on until they couldn’t lift any more.',
     url: doi('10.1249/MSS.0000000000002585'), pmcid: 'PMC8126497', licence: 'CC BY-NC-ND',
   },
   bandwork: {
