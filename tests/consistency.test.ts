@@ -12,7 +12,7 @@ import { openTestDb } from './helpers.ts';
 // Monday 5 October 2026 to Sunday 11 October.
 const MONDAY = '2026-10-05';
 const SUNDAY = '2026-10-11';
-const PLAN: PlanSettings = { start_day: MONDAY, days: 4, place: 'gym', sports: ['run', 'swim', 'calis', 'climb'], easyOn: [], kneeSide: 'both', longest: 120, jointsFirst: false };
+const PLAN: PlanSettings = { start_day: MONDAY, days: 4, place: 'gym', gear: [], sports: ['run', 'swim', 'calis', 'climb'], easyOn: [], kneeSide: 'both', longest: 120, jointsFirst: false };
 const history = (h: Partial<History>): History => ({ first: MONDAY, entries: [], ticks: [], plan: null, signs: [], ...h });
 const states = (h: Partial<History>, now = SUNDAY) => markDays(history(h), MONDAY, now).map((m) => m.state);
 

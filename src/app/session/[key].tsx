@@ -3,6 +3,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { DrillList } from '@/components/drill-card';
+import { describeBody } from '@/components/exercise';
 import { HoldCard } from '@/components/hold-card';
 import { AREA_LABEL, QUALITY } from '@/components/labels';
 import { Button, Card, Row, Screen, T } from '@/components/ui';
@@ -12,7 +13,9 @@ import { daysBetween, formatDay, today } from '@/lib/dates';
 import { getOpenWorkout, listSets, startWorkout, type ActivityKind, type Db } from '@/lib/db';
 import { isSession, SESSIONS, SWAP, type Drill } from '@/lib/drills';
 import { savesAs } from '@/lib/gentle';
+import { bodyHint } from '@/lib/home';
 import { trim } from '@/lib/numbers';
+import { EXERCISES } from '@/lib/library/index';
 import { clearSwaps, listSwaps } from '@/lib/library/swap-db';
 import { PAIN_STOP, type Area } from '@/lib/pain';
 import { isDone, isLowDay, liftHint, speedNote, WEEKS_PER_BLOCK } from '@/lib/plan';
@@ -75,7 +78,11 @@ export default function SessionScreen() {
   const hint = (d: Drill) => {
     if (!d.log || !('sets' in d.dose)) return null;
     const lift = liftHint(sets, d.log.name, d.log.goalReps, d.dose.sets);
-    if (!lift) return null;
+    if (!lift) {
+      const body = bodyHint(sets, d, d.log, d.dose.sets);
+      // On a light day the same as last time is already enough.
+      return body && (built.light ? `Last time ${body.reps.join(', ')} reps. Do fewer today.` : describeBody(body));
+    }
     const last = `Last time ${trim(lift.weight_kg, 2)} kg × ${lift.reps}.`;
     return built.light ? `${last} Go lighter today.` : `${last} Try ${trim(lift.next, 2)} kg.`;
   };
@@ -138,6 +145,13 @@ export default function SessionScreen() {
         <Card>
           <T>Check in first. If you are tired or something hurts, the session adjusts.</T>
           <Button label="Check in" onPress={() => router.push('/checkin')} />
+        </Card>
+      ) : null}
+      {place === 'home' && saveAs === 'workout' && built.drills.length > 0 ? (
+        <Card>
+          <T size="heading">{key === 'calis' && plan?.gear.includes('park') ? 'At the bars today' : 'Home workout'}</T>
+          {built.drills.some((d) => EXERCISES[d.id]?.gear.includes('pack')) ? <T>Your backpack is the dumbbell. Weigh it on a scale, type that weight with your sets, and add a book or bottle when every set is easy.</T> : null}
+          <T>With light weight, muscles grow when the last reps are hard. So stop when you have only 1 to 3 clean reps left, not when the number is reached.</T>
         </Card>
       ) : null}
       {built.light && !hold && key !== 'armor' ? (

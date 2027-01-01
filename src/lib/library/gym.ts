@@ -18,7 +18,7 @@ export const GYM: Exercise[] = [
   e('boxsquat', 'Squat to a box', 'squat', 2, ['barbell', 'bench'], 'Thighs and backside, only as deep as your knees like',
     ['Put a box or bench behind you, high enough that your knees don’t complain.', 'Push your hips back first and sit down slowly, for 3 seconds.', 'Touch it lightly and stand up. No weight at first, then a dumbbell, then a bar.'],
     [['Dropping onto the box', 'Touch it as if it were an egg.'], ['Lowering the box too soon', 'Go a little lower only after two weeks without extra pain.']],
-    { loads: ['back', 'hip', 'knee'], easier: ['legpress'], aka: ['box squat', 'chair squat'] }),
+    { loads: ['back', 'hip', 'knee'], easier: ['legpress'], aka: ['box squat', 'squat onto a box'] }),
   e('legpress', 'Leg press', 'squat', 2, ['machine'], 'Thighs and backside, with your back supported',
     ['Lower back and hips flat on the seat. Feet about shoulder width in the middle of the plate.', 'Lower slowly until your knees are bent about as much as on a chair, or deeper if your hips stay down.', 'Push with your whole foot. Stop just before your knees lock.'],
     [['Hips curl off the seat', 'You went too deep. Your lower back rounds under the whole weight.'], ['Slamming the knees straight', 'Keep them a little soft at the top.']], {}),

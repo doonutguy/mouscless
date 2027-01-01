@@ -14,7 +14,7 @@ import { openTestDb } from './helpers.ts';
 
 const WEEK = '2026-06-08'; // a Monday, week 2 of a block
 const START = '2026-05-04';
-const plan: PlanSettings = { start_day: START, days: 4, place: 'gym', sports: ['run', 'swim', 'calis', 'climb'], easyOn: [], kneeSide: 'both', longest: 60, jointsFirst: false };
+const plan: PlanSettings = { start_day: START, days: 4, place: 'gym', gear: [], sports: ['run', 'swim', 'calis', 'climb'], easyOn: [], kneeSide: 'both', longest: 60, jointsFirst: false };
 const ago = (n: number) => addDays(WEEK, -n);
 const input = (part: Partial<ReviewInput> = {}): ReviewInput => ({ week: WEEK, plan, swaps: [], sets: [], checkIns: [], ticks: [], diary: [], before: [], ...part });
 const swap = (day: string, from_id: string, to_id: string, reason: ReviewSwap['reason'], session: ReviewSwap['session'] = 'upper'): ReviewSwap => ({ day, session, from_id, to_id, reason });

@@ -8,6 +8,7 @@
 import { addDays, daysBetween, weekOf, type Day } from './dates.ts';
 import type { TrainingKind } from './calories.ts';
 import { ARMOR, DRILLS, SESSIONS, SWAP, type Dose, type Drill, type SessionKey } from './drills.ts';
+import { atHome, gearFor, type HomeGear } from './home.ts';
 import { EXERCISES, possible } from './library/index.ts';
 import { toDrill } from './library/swap.ts';
 import type { PlanChange } from './adapt.ts';
@@ -29,6 +30,8 @@ export type PlanSettings = {
   start_day: Day;
   days: DayCount;
   place: Place;
+  /** What there is to train with at home. */
+  gear: HomeGear[];
   sports: Sport[];
   /** Spots that are often sore. They get kinder exercises every day, not only on bad ones. */
   easyOn: Area[];
@@ -249,7 +252,7 @@ const FAST_BIKE: Drill = { ...toDrill(EXERCISES.bikehard!), name: 'Fast bike bur
 export function buildSession(
   key: SessionKey,
   day: Day,
-  options: { place: Place; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[]; easyOn?: Area[]; longest?: Longest; jointsFirst?: boolean; /** Waiting for a doctor, so nothing hard. See signs.ts. */ hold?: boolean; /** Short of sleep, see shifts.ts. */ tired?: boolean; /** Add the slow leg work for sore knees. */ legs?: boolean; /** What the weekly review changed, already limited to this day. */ changes?: PlanChange[] },
+  options: { place: Place; /** Left out, home means a heavy table and a backpack. */ gear?: HomeGear[]; checkIn: CheckIn | null; easyWeek: boolean; recentRuns: number[]; recentSwims?: number[]; easyOn?: Area[]; longest?: Longest; jointsFirst?: boolean; /** Waiting for a doctor, so nothing hard. See signs.ts. */ hold?: boolean; /** Short of sleep, see shifts.ts. */ tired?: boolean; /** Add the slow leg work for sore knees. */ legs?: boolean; /** What the weekly review changed, already limited to this day. */ changes?: PlanChange[] },
 ): SessionPlan {
   const tired = isLowDay(options.checkIn) || options.tired === true;
   const changes = options.hold ? [] : (options.changes ?? []);
@@ -275,18 +278,23 @@ export function buildSession(
     if (!change) return { drill: now, extra: false };
     if (change.to_id === null) return { drill: now, extra: true };
     const to = EXERCISES[change.to_id];
-    if (!to || rough.includes(to.id) || !possible(to, options.place, EXERCISES[now.id]?.gear) || to.loads.some((a) => sore.includes(a))) return { drill: now, extra: false };
+    if (!to || rough.includes(to.id) || !possible(to, options.place, [...around, ...(EXERCISES[now.id]?.gear ?? [])]) || to.loads.some((a) => sore.includes(a))) return { drill: now, extra: false };
     // Already in this session: only pain is a reason to lose an exercise for it.
     if (change.kind !== 'spare' && (ids.includes(to.id) || drills.some((d) => d.id === to.id))) return { drill: now, extra: false };
     return { drill: toDrill(to), extra: change.kind === 'build' };
   };
+  const around = options.place === 'home' ? gearFor(key, options.gear ?? ['table']) : [];
   const oddWeek = Math.floor(daysBetween('2026-01-05', day) / 7) % 2 !== 0;
   for (const id of ids) {
     const { everyOther } = DRILLS[id];
     const planned = DRILLS[oddWeek && everyOther ? everyOther : id];
-    const usual = options.place === 'home' && planned.home ? DRILLS[planned.home] : planned;
+    const used = [...drills.map((d) => d.id), ...ids.filter((other) => other !== id)];
+    // Waiting for a doctor, the calm list already needs nothing.
+    const own = options.place === 'home' && !options.hold && SESSIONS[key].saveAs === 'workout' ? atHome(planned.id, around, used) : planned.id;
+    if (own === null) continue;
+    const usual = own === planned.id ? planned : toDrill(EXERCISES[own]!);
     const safe = tired ? whenTired(usual) : usual;
-    const kind = safe && kinder(safe, { easyOn: options.easyOn ?? [], sore, place: options.place });
+    const kind = safe && kinder(safe, { easyOn: options.easyOn ?? [], sore, place: options.place, gear: around, taken: used });
     // A kinder choice for a joint can still be a risky one for a tired head.
     const calmer = kind && tired ? whenTired(kind) : kind;
     if (!calmer) continue;

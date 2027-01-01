@@ -10,6 +10,7 @@ import type { ActivityKind } from './db.ts';
 import { DRILLS, type Drill, type SessionKey } from './drills.ts';
 import { EXERCISES, LIBRARY, possible } from './library/index.ts';
 import { toDrill } from './library/swap.ts';
+import type { Gear } from './library/types.ts';
 import type { Area } from './pain.ts';
 import type { Place } from './plan.ts';
 
@@ -20,8 +21,10 @@ export type GentleArea = (typeof GENTLE_AREAS)[number];
 /** Best first. The first one that fits the place and today's sore spots is used. */
 const KINDER: Record<GentleArea, Record<string, string[]>> = {
   knee: {
-    squat: ['boxsquat', 'hipthrust', 'hipbridge'],
-    splitsquat: ['wallsit', 'hipbridge'],
+    squat: ['boxsquat', 'chairsquat', 'hipthrust', 'hipbridge'],
+    goblet: ['chairsquat', 'wallsit'],
+    packsquat: ['chairsquat', 'wallsit'],
+    splitsquat: ['wallsit', 'hipbridge', 'bridge'],
     couch: ['standhip'],
     jumps: ['swing', 'hipbridge'],
     jumpsup: ['hipthrust', 'bridge'],
@@ -38,18 +41,21 @@ const KINDER: Record<GentleArea, Record<string, string[]>> = {
   },
   back: {
     squat: ['legpress', 'splitsquat'],
+    packrdl: ['bridge', 'hipbridge'],
+    dbrdl: ['hipthrust', 'bridge', 'hipbridge'],
+    kbdeadlift: ['hipthrust', 'bridge', 'hipbridge'],
     boxsquat: ['legpress', 'wallsit', 'hipbridge'],
     deadlift: ['hipthrust', 'bridge'],
     rdl: ['hipthrust', 'bridge'],
     row: ['cablerow', 'towelrow'],
-    ohp: ['dbpress', 'pike'],
+    ohp: ['dbpress', 'bandpress', 'pike'],
     jumps: ['jumpsup'],
     swing: ['hipthrust', 'bridge'],
     hollow: ['deadbug'],
   },
   neck: { pike: ['closepushup'], curlup: ['deadbug'] },
   elbow: {
-    pullup: ['pulldown', 'australian'],
+    pullup: ['pulldown', 'bandpulldown', 'australian', 'packrow'],
     dip: ['chestpress', 'inclinepushup'],
     closepushup: ['inclinepushup'],
     row: ['cablerow'],
@@ -58,10 +64,10 @@ const KINDER: Record<GentleArea, Record<string, string[]>> = {
   wrist: {
     bench: ['dbbench'],
     // A hand flat on the floor bends the wrist all the way back. A handle keeps it straight.
-    pushup: ['handlepushup', 'plank'],
-    closepushup: ['handlepushup', 'plank'],
-    inclinepushup: ['handlepushup', 'plank'],
-    pike: ['dbpress', 'handlepushup', 'plank'],
+    pushup: ['handlepushup', 'packfloor', 'plank'],
+    closepushup: ['handlepushup', 'packfloor', 'plank'],
+    inclinepushup: ['handlepushup', 'packfloor', 'plank'],
+    pike: ['dbpress', 'bandpress', 'packpress', 'handlepushup', 'plank'],
     birddog: ['deadbug'],
     catcow: ['openbook'],
     climbhard: ['traverse'],
@@ -87,7 +93,7 @@ const isGentle = (a: Area): a is GentleArea => (GENTLE_AREAS as readonly Area[])
 /** Not in the plan, but a swap could offer them: the whole body on one bent knee, or landing on it. */
 const ALSO_ROUGH: Partial<Record<GentleArea, string[]>> = {
   knee: ['pistol', 'boxpistol', 'bulgarian', 'stepup', 'walklunge', 'reverselunge', 'cossack', 'boxjump', 'bound', 'shuttle', 'burpee', 'skipping', 'pogo', 'childpose'],
-  wrist: ['kneepushup', 'declinepushup', 'handstand', 'hspu', 'frontsquat', 'bearcrawl', 'climber', 'burpee', 'downdog', 'cobra', 'getup', 'worldsgreatest'],
+  wrist: ['kneepushup', 'packpushup', 'declinepushup', 'handstand', 'hspu', 'frontsquat', 'bearcrawl', 'climber', 'burpee', 'downdog', 'cobra', 'getup', 'worldsgreatest'],
   ankle: ['boxjump', 'bound', 'shuttle', 'burpee', 'skipping', 'pogo'],
 };
 
@@ -133,7 +139,7 @@ export const safeSwaps = <S extends { to_id: string }>(swaps: S[], tired: boolea
   tired ? swaps.filter((s) => !ROUGH_WHEN_TIRED.includes(s.to_id)) : swaps;
 
 /** The kinder version of an exercise, or the exercise itself when it is fine or nothing fits. */
-export function kinder(drill: Drill, { easyOn, sore, place }: { easyOn: Area[]; sore: Area[]; place: Place }): Drill {
+export function kinder(drill: Drill, { easyOn, sore, place, gear = [], taken = [] }: { easyOn: Area[]; sore: Area[]; place: Place; /** What you have at home. */ gear?: Gear[]; /** Already in the session, so only when nothing else fits. */ taken?: string[] }): Drill {
   let now = drill;
   const seen = new Set([drill.id]);
   // A kind choice for the knee can be a hard one for the back, so look again after each change.
@@ -143,11 +149,12 @@ export function kinder(drill: Drill, { easyOn, sore, place }: { easyOn: Area[]; 
       const hurts = sore.includes(area);
       if (hurts && !now.loads.includes(area)) continue;
       const ids = [...(isGentle(area) ? (KINDER[area][now.id] ?? []) : []), ...(hurts ? (WHEN_SORE[area]?.[now.id] ?? []) : [])];
-      const next = ids
+      const fits = ids
         .flatMap((id) => EXERCISES[id] ?? [])
-        .filter((e) => !seen.has(e.id) && possible(e, place, EXERCISES[drill.id]?.gear))
+        .filter((e) => !seen.has(e.id) && possible(e, place, [...gear, ...(EXERCISES[drill.id]?.gear ?? [])]))
         .map(toDrill)
-        .find((d) => !d.loads.some((a) => sore.includes(a)));
+        .filter((d) => !d.loads.some((a) => sore.includes(a)));
+      const next = fits.find((d) => !taken.includes(d.id)) ?? fits[0];
       if (!next) continue;
       now = next;
       seen.add(next.id);

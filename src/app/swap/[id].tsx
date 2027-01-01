@@ -10,6 +10,7 @@ import { useLoad } from '@/components/use-load';
 import { today } from '@/lib/dates';
 import type { Db } from '@/lib/db';
 import { isSession } from '@/lib/drills';
+import { gearFor } from '@/lib/home';
 import { ROUGH_WHEN_TIRED, roughFor } from '@/lib/gentle';
 import { doseOf } from '@/lib/library/dose';
 import { EXERCISES } from '@/lib/library/index';
@@ -42,7 +43,7 @@ export default function SwapScreen() {
   const sore = [...new Set([...known, ...(reason === 'pain' && area ? [area] : [])])];
   const ready = reason !== null && (reason !== 'pain' || area !== null || from.loads.some((a) => known.includes(a)));
   const found = ready
-    ? findSwaps(from, { reason, where: params.place ?? data.plan?.place ?? 'gym', sore, taken: params.taken?.split(','), avoid: [...roughFor(data.plan?.easyOn ?? []), ...(tired ? ROUGH_WHEN_TIRED : [])] })
+    ? findSwaps(from, { reason, where: params.place ?? data.plan?.place ?? 'gym', gear: data.plan ? gearFor(params.session === 'calis' ? 'calis' : 'upper', data.plan.gear) : undefined, sore, taken: params.taken?.split(','), avoid: [...roughFor(data.plan?.easyOn ?? []), ...(tired ? ROUGH_WHEN_TIRED : [])] })
     : [];
   const inSession = params.session !== undefined && isSession(params.session);
 

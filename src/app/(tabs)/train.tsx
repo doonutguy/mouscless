@@ -90,8 +90,9 @@ export default function Train() {
         />
       ) : (
         <Row>
-          <Start bright kind="gym" label="Start gym" disabled={!data || starting} onPress={() => start('gym')} />
-          <Start kind="home" label="Start home" disabled={!data || starting} onPress={() => start('home')} />
+          {(data?.plan.plan?.place === 'home' ? (['home', 'gym'] as const) : (['gym', 'home'] as const)).map((kind, i) => (
+            <Start key={kind} bright={i === 0} kind={kind} label={kind === 'gym' ? 'Start gym' : 'Start home'} disabled={!data || starting} onPress={() => start(kind)} />
+          ))}
         </Row>
       )}
       <Button label="Say or type what you did" icon="add" onPress={() => router.push('/quick')} />

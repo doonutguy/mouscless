@@ -9,10 +9,14 @@ export type Pattern =
   | 'jump' | 'sprint' | 'easy' | 'hard' | 'warm' | 'swim' | 'climb' | 'grip'
   | 'neck' | 'back' | 'hips' | 'ankle' | 'wrist' | 'chest';
 
-/** `step` is a stair or a sturdy chair, `table` a heavy table: things every home has. */
+/**
+ * `step` is a stair or a sturdy chair and `pack` a backpack to fill: things
+ * every home has. `table` is a heavy one that can't tip, `rack` holds the bar
+ * and has safety bars, and `park` stands for the bars outside.
+ */
 export type Gear =
   | 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bench' | 'sled' | 'bike' | 'rower' | 'pullbar' | 'dipbars'
-  | 'step' | 'table' | 'band' | 'rope' | 'ball' | 'wheel' | 'pool' | 'climbwall' | 'space';
+  | 'step' | 'table' | 'pack' | 'handles' | 'rack' | 'park' | 'band' | 'rope' | 'ball' | 'wheel' | 'pool' | 'climbwall' | 'space';
 
 /** Which advice on sets, reps and rest fits. */
 export type DoseKind = 'lift' | 'small' | 'body' | 'hold' | 'jump' | 'sprint' | 'easy' | 'hard' | 'skill' | 'climb' | 'grip' | 'move' | 'stretch' | 'care' | 'warm';
@@ -57,7 +61,7 @@ const KIND: Record<Pattern, DoseKind> = {
   swim: 'skill', climb: 'climb', grip: 'grip', neck: 'care', back: 'care', hips: 'move', ankle: 'move', wrist: 'care', chest: 'stretch',
 };
 
-const WEIGHTS: Gear[] = ['barbell', 'dumbbell', 'machine', 'cable', 'sled', 'band'];
+const WEIGHTS: Gear[] = ['barbell', 'dumbbell', 'machine', 'cable', 'sled', 'band', 'pack'];
 
 /** Fills in what follows from the pattern, so each entry only says what is special about it. */
 export const entry = (sport: Sport) => (

@@ -9,8 +9,9 @@ import { addDays, daysBetween, weekOf, type Day } from './dates.ts';
 import type { TrainingKind } from './calories.ts';
 import { DRILLS, type SessionKey } from './drills.ts';
 import { GENTLE_AREAS } from './gentle.ts';
+import { AT_HOME } from './home.ts';
 import { EXERCISES } from './library/index.ts';
-import type { Reason } from './library/swap.ts';
+import { toDrill, type Reason } from './library/swap.ts';
 import { PAIN_STOP, type Area, type CheckIn } from './pain.ts';
 import type { SourceId } from './papers/sources.ts';
 import { DAY_COUNTS, isDone, planWeek, weekInfo, type PlanSettings } from './plan.ts';
@@ -215,7 +216,8 @@ function stuck({ sets, week, before }: ReviewInput, checkIns: CheckIn[]): { id: 
   const sleep = mean(checkIns.flatMap((c) => (c.sleep_hours === null ? [] : [c.sleep_hours])));
   if ((energy !== null && energy < 5) || (sleep !== null && sleep < 6)) return [];
   const out: { id: string; seen: number }[] = [];
-  for (const d of Object.values(DRILLS)) {
+  const home = Object.values(AT_HOME).flat().filter((id) => !(id in DRILLS));
+  for (const d of [...Object.values(DRILLS), ...[...new Set(home)].map((id) => toDrill(EXERCISES[id]!))]) {
     if (!d.log) continue;
     if (d.loads.some((a) => checkIns.some((c) => (c.pains[a] ?? 0) >= PAIN_STOP))) continue;
     // An extra set was tried not long ago. Another one on top is not the answer.

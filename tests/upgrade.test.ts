@@ -49,7 +49,7 @@ for (const version of ['0.1.0', '0.2.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.
     for (const row of before.plan_settings ?? []) {
       row.sports ??= null;
       // New in 0.9.0.
-      for (const column of ['easy_on', 'knee_side', 'longest', 'joints_first']) row[column] ??= null;
+      for (const column of ['easy_on', 'knee_side', 'longest', 'joints_first', 'gear']) row[column] ??= null;
     }
     assert.deepEqual(after, before);
     assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), []);

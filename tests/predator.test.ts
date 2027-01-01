@@ -241,7 +241,7 @@ test('sore knees swim their hard days, when swimming is picked', () => {
 
 // Plan
 
-const plan: PlanSettings = { start_day: DAY, days: 4, place: 'gym', sports: [...SPORTS], easyOn: [], kneeSide: 'both', longest: 120, jointsFirst: false };
+const plan: PlanSettings = { start_day: DAY, days: 4, place: 'gym', gear: [], sports: [...SPORTS], easyOn: [], kneeSide: 'both', longest: 120, jointsFirst: false };
 
 test('every week has the chosen days, and speed never follows tired legs', () => {
   for (const focus of Object.keys(WEEKS) as Focus[]) {
@@ -324,7 +324,7 @@ test('starting at the end of a week does not cost a week', () => {
 
 test('all exercises named in sessions, armor and care exist', () => {
   const ids = [...Object.values(SESSIONS).flatMap((s) => s.drills), ...Object.values(ARMOR).flat(), ...Object.values(CARE).flat()];
-  ids.push(...Object.values(DRILLS).flatMap((d) => [d.home, d.everyOther].filter((id) => id !== undefined)));
+  ids.push(...Object.values(DRILLS).flatMap((d) => d.everyOther ?? []));
   assert.deepEqual(ids.filter((id) => !DRILLS[id]), []);
 });
 
@@ -456,7 +456,7 @@ test('sore knees get slow leg work 2 or 3 times a week, never two days in a row'
   for (const days of DAY_COUNTS) {
     for (let week = 0; week < 12; week++) {
       const day = addDays('2026-01-05', week * 7);
-      const settings: PlanSettings = { start_day: '2026-01-05', days, place: 'gym', sports: ['run', 'swim', 'calis', 'climb'], easyOn: ['knee'], kneeSide: 'left', longest: 60, jointsFirst: false };
+      const settings: PlanSettings = { start_day: '2026-01-05', days, place: 'gym', gear: [], sports: ['run', 'swim', 'calis', 'climb'], easyOn: ['knee'], kneeSide: 'left', longest: 60, jointsFirst: false };
       const on = legDays(settings, day);
       assert.ok(on.length === 2 || on.length === 3, `${days} days, week ${week}: ${on}`);
       on.slice(1).forEach((d, i) => assert.ok(daysBetween(on[i], d) >= 2));

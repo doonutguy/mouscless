@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { ask, EXAMPLES, exercisesOf, type Context, type Focus, type Reply } from '@/lib/ask';
 import type { WorkoutSet } from '@/lib/db';
 import { amountOf } from '@/lib/library/dose';
-import { easierThan, EXERCISES, goesWith, harderThan, type Exercise } from '@/lib/library/index';
+import { easierThan, EXERCISES, goesWith, harderThan, type Exercise, type Gear } from '@/lib/library/index';
 import { findSwaps } from '@/lib/library/swap';
 import { CARE } from '@/lib/drills';
 import type { Area } from '@/lib/pain';
@@ -19,6 +19,8 @@ import { Button, Card, Field, T } from './ui';
 type Props = {
   sets: WorkoutSet[];
   place: 'gym' | 'home';
+  /** What there is at home. */
+  gear?: Gear[];
   /** Exercises the plan leaves out, because it goes easy on a spot. */
   avoid?: string[];
   /** Areas from today's check-in that hurt too much. */
@@ -26,14 +28,14 @@ type Props = {
 };
 
 /** The question box. Answers come from the library on the phone. */
-export function AskCoach({ sets, place, sore, avoid }: Props) {
+export function AskCoach({ sets, place, gear, sore, avoid }: Props) {
   const [text, setText] = useState('');
   const [answer, setAnswer] = useState<{ question: string; reply: Reply } | null>(null);
   const [last, setLast] = useState<Context['last']>(null);
 
   const send = (question: string) => {
     if (question.trim() === '') return;
-    const reply = ask(question, { last, where: place });
+    const reply = ask(question, { last, where: place, gear });
     if (reply.kind === 'exercise') setLast(reply.exercise);
     setAnswer({ question: question.trim(), reply });
     setText('');
@@ -46,7 +48,7 @@ export function AskCoach({ sets, place, sore, avoid }: Props) {
       {answer ? (
         <Card>
           <T bold tone="accent">{answer.question}</T>
-          <Answer reply={answer.reply} sets={sets} place={place} sore={sore} avoid={avoid} onAsk={send} />
+          <Answer reply={answer.reply} sets={sets} place={place} gear={gear} sore={sore} avoid={avoid} onAsk={send} />
         </Card>
       ) : (
         <Card>
@@ -58,7 +60,7 @@ export function AskCoach({ sets, place, sore, avoid }: Props) {
   );
 }
 
-function Answer({ reply, sets, place, sore, avoid, onAsk }: Props & { reply: Reply; onAsk: (question: string) => void }) {
+function Answer({ reply, sets, place, gear, sore, avoid, onAsk }: Props & { reply: Reply; onAsk: (question: string) => void }) {
   const router = useRouter();
   switch (reply.kind) {
     case 'urgent':
@@ -104,7 +106,7 @@ function Answer({ reply, sets, place, sore, avoid, onAsk }: Props & { reply: Rep
         </>
       );
     case 'exercise':
-      return <AboutExercise reply={reply} sets={sets} place={place} sore={sore} avoid={avoid} onAsk={onAsk} />;
+      return <AboutExercise reply={reply} sets={sets} place={place} gear={gear} sore={sore} avoid={avoid} onAsk={onAsk} />;
   }
 }
 
@@ -115,7 +117,7 @@ const FOLLOW_UPS: [Focus, string][] = [
   ['swap', 'Swap it for something else'],
 ];
 
-function AboutExercise({ reply, sets, place, sore, avoid, onAsk }: Props & { reply: Extract<Reply, { kind: 'exercise' }>; onAsk: (question: string) => void }) {
+function AboutExercise({ reply, sets, place, gear, sore, avoid, onAsk }: Props & { reply: Extract<Reply, { kind: 'exercise' }>; onAsk: (question: string) => void }) {
   const router = useRouter();
   const { exercise: e, focus, unknownName } = reply;
   const rows = (list: Exercise[], none: string) => (list.length > 0 ? list.map((x) => <ExerciseRow key={x.id} exercise={x} />) : <T>{none}</T>);
@@ -134,7 +136,7 @@ function AboutExercise({ reply, sets, place, sore, avoid, onAsk }: Props & { rep
           </>
         );
       case 'pair': {
-        const { why, list } = goesWith(e, place);
+        const { why, list } = goesWith(e, place, gear);
         return <><T>{why}</T>{rows(list, 'Do it first. It is a warm-up.')}</>;
       }
       case 'easier':
@@ -142,7 +144,7 @@ function AboutExercise({ reply, sets, place, sore, avoid, onAsk }: Props & { rep
       case 'harder':
         return rows(harderThan(e), 'I know no harder version. Add weight, reps or a slower way down.');
       case 'swap': {
-        const found = findSwaps(e, { reason: reply.reason ?? 'other', where: place, sore: [...new Set([...sore, ...reply.sore])], avoid });
+        const found = findSwaps(e, { reason: reply.reason ?? 'other', where: place, gear, sore: [...new Set([...sore, ...reply.sore])], avoid });
         return (
           <>
             <T>
