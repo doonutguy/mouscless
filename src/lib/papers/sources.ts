@@ -67,7 +67,7 @@ export const PAPERS = {
     area: 'strength', title: 'Resistance Training Load Effects on Muscle Hypertrophy and Strength Gain: Systematic Review and Network Meta-analysis',
     by: 'Lopez', year: 2021, journal: 'Medicine & Science in Sports & Exercise', kind: 'review', grade: 'moderate',
     finding: 'Muscles grew about the same with light, medium and heavy weights. Strength in one heavy lift grew more with medium and heavy ones.',
-    limit: '28 studies with 747 healthy adults. In all of them, people went on until they couldn’t lift any more.',
+    limit: '28 studies with 747 healthy adults, most of them of low quality. In all of them, people went on until they couldn’t lift any more.',
     url: doi('10.1249/MSS.0000000000002585'), pmcid: 'PMC8126497', licence: 'CC BY-NC-ND',
   },
   bandwork: {
@@ -81,14 +81,14 @@ export const PAPERS = {
     area: 'strength', title: 'Effects of progressive body-weight versus barbell back squat training on strength, hypertrophy and body fat among sedentary young women',
     by: 'Wei', year: 2023, journal: 'Scientific Reports', kind: 'trial', grade: 'weak',
     finding: 'In 6 weeks, squats without weight that got harder step by step made legs about as strong and thick as squats with a barbell.',
-    limit: 'Only 13 young women who didn’t train before. The hardest steps were on one leg, and the barbell group lost more fat.',
+    limit: 'Only 13 young women who didn’t train before, so a real difference could be missed. The hardest steps were on one leg.',
     url: doi('10.1038/s41598-023-40319-x'), pmcid: 'PMC10439966', licence: 'CC BY',
   },
   pushupbench: {
     area: 'strength', title: 'Low-load bench press and push-up induce similar muscle hypertrophy and strength gain',
     by: 'Kikuchi', year: 2017, journal: 'Journal of Exercise Science & Fitness', kind: 'trial', grade: 'weak',
     finding: 'After 8 weeks, push-ups grew chest, triceps and bench press strength about as much as a light bench press did.',
-    limit: 'Only 18 young men, and the bench press was light. Biceps grew only in the bench press group.',
+    limit: 'Only 18 young men. Both were light: push-ups were made easier, for example on the knees, to match 40 percent of the best bench press.',
     url: doi('10.1016/j.jesf.2017.06.003'), pmcid: 'PMC5812864', licence: 'CC BY-NC-ND',
   },
   failure: {

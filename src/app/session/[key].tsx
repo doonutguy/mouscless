@@ -151,7 +151,7 @@ export default function SessionScreen() {
         <Card>
           <T size="heading">{key === 'calis' && plan?.gear.includes('park') ? 'At the bars today' : 'Home workout'}</T>
           {built.drills.some((d) => EXERCISES[d.id]?.gear.includes('pack')) ? <T>Your backpack is the dumbbell. Weigh it on a scale, type that weight with your sets, and add a book or bottle when every set is easy.</T> : null}
-          <T>With light weight, muscles grow when the last reps are hard. So stop when you have only 1 to 3 clean reps left, not when the number is reached.</T>
+          <T>With light weight, muscles grow when the last reps are hard. So stop when you have only 1 to 3 clean reps left, not when the number is reached. In the studies people went on until nothing was left. Stopping just before that is our choice, to keep your form clean.</T>
         </Card>
       ) : null}
       {built.light && !hold && key !== 'armor' ? (
